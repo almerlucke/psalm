@@ -253,7 +253,7 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 		"level6": 2, "pan6": 0, "sendA6": 0.5,
 		"level7": 0.4, "pan7": 0.2, "sendA7": 0.5,
 		"level8": 2, "pan8": 0, "sendA8": 0.5,
-		"level9": 0,
+		"level9": 0, "mute9": 1, "sendA9": 0, "sendB9": 0, "sendC9": 0, "sendD9": 0,
 		"level11": 0.9, "pan11": 0, "sendA11": 0.6,
 		"level12": 1.2, "pan12": -0.2, "sendA12": 0.45,
 		"level13": 1.6, "pan13": 0, "sendA13": 0.4,
