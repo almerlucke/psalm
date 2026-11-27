@@ -7,9 +7,9 @@ const walk = genny.rwalk(6, 0, 12, 3)
 const plan = {
   Waiting:    { level: [0, 0.4], density: 0.5, on: bar => bar >= 4 },
   Wind:       { level: [0.3, 0.7], density: 1.5 },
-  Fire:       { level: [0.7, 1], density: 4 },
+  Fire:       { level: [0.7, 1], density: 2 },
   Indwelling: { level: [0.5, 0.7], density: 2.5 },
-  Glory:      { level: [0.9, 1], density: 8 },
+  Glory:      { level: [0.9, 1], density: 4 },
   Amen:       { level: [0.6, 0.15], density: 2, on: bar => bar < 8 },
 }
 let cfg = null
@@ -21,7 +21,7 @@ function trigger(ev) {
   const root = song.section === "Glory" ? 64 : 62
   set({
     level: lerp(cfg.level[0], cfg.level[1]), density: cfg.density, grainSize: 700, jitter: 0.9, window: 1, shape: 1, wave: 0, scan: 0,
-    scale: "pentatonic", scaleRoot: root, stack: [0, 7, 12], stereoSpread: 1, spray: 0, pitchSeq: walk.take(32),
+    scale: "pentatonic", scaleRoot: root, stack: [0, 7], octave: -1, stereoSpread: 1, spray: 0, pitchSeq: walk.take(32),
     filter: 1, cutoff: 5000, resonance: 0.1,
   })
   if (song.bar % 4 === 0) note(root, 0.55, Math.min(4, song.bars - song.bar) * 16 - 0.5)
