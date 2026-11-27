@@ -313,3 +313,27 @@ func TestGrainsSpectralAndBloom(t *testing.T) {
 		t.Errorf("a missing response is no error")
 	}
 }
+
+// a file with spaces in its name is one word when it is in quotes
+func TestSoundsLineQuotes(t *testing.T) {
+	const choir = "../../../../../assets/sounds/various/mixkit-angelical-choir-654.wav"
+	if _, err := os.Stat(choir); err != nil {
+		t.Skip("no choir in assets")
+	}
+	psalm.PushConfig(psalm.Config{BPM: 240, PPQ: 240, SampleRate: 44100, BufferSize: 256})
+	defer psalm.PopConfig()
+	p := psalm.New(nil)
+	pt := patcher.New(p, panel.New(p, "A"), "Patch", catalog.Kinds(catalog.Config{Input: midi.NewQueue()}))
+	syn, err := pt.Add("grains", "choirPad", 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := pt.SetText(syn, "sounds", `a "`+choir+`" 60`); err != nil || pt.TextError(syn, "sounds") != "" {
+		t.Fatalf("a quoted file: %v %s", err, pt.TextError(syn, "sounds"))
+	}
+	_ = pt.SetText(syn, "sounds", `a "`+choir+` 60`)
+	// an open quote swallows the rest of the line: the file is then not found
+	if pt.TextError(syn, "sounds") == "" {
+		t.Errorf("an open quote should not find a file")
+	}
+}

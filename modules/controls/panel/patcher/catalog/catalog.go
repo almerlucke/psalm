@@ -567,7 +567,7 @@ const defaultChoir = "assets/sounds/various/mixkit-angelical-choir-654.wav"
 func grainsKind(voices int) patcher.Kind {
 	const help = "- one recording a line: `choir file.wav 62` (a name, the file, the MIDI pitch it is at; 60 without)\n" +
 		"- the first line is what the setting **source: recording** plays; a script picks another with `set({sound: \"name\"})`\n" +
-		"- a line can also be a sound that is made: `tone osc sine saw` (waves), `me live` (a [grain buffer](grainbuffer.md)), `still spectral file.wav 62` (the spectrum of the recording held still: the position moves from one held moment to the next) or `room bloom file.wav response.wav 62` (the recording played through an impulse response, with its tail); # starts a comment"
+		"- a line can also be a sound that is made: `tone osc sine saw` (waves), `me live` (a [grain buffer](grainbuffer.md)), `still spectral file.wav 62` (the spectrum of the recording held still: the position moves from one held moment to the next) or `room bloom file.wav response.wav 62` (the recording played through an impulse response, with its tail); a file with spaces in its name goes in \"double quotes\"; # starts a comment"
 	return patcher.Kind{Name: "grains", Group: "Synths", Presets: sorted(grains.Presets), Ins: note, Outs: outs,
 		Make: func(preset string) (*patcher.Made, error) {
 			var cache = map[string]sndfile.SoundFiler[float32]{}
@@ -614,7 +614,7 @@ func grainsKind(voices int) patcher.Kind {
 						if line == "" || strings.HasPrefix(line, "#") {
 							continue
 						}
-						f := strings.Fields(line)
+						f := fieldsQuoted(line)
 						if len(f) < 2 {
 							return nil, fmt.Errorf("line %d: a name, a file and the pitch: choir file.wav 62", n+1)
 						}
@@ -693,6 +693,31 @@ func grainsKind(voices int) patcher.Kind {
 					return psalm.Message{"bank": bank, "sources": made, "roots": roots, "first": first}, nil
 				}}, nil
 		}}
+}
+
+// fieldsQuoted splits a line at its spaces; a word in double quotes (a file with spaces in its name) is one field
+func fieldsQuoted(line string) []string {
+	var out []string
+	var cur strings.Builder
+	in, has := false, false
+	for _, r := range line {
+		switch {
+		case r == '"':
+			in, has = !in, true
+		case (r == ' ' || r == '\t') && !in:
+			if has || cur.Len() > 0 {
+				out = append(out, cur.String())
+				cur.Reset()
+				has = false
+			}
+		default:
+			cur.WriteRune(r)
+		}
+	}
+	if has || cur.Len() > 0 {
+		out = append(out, cur.String())
+	}
+	return out
 }
 
 // grainBufferKind keeps the last seconds of the sound that comes in, for the grains of a grains module to play (a line of its sounds:

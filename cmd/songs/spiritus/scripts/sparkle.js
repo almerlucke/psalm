@@ -17,7 +17,7 @@ function trigger(ev) {
   set({
     level: lerp(cfg.level[0], cfg.level[1]), position: lerp(cfg.pos[0], cfg.pos[1]), grainSize: cfg.size, density: cfg.density,
     spray: cfg.spray, octave: cfg.octave, sync: cfg.sync, scan: 0, stereoSpread: 1, pitchSpread: 0.05,
-    filter: 1, cutoff: 5500, resonance: 0.1, keyTrack: 0.5, mod1Source: 2, mod1Dest: 5, mod1Amount: 0.2, window: 1, shape: cfg.shape,
+    filter: 1, cutoff: 5500, resonance: 0.1, keyTrack: 0.5, mod1Source: 2, mod1Dest: 5, mod1Amount: 0.2, mod2Source: 6, mod2Dest: 2, mod2Amount: 0.25, window: 1, shape: cfg.shape,
   })
   if (song.bar % 8 === 0) note([48, 60], 0.5, Math.min(8, song.bars - song.bar) * 16 - 0.5)
 }

@@ -16,6 +16,8 @@ const plan = {
 }
 let cfg = null, last = null, tick = 0, next = 0, n = 0
 const queue = new Map() // tick -> notes [{ p, v, len }]
+// what the piano is going to play, for the KEYS (the granular piano that follows it): planned two ticks ahead, so they see it whatever script goes first
+shared.pianoLine = queue
 const put = (k, e) => queue.set(k, [...(queue.get(k) || []), e])
 function section(name) { cfg = plan[name]; last = null; next = tick + (cfg ? cfg.from : 0); set({ level: cfg ? cfg.gain : 14 }) }
 // the pentatonic scale of the key (D, and E in the Glory)
@@ -26,11 +28,11 @@ function phrase(c) {
   const tones = keyTones(57, 86)
   const base = Math.max(3, Math.min(9, cfg.base + Math.round((rand() - 0.5) * 3)))
   shape.forEach((d, i) => {
-    const at = tick + i * 6 + (i === shape.length - 1 ? 2 : 0)
+    const at = tick + 2 + i * 6 + (i === shape.length - 1 ? 2 : 0)
     const p = tones[Math.min(tones.length - 1, base + d)]
     put(at, { p, v: cfg.vel * (0.9 + 0.3 * (d / peak)) * (0.95 + 0.1 * rand()), len: i === shape.length - 1 ? 40 : 14 })
   })
-  if (cfg.low) put(tick, { p: c.bass(38), v: cfg.vel * 0.7, len: 40 })
+  if (cfg.low) put(tick + 2, { p: c.bass(38), v: cfg.vel * 0.7, len: 40 })
   next = tick + shape.length * 6 + cfg.rest[0] + Math.floor(rand() * cfg.rest[1])
 }
 function trigger(ev) {
@@ -39,9 +41,13 @@ function trigger(ev) {
   const step = ev.step % 16
   const c = shared.chordFor(song.section, song.bar)
   // the last chord of the piece: soft, wide, ringing
-  if (song.section === "Amen" && song.bar === 10 && step === 0) {
+  if (song.section === "Amen" && song.bar === 9 && step === 14) {
     const b = c.bass(38)
-    note([b, b + 7, ...c.close(55)], 0.28, 4 * 16)
+    put(tick + 2, { p: [b, b + 7, ...c.close(55)], v: 0.28, len: 4 * 16, chord: true })
+  }
+  if (song.section === "Amen" && song.bar === 10 && step === 0) {
+    ;(queue.get(tick) || []).forEach(e => note(e.p, e.v, e.len))
+    queue.delete(tick - 3) // kept a few ticks: the keys may look at a tick after the piano did
     return
   }
   // the pedal: up where the chord changes, down a sixteenth later
@@ -49,5 +55,5 @@ function trigger(ev) {
   if (step === 1 && (song.bar === 0 || shared.chordFor(song.section, song.bar - 1) !== c)) set({ sustain: 1 })
   if (step === 0 && tick >= next && !(cfg.once && n > 0 && song.bar > 2) && !(song.section === "Amen" && song.bar >= 6)) phrase(c)
   ;(queue.get(tick) || []).forEach(e => note(e.p, Math.min(e.v, 0.8), e.len))
-  queue.delete(tick)
+  queue.delete(tick - 3) // kept a few ticks: the keys may look at a tick after the piano did
 }

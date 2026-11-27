@@ -19,6 +19,8 @@ function trigger(ev) {
   set({
     level: lerp(cfg.level[0], cfg.level[1]), density: cfg.density, grainSize: 260, jitter: 0.8, window: 1, wave: 0, scan: 0,
     filter: 1, cutoff: 4500, resonance: 0.1, scale: "pentatonic", scaleRoot: root, stereoSpread: 1, spray: 0, pitchSeq: walk.take(32),
+    // the more flames burn at once the softer each one: the number of grains turns the level down
+    mod1Source: 8, mod1Dest: 4, mod1Amount: -0.35,
   })
   if (song.bar % 4 === 0) note(root, 0.4, Math.min(4, song.bars - song.bar) * 16 - 0.5)
 }
