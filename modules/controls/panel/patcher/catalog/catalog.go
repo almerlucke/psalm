@@ -567,7 +567,7 @@ const defaultChoir = "assets/sounds/various/mixkit-angelical-choir-654.wav"
 func grainsKind(voices int) patcher.Kind {
 	const help = "- one recording a line: `choir file.wav 62` (a name, the file, the MIDI pitch it is at; 60 without)\n" +
 		"- the first line is what the setting **source: recording** plays; a script picks another with `set({sound: \"name\"})`\n" +
-		"- a line can also be a sound that is made: `tone osc sine saw` (waves) or `me live` (a [grain buffer](grainbuffer.md)); # starts a comment"
+		"- a line can also be a sound that is made: `tone osc sine saw` (waves), `me live` (a [grain buffer](grainbuffer.md)), `still spectral file.wav 62` (the spectrum of the recording held still: the position moves from one held moment to the next) or `room bloom file.wav response.wav 62` (the recording played through an impulse response, with its tail); # starts a comment"
 	return patcher.Kind{Name: "grains", Group: "Synths", Presets: sorted(grains.Presets), Ins: note, Outs: outs,
 		Make: func(preset string) (*patcher.Made, error) {
 			var cache = map[string]sndfile.SoundFiler[float32]{}
@@ -598,6 +598,17 @@ func grainsKind(voices int) patcher.Kind {
 					}
 					bank, roots, first := sndfile.SoundBank[float32]{}, map[string]float64{}, ""
 					made := map[string]grains.Source{}
+					load := func(path string) (sndfile.SoundFiler[float32], error) {
+						if sf, ok := cache[path]; ok {
+							return sf, nil
+						}
+						sf, err := sndfile.NewSoundFile[float32](path)
+						if err != nil {
+							return nil, err
+						}
+						cache[path] = sf
+						return sf, nil
+					}
 					for n, line := range strings.Split(value, "\n") {
 						line = strings.TrimSpace(line)
 						if line == "" || strings.HasPrefix(line, "#") {
@@ -621,6 +632,36 @@ func grainsKind(voices int) patcher.Kind {
 								}
 							}
 							made[f[0]] = grains.NewOscillator(names...)
+						case "spectral": // a recording with its spectrum held still
+							if len(f) != 3 {
+								return nil, fmt.Errorf("line %d: a name, spectral, a file and the pitch: still spectral file.wav 62", n+1)
+							}
+							sf, err := load(f[2])
+							if err != nil {
+								return nil, fmt.Errorf("line %d: %v", n+1, err)
+							}
+							src, err := grains.NewSpectral(sf, 24, 16384)
+							if err != nil {
+								return nil, fmt.Errorf("line %d: %v", n+1, err)
+							}
+							made[f[0]] = src
+						case "bloom": // a recording played through an impulse response
+							if len(f) != 4 {
+								return nil, fmt.Errorf("line %d: a name, bloom, a file, a response and the pitch: room bloom file.wav response.wav 62", n+1)
+							}
+							sf, err := load(f[2])
+							if err == nil {
+								var ir sndfile.SoundFiler[float32]
+								if ir, err = load(f[3]); err == nil {
+									var src grains.Source
+									if src, err = grains.NewBloom(sf, ir); err == nil {
+										made[f[0]] = src
+									}
+								}
+							}
+							if err != nil {
+								return nil, fmt.Errorf("line %d: %v", n+1, err)
+							}
 						case "live": // the sound of a grain buffer
 							name := grains.DefaultRecorderName
 							if len(f) > 2 {

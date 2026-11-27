@@ -66,6 +66,10 @@ const (
 	ModRise     // from 0 to 1 over the first 1/Rate seconds of the note, and then 1
 	ModVelocity // the velocity of the note
 	ModEnvelope // the note volume envelope
+	ModGauss    // a random value for every grain that is mostly near 0 and seldom far from it (a bell of chance)
+	ModWalk     // a random walk: every grain moves a little from the one before, between -1 and 1
+	ModCount    // how many grains sound now (0 for none, 1 for 32 or more): a cloud that thins itself or thickens itself
+	ModAlt      // -1, 1, -1, 1: every grain the other way
 	numModSources
 )
 
@@ -78,13 +82,14 @@ const (
 	ModAmp             // the level of the grain, 1+Amount*value
 	ModCutoff          // +-4 octaves
 	ModDensity         // faster by 2 octaves
+	ModSpray           // the spray, +-half a second more
 	numModDests
 )
 
 // ModSourceNames and ModDestNames name the choices of a slot
 var (
-	ModSourceNames = []string{"off", "lfo", "random", "rise", "velocity", "envelope"}
-	ModDestNames   = []string{"position", "pitch", "size", "pan", "level", "cutoff", "density"}
+	ModSourceNames = []string{"off", "lfo", "random", "rise", "velocity", "envelope", "gauss", "walk", "count", "alternate"}
+	ModDestNames   = []string{"position", "pitch", "size", "pan", "level", "cutoff", "density", "spray"}
 )
 
 const numMods = 4
@@ -95,10 +100,33 @@ type Mod struct {
 	Amount, Rate float64
 }
 
+// stepMods moves the sources that move from grain to grain (the walk, the alternation), once for every grain that starts
+func (v *Voice) stepMods() {
+	for i, m := range v.cfg.Mods {
+		switch m.Source {
+		case ModWalk:
+			w := v.walk[i] + (v.Rand().Float64()-0.5)*0.4
+			if w > 1 {
+				w = 2 - w
+			}
+			if w < -1 {
+				w = -2 - w
+			}
+			v.walk[i] = max(-1, min(w, 1))
+		case ModAlt:
+			if v.alt[i] == 0 {
+				v.alt[i] = 1
+			} else {
+				v.alt[i] = -v.alt[i]
+			}
+		}
+	}
+}
+
 // modValue is what the sources of a destination say now (the sum of the slots that go there), 0 when none does
 func (v *Voice) modValue(dest int) float64 {
 	sum := 0.0
-	for _, m := range v.cfg.Mods {
+	for i, m := range v.cfg.Mods {
 		if m.Source == ModOff || m.Dest != dest || m.Amount == 0 {
 			continue
 		}
@@ -114,6 +142,14 @@ func (v *Voice) modValue(dest int) float64 {
 			u = v.velocity
 		case ModEnvelope:
 			u = v.curEnv
+		case ModGauss:
+			u = max(-1, min(v.Rand().NormFloat64()*0.4, 1))
+		case ModWalk:
+			u = v.walk[i]
+		case ModCount:
+			u = min(1, float64(len(v.grains))/32)
+		case ModAlt:
+			u = v.alt[i]
 		}
 		sum += m.Amount * u
 	}
@@ -149,7 +185,14 @@ var sliceParts = []int{0, 0, 4, 8, 16, 32}
 // sliceable is a source that has markers: the slices (the starts of them and the end, 0 to 1) for a choice of SliceChoices
 type sliceable interface {
 	sliceBounds(mode int) []float64
+	// framed is whether the slices are places in the frames of the source (a recording); a live source has only positions (how far back)
+	framed() bool
+	// changes is whether the markers move on while the sound does (a live source), so they must be asked for again
+	changes() bool
 }
+
+func (s *sampleSource) framed() bool  { return true }
+func (s *sampleSource) changes() bool { return false }
 
 func (s *sampleSource) sliceBounds(mode int) []float64 {
 	if mode <= 0 || mode >= len(sliceParts) {
@@ -168,25 +211,9 @@ func (s *sampleSource) sliceBounds(mode int) []float64 {
 
 var onsets sync.Map // sndfile.SoundFiler[float32] -> []float64
 
-// onsetsOf finds where the sound of a recording starts anew: the places where the level rises fast (6 dB over the last 60 ms), at least
-// 80 ms apart, the 64 strongest. The first slice starts at 0 whatever the recording does there
-func onsetsOf(f sndfile.SoundFiler[float32]) []float64 {
-	if x, ok := onsets.Load(f); ok {
-		return slices.Clone(x.([]float64))
-	}
-	n := int(f.NumFrames())
-	hop := max(1, int(0.01*f.SampleRate()))
-	var level []float64
-	for start := 0; start < n; start += hop {
-		end := min(n, start+hop)
-		sum := 0.0
-		for ch := range f.NumChannels() {
-			for _, x := range f.Buffer(ch, 0)[start:end] {
-				sum += float64(x) * float64(x)
-			}
-		}
-		level = append(level, 20*math.Log10(math.Sqrt(sum/float64((end-start)*f.NumChannels()))+1e-5))
-	}
+// findOnsets finds the hops of a list of levels (in dB) where the level rises fast (6 dB over the last 60 ms), at least 80 ms apart, the
+// 64 strongest, in order
+func findOnsets(level []float64) []int {
 	type onset struct {
 		at   int
 		rise float64
@@ -214,10 +241,37 @@ func onsetsOf(f sndfile.SoundFiler[float32]) []float64 {
 		found = found[:63]
 		sort.Slice(found, func(a, b int) bool { return found[a].at < found[b].at })
 	}
+	at := make([]int, len(found))
+	for i, o := range found {
+		at[i] = o.at
+	}
+	return at
+}
+
+// onsetsOf finds where the sound of a recording starts anew: the places where the level rises fast (6 dB over the last 60 ms), at least
+// 80 ms apart, the 64 strongest. The first slice starts at 0 whatever the recording does there
+func onsetsOf(f sndfile.SoundFiler[float32]) []float64 {
+	if x, ok := onsets.Load(f); ok {
+		return slices.Clone(x.([]float64))
+	}
+	n := int(f.NumFrames())
+	hop := max(1, int(0.01*f.SampleRate()))
+	var level []float64
+	for start := 0; start < n; start += hop {
+		end := min(n, start+hop)
+		sum := 0.0
+		for ch := range f.NumChannels() {
+			for _, x := range f.Buffer(ch, 0)[start:end] {
+				sum += float64(x) * float64(x)
+			}
+		}
+		level = append(level, 20*math.Log10(math.Sqrt(sum/float64((end-start)*f.NumChannels()))+1e-5))
+	}
+	found := findOnsets(level)
 	starts := []float64{0}
-	for _, o := range found {
+	for _, at := range found {
 		// the level rose within the block before: start there
-		if t := float64(max(0, o.at-1)*hop) / float64(n); t > starts[len(starts)-1] {
+		if t := float64(max(0, at-1)*hop) / float64(n); t > starts[len(starts)-1] {
 			starts = append(starts, t)
 		}
 	}
@@ -225,17 +279,22 @@ func onsetsOf(f sndfile.SoundFiler[float32]) []float64 {
 	return slices.Clone(starts)
 }
 
+// liveRefresh is how many seconds go by before the markers of a live source are made again
+const liveRefresh = 0.25
+
 // sliceBounds are the markers of the source of the voice for its setting Slices (nil: the whole source)
-func (v *Voice) sliceBounds() []float64 {
+func (v *Voice) sliceBounds() ([]float64, bool) {
 	if v.cfg.Slices <= 0 {
-		return nil
+		return nil, true
 	}
-	if v.boundsFor != v.src || v.boundsMode != v.cfg.Slices {
+	sl, _ := v.src.(sliceable)
+	stale := sl != nil && sl.changes() && v.clock-v.boundsAt > liveRefresh
+	if v.boundsFor != v.src || v.boundsMode != v.cfg.Slices || stale {
 		v.bounds = nil
-		if s, ok := v.src.(sliceable); ok {
-			v.bounds = s.sliceBounds(v.cfg.Slices)
+		if sl != nil {
+			v.bounds = sl.sliceBounds(v.cfg.Slices)
 		}
-		v.boundsFor, v.boundsMode = v.src, v.cfg.Slices
+		v.boundsFor, v.boundsMode, v.boundsAt = v.src, v.cfg.Slices, v.clock
 	}
-	return v.bounds
+	return v.bounds, sl == nil || sl.framed()
 }

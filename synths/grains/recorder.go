@@ -177,3 +177,89 @@ func (s *liveSource) Read(dst []float64, pos, inc float64, _ int, _, hi float64)
 	}
 	return pos
 }
+
+// ---- slices and the pitch of what is heard
+
+func (s *liveSource) framed() bool  { return false }
+func (s *liveSource) changes() bool { return true }
+
+// sliceBounds are the markers of the sound that was heard, in positions (0 is now, 1 the oldest): the slice 0 is the newest, from now back to the
+// last onset (where the level rose), or one equal part of the time there is
+func (s *liveSource) sliceBounds(mode int) []float64 {
+	if mode <= 0 || mode >= len(sliceParts) {
+		return nil
+	}
+	if mode >= 2 {
+		n := sliceParts[mode]
+		b := make([]float64, n+1)
+		for i := range b {
+			b[i] = float64(i) / float64(n)
+		}
+		return b
+	}
+	r := s.r
+	count, ring := r.count, r.ring
+	hop := max(1, int(0.01*psalm.SampleRate()))
+	n := count / hop
+	if n < 8 {
+		return []float64{0, 1}
+	}
+	oldest := ((r.head-count)%len(ring) + len(ring)) % len(ring)
+	level := make([]float64, n)
+	for h := range level {
+		sum := 0.0
+		for j := range hop {
+			x := ring[(oldest+h*hop+j)%len(ring)]
+			sum += x * x
+		}
+		level[h] = 20 * math.Log10(math.Sqrt(sum/float64(hop))+1e-5)
+	}
+	found := findOnsets(level)
+	b := []float64{0}
+	for k := len(found) - 1; k >= 0; k-- {
+		back := float64(count - max(0, found[k]-1)*hop)
+		if p := back / float64(count-1); p > b[len(b)-1] && p < 1 {
+			b = append(b, p)
+		}
+	}
+	return append(b, 1)
+}
+
+// PitchAt is the pitch (MIDI, fractional) of the sound that was heard just before a place of the ring, when it has one
+func (s *liveSource) PitchAt(frame float64) (float64, bool) {
+	r := s.r
+	ring := r.ring
+	n := len(ring)
+	d := max(1, int(math.Round(psalm.SampleRate()/pitchRate)))
+	win := pitchWin * d
+	start := int(frame) - win
+	behind := ((r.head-start)%n + n) % n // how far behind the writing the window starts
+	if r.count < win+1 || behind > r.count || behind < win {
+		return 0, false
+	}
+	base := ((start % n) + n) % n
+	var x [pitchWin]float64
+	for j := range x {
+		sum := 0.0
+		for k := range d {
+			sum += ring[(base+j*d+k)%n]
+		}
+		x[j] = sum / float64(d)
+	}
+	return detectPitch(x[:], psalm.SampleRate()/float64(d))
+}
+
+func (s *namedSource) framed() bool  { return false }
+func (s *namedSource) changes() bool { return true }
+func (s *namedSource) sliceBounds(mode int) []float64 {
+	if l := s.get(); l != nil {
+		return l.sliceBounds(mode)
+	}
+	return nil
+}
+func (s *namedSource) PitchAt(frame float64) (float64, bool) {
+	if l := s.get(); l != nil {
+		return l.PitchAt(frame)
+	}
+	return 0, false
+}

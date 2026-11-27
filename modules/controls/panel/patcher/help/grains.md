@@ -80,10 +80,12 @@ jitter = 0.1
 | `stereoSpread` | A random place in the stereo field for each grain. |
 | `level` | The output level. |
 | `filter`, `cutoff`, `resonance`, `keyTrack` | A filter on every grain (off, lowpass, highpass, bandpass), where it cuts, how much it rings, and how much the cutoff follows the pitch of the grain. |
-| `mod1Source` ... `mod4Rate` | The **modulation** slots: a source (lfo, random, rise, velocity, envelope) times an amount moves the position, pitch, size, pan, level, cutoff or density of every grain. |
+| `mod1Source` ... `mod4Rate` | The **modulation** slots: a source (lfo, random, rise, velocity, envelope, **gauss** a bell of chance, **walk** a random walk, **count** how many grains sound, **alternate** one way then the other) times an amount moves the position, pitch, size, pan, level, cutoff, density or spray of every grain. |
 | `feedback`, `feedbackTime`, `feedbackPitch` | The chance that a grain plays what the voice played a moment ago, how far back, and how many semitones higher (12: a swell that climbs). |
 | `stretch`, `overlap` | **Time stretch**: the recording moves this many times slower at the same pitch (4 is four times as long). `overlap` is how many grains sound at once, the density follows the size. |
-| `slices`, `slice` | **Slice markers** in a recording (the onsets, or 4 to 32 equal parts) and which one is played; the position is then a place inside the slice. |
+| `slices`, `slice` | **Slice markers** in a recording (the onsets, or 4 to 32 equal parts) and which one is played; the position is then a place inside the slice. The live source has them too (slice 0 is the newest). |
+| `tune` | Pulls every grain to the nearest note (or the nearest tone of the scale) from the pitch the sound has where the grain starts: the singing of a recording or of the live sound is put in tune. Octave mistakes of the tracking do not matter. |
+| `loopBPM` | The tempo of a recording that is a loop (a file called 90 bpm): it then goes at the tempo of the patch, the pitch stays. |
 
 The level stays about the same when the density, size or shape change. The velocity of a note is its volume. The presets can also be changed in the editor, with the envelope of the whole note.
 
@@ -91,6 +93,8 @@ The level stays about the same when the density, size or shape change. The veloc
 
 - **source: wave** plays a single cycle wave. Pick it with **wave** (sine, triangle, saw, square), or choose `morph` and let **position** pick (0 the first, 1 the last). A grain is a short burst of the wave at the pitch of the note: grains of a wavetable, a smooth cloud or a rough buzz by **density**, **size** and **window**. The waves are made of their harmonics, fewer for the high notes, so they do not alias.
 - **source: live** plays what a [grain buffer](grainbuffer.md) hears (the one named in the box *grain buffer to listen to*): **position** is how far back the grains look, 0 is just now.
+- A line of the box *recordings* can make a sound from a recording: `still spectral file.wav 62` is the spectrum of the recording held still (frames of it, with the phases made up, so a place of the recording is a drone without an attack: **position** moves from one held moment to the next), and `room bloom file.wav response.wav 62` is the recording played through an impulse response (a room, a plate, a bell), so that every grain is the sound with its tail. The first 30 seconds of the recording and 6 of the response are used.
+- Two grains modules can feed each other with no cable round: each one plays into a [grain buffer](grainbuffer.md) with a name, and the other listens to that name (**source: live**). A grain looks back a little, so the sound goes round and round.
 - A script picks any of the lines of the box *recordings* by name, also the made ones (`tone osc sine saw`, `me live`), and so can switch the sound while it plays.
 
 ```example A time stretch
@@ -99,6 +103,21 @@ stretch = 6
 overlap = 6
 grainSize = 250
 spray = 0.02
+```
+
+```example Sung in tune
+[set]
+tune = 1
+scale = major
+scaleRoot = 2
+```
+
+```example A loop at the tempo of the patch
+[set]
+loopBPM = 90
+position = 0
+density = 20
+jitter = 0
 ```
 
 ```example A beat from slices

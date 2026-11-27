@@ -64,6 +64,9 @@ type Config struct {
 	Stretch float64 // time stretch: how many times slower the position moves than the recording (4: four times as long, negative backwards), 0 is off and the Scan is used
 	Overlap float64 // 0 is off; else the number of grains that sound at once: the density follows the grain size, whatever the stretch is
 
+	Tune    float64 // 0-1, how much every grain is pulled to the nearest note (or the nearest tone of the Scale) from the pitch the sound has where the grain starts
+	LoopBPM float64 // the tempo of the recording (a loop): the position then moves at the speed of the tempo of the patch, the pitch stays; 0 is off
+
 	Slices int // markers in a recording: SliceChoices (off, onsets, equal parts); the position is then a place in the slice
 	Slice  int // which slice the grains play (counting from 0, round and round)
 
@@ -207,6 +210,9 @@ type Voice struct {
 	bounds     []float64 // the slices of the source
 	boundsFor  Source
 	boundsMode int
+	boundsAt   float64 // the time of the voice (seconds of sound) when the markers were made
+	clock      float64 // seconds of sound the voice has made
+	walk, alt  [numMods]float64
 }
 
 func New(cfg Config) *Voice {
@@ -396,6 +402,8 @@ func (v *Voice) ReceiveMessage(msg psalm.Message) {
 	msg.IfFltVal("feedbackPitch", func(f float64) { cfg.FeedbackPitch = f })
 	msg.IfFltVal("stretch", func(f float64) { cfg.Stretch = f })
 	msg.IfFltVal("overlap", func(f float64) { cfg.Overlap = max(0, f) })
+	msg.IfFltVal("tune", func(f float64) { cfg.Tune = max(0, min(f, 1)) })
+	msg.IfFltVal("loopBPM", func(f float64) { cfg.LoopBPM = max(0, f) })
 	msg.IfFltVal("slices", func(f float64) { cfg.Slices = max(0, min(int(math.Round(f)), len(SliceChoices)-1)) })
 	msg.IfFltVal("slice", func(f float64) { cfg.Slice = int(math.Round(f)) })
 	msg.IfFltVal("velocity", func(f float64) { v.velocity = max(0.0, min(f, 1.0)) })
@@ -548,8 +556,11 @@ func (v *Voice) spawn(i int, sr float64) {
 	if v.st.cutoff != nil {
 		cutoff = v.st.cutoff.Next()
 	}
+	var modSpray float64
 	if v.modOn {
+		v.stepMods()
 		position = max(0, min(position+v.modValue(ModPosition), 1))
+		modSpray = 0.5 * v.modValue(ModSpray)
 		extra += 12 * v.modValue(ModPitch)
 		size *= math.Exp2(2 * v.modValue(ModSize))
 		modPan = 0.5 * v.modValue(ModPan)
@@ -562,15 +573,17 @@ func (v *Voice) spawn(i int, sr float64) {
 
 	// slices: the position is a place in the slice that is played
 	var sliceA, sliceLen float64 // frames
-	if b := v.sliceBounds(); len(b) > 1 {
+	if b, framed := v.sliceBounds(); len(b) > 1 {
 		n := len(b) - 1
 		idx := cfg.Slice
 		if v.st.slice != nil {
 			idx = int(math.Round(v.st.slice.Next()))
 		}
 		idx = ((idx % n) + n) % n
-		span := s.Span()
-		sliceA, sliceLen = b[idx]*span, (b[idx+1]-b[idx])*span
+		if framed {
+			span := s.Span()
+			sliceA, sliceLen = b[idx]*span, (b[idx+1]-b[idx])*span
+		}
 		position = b[idx] + max(0, min(position, 1))*(b[idx+1]-b[idx])
 	}
 
@@ -601,7 +614,7 @@ func (v *Voice) spawn(i int, sr float64) {
 		speed := math.Exp2(semis/12.0) * s.Rate() / sr
 
 		sprayU := v.Rand().Float64()*2.0 - 1.0
-		spray := (cfg.Spray + 0.3*v.expr.Wheel()) * sprayU * s.Rate()
+		spray := max(0, cfg.Spray+modSpray+0.3*v.expr.Wheel()) * sprayU * s.Rate()
 
 		if v.Rand().Float64() < cfg.Reverse {
 			speed = -speed
@@ -609,6 +622,7 @@ func (v *Voice) spawn(i int, sr float64) {
 
 		src, gain := s, amp
 		var start, lo, hi float64
+		own := true // the grain reads the source of the voice, not what the voice played
 		if v.fb != nil && cfg.Feedback > 0 && v.fb.count > int(0.05*sr) && v.Rand().Float64() < cfg.Feedback {
 			// a grain of what the voice played a moment ago, as many semitones above it as this grain is above the note
 			src, gain = v.fbSrc, amp*fbGain
@@ -625,6 +639,16 @@ func (v *Voice) spawn(i int, sr float64) {
 				start = sliceA + wrap(start-sliceA+max(-half, min(spray, half)), sliceLen)
 			} else {
 				start, lo, hi = s.Locate(position, v.scanned, spray, max(0, lead))
+			}
+		}
+
+		// tuned: the pitch the sound has where the grain starts, and the note the grain would be on, say how far to move it
+		if cfg.Tune > 0 && own {
+			if ps, ok := s.(Pitched); ok {
+				if d, ok := ps.PitchAt(start); ok {
+					out := d + pitch - root + v.expr.Semitones()
+					speed *= math.Exp2(cfg.Tune * (tuneTarget(out, cfg.Scale, cfg.ScaleRoot) - out) / 12)
+				}
 			}
 		}
 
@@ -704,10 +728,13 @@ func (v *Voice) Synthesize() {
 	}
 	if cfg.Stretch != 0 {
 		scanInc = src.Rate() / sr / cfg.Stretch // time stretch: the position moves 1/Stretch times the speed of the recording, the pitch stays
+	} else if cfg.LoopBPM > 0 {
+		scanInc = src.Rate() / sr * v.BPM() / cfg.LoopBPM // a loop at its own tempo: it goes at the tempo of the patch
 	}
 	if cfg.Overlap > 0 {
 		density = cfg.Overlap * 1000 / max(1, cfg.GrainSize) // as many grains at once as asked, whatever the size
 	}
+	v.clock += float64(bufSize) / sr
 	v.modOn = false
 	for _, m := range cfg.Mods {
 		v.modOn = v.modOn || (m.Source != ModOff && m.Amount != 0)

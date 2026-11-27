@@ -255,3 +255,61 @@ func TestGrainsSourceSetting(t *testing.T) {
 		t.Errorf("a name is one word: %v %q", err, pt.TextError(syn, "buffer"))
 	}
 }
+
+// a grains module plays a recording with its spectrum held still, and a recording played through an impulse response
+func TestGrainsSpectralAndBloom(t *testing.T) {
+	const choir = "../../../../../assets/sounds/various/mixkit-angelical-choir-654.wav"
+	const cymbal = "../../../../../assets/sounds/various/cymbal-big2-83942.wav"
+	for _, f := range []string{choir, cymbal} {
+		if _, err := os.Stat(f); err != nil {
+			t.Skip("no recordings in assets")
+		}
+	}
+	psalm.PushConfig(psalm.Config{BPM: 240, PPQ: 240, SampleRate: 44100, BufferSize: 256})
+	defer psalm.PopConfig()
+	p := psalm.New(nil)
+	pt := patcher.New(p, panel.New(p, "A"), "Patch", catalog.Kinds(catalog.Config{Input: midi.NewQueue()}))
+	p.Out(pt.Out())
+	roll, _ := pt.Add("noteroll", "", 0, 0)
+	pt.SettingsOf(roll).Apply(map[string]float64{"length": 4, "n/0/start": 0, "n/0/length": 3, "n/0/key": 60, "n/0/velocity": 0.9})
+	syn, err := pt.Add("grains", "choirPad", 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []patcher.Cable{{From: roll, To: syn}, {From: syn, To: "out"}} {
+		if _, err := pt.Connect(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	peak := func(blocks int) float64 {
+		var pk float64
+		for range blocks {
+			p.ResetRun()
+			p.Run()
+			for _, s := range pt.Out().Output(0).Channels[0] {
+				pk = max(pk, math.Abs(float64(s)))
+			}
+		}
+		return pk
+	}
+	for _, c := range []struct{ text string }{
+		{"still spectral " + choir + " 60"},
+		{"room bloom " + choir + " " + cymbal + " 60"},
+	} {
+		if err := pt.SetText(syn, "sounds", c.text); err != nil || pt.TextError(syn, "sounds") != "" {
+			t.Fatalf("%q: %v %s", c.text, err, pt.TextError(syn, "sounds"))
+		}
+		if pk := peak(400); pk < 0.02 {
+			t.Errorf("%q: peak %g", c.text, pk)
+		}
+	}
+	// the new settings sound and stay clean
+	pt.SettingsOf(syn).Apply(map[string]float64{"tune": 1, "loopBPM": 90, "mod1Source": 7, "mod1Dest": 7, "mod1Amount": 0.5, "mod2Source": 9, "mod2Dest": 1, "mod2Amount": 0.2})
+	if pk := peak(300); pk < 0.01 || pk > 20 || math.IsNaN(pk) {
+		t.Errorf("tune, loop tempo and the new modulation: peak %g", pk)
+	}
+	_ = pt.SetText(syn, "sounds", "room bloom "+choir+" nothere.wav 60")
+	if pt.TextError(syn, "sounds") == "" {
+		t.Errorf("a missing response is no error")
+	}
+}

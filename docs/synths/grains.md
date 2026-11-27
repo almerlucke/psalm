@@ -52,7 +52,9 @@ Use mipmapped sound files, so grains that play faster don't alias.
 | `Feedback`, `FeedbackTime`, `FeedbackPitch` | 0, 0.35, 0 | The chance that a grain plays what the voice itself played a moment ago; seconds back; semitones added |
 | `Stretch` | 0 | Time stretch: the recording moves this many times slower (4 is four times as long; negative goes backwards) at the same pitch. 0 is off, `Scan` is used |
 | `Overlap` | 0 | The number of grains that sound at once; the density follows the grain size (0 is off) |
-| `Slices`, `Slice` | off, 0 | Markers in a recording: `SliceChoices` (off, onsets, 4, 8, 16, 32 equal parts); which one the grains play |
+| `Slices`, `Slice` | off, 0 | Markers in a recording or in the live sound: `SliceChoices` (off, onsets, 4, 8, 16, 32 equal parts); which one the grains play (in a live sound 0 is the newest) |
+| `Tune` | 0 | 0-1, how far every grain is pulled to the nearest note (or tone of `Scale`) from the pitch the source has where the grain starts |
+| `LoopBPM` | 0 | The tempo of a recording that is a loop: the position then goes at the tempo of the patch, the pitch stays (0 is off) |
 | `Normalize` | true | Play every recording at the same loudness (measured over the parts that sound) |
 | `Level` | 1 | Output level |
 | `AmpEnv` | | ADSR of the whole note (ms) |
@@ -65,7 +67,7 @@ grains, so modulating them never clicks.
 
 **Messages**: `pitch`, `frequency`, `velocity`, `sound`, `rootNote`, `position`, `scan`, `spray`,
 `density`, `sync`, `grainSize`, `window`, `scale`, `scaleRoot`, `stack`, `pitchSpread`, `octave`, `stereoSpread`, `shape`, `reverse`, `jitter`,
-`level`, `filter`, `cutoff`, `resonance`, `keyTrack`, `mod1Source`/`mod1Dest`/`mod1Amount`/`mod1Rate` (to `mod4`), `feedback`, `feedbackTime`, `feedbackPitch`, `stretch`, `overlap`, `slices`, `slice`; the lists `positionSeq`, `intervalSeq`, `pitchSeq`, `sizeSeq`, `panSeq`, `ampSeq`, `cutoffSeq` and `sliceSeq` (see [streams](#streams)); `source` (a number: the choice recording, wave or live; a `Source`: any source), `wave`, `buffer` (a name), `sources` (sources made by a patch). `scale` and `stack` take a list, a name or the number of the choice shown in the editor.
+`level`, `filter`, `cutoff`, `resonance`, `keyTrack`, `mod1Source`/`mod1Dest`/`mod1Amount`/`mod1Rate` (to `mod4`), `feedback`, `feedbackTime`, `feedbackPitch`, `stretch`, `overlap`, `slices`, `slice`, `tune`, `loopBPM`; the lists `positionSeq`, `intervalSeq`, `pitchSeq`, `sizeSeq`, `panSeq`, `ampSeq`, `cutoffSeq` and `sliceSeq` (see [streams](#streams)); `source` (a number: the choice recording, wave or live; a `Source`: any source), `wave`, `buffer` (a name), `sources` (sources made by a patch). `scale` and `stack` take a list, a name or the number of the choice shown in the editor.
 
 ## Sources
 
@@ -86,6 +88,15 @@ cfg.Source = rec.Source()
 cfg.Position = 0.2 // listen to what was played a second and a half ago
 synth := grains.NewPoly(cfg, 8).AddTo(p)
 ```
+
+| spectral | `grains.NewSpectral(file, frames, size)` | a recording with its spectrum held still: `frames` places of it, each the magnitudes of its spectrum with new phases, made into a loop of `size` samples (a power of 2, 16384 is about a third of a second) with no attack. The position picks the frame, so it moves from one held moment to the next |
+| bloom | `grains.NewBloom(file, response)` | a recording convolved with an impulse response (a room, a plate, a bell): every grain is the sound with its tail. At most 30 seconds of the recording and 6 of the response, as loud as the recording |
+
+In the box of sounds of a patcher module: `still spectral file.wav 62` and `room bloom file.wav response.wav 62`.
+
+A source that has a pitch (`Pitched`: `PitchAt(frame)`) can be tuned. A recording is tracked once, in the background (a normalized square difference, 70 Hz to 1 kHz, every 20 ms), so `Tune` works a moment after the recording was first played; a live source is tracked where every grain starts, in the sound just before it. `Tune` moves the speed of a grain by the little that puts the pitch it will have (the pitch of the sound there, plus the note against the root) on the nearest semitone, or the nearest tone of the `Scale`: out of tune singing is put right, and a mistake of an octave in the tracking changes nothing.
+
+Voices can feed each other: a voice plays into a grain buffer with a name and another listens to that name (`SourceLive`). It takes no cable back, so two voices can listen to each other's buffers; a grain looks back a little (the position), so the sound goes round with that delay.
 
 A source of your own implements the interface (`Rate`, `Span`, `Depth`, `Loudness`, `Locate`, `Read`, `Ready`).
 
@@ -123,9 +134,9 @@ over at every note. From a script of the patcher the same lists are sent with `s
 - **Filter**: every grain has its own state variable filter (low, high or band pass), its cutoff from the setting, a `Cutoff` stream, the
   modulation, and the pitch of the grain (`KeyTrack`). A cutoff that changes per grain makes a cloud that is bright and dark at once.
 - **Modulation**: four slots. A *source* (`lfo` of `Rate` Hz, `random` for each grain, `rise` from 0 to 1 over the first `1/Rate` seconds of the note,
-  `velocity`, `envelope` of the note volume) times the *amount* (-1 to 1) moves a *destination* of every grain that starts: the
-  `position` (by the amount), the `pitch` (12 semitones), the `size` (2 octaves), the `pan`, the `level` (1 + value), the `cutoff` (4 octaves) or the `density`
-  (2 octaves faster). Slots that go to the same destination add up.
+  `velocity`, `envelope` of the note volume, `gauss` a bell of chance for each grain, `walk` a random walk that moves a little with every grain, `count` how many grains sound now (0 to 32), `alternate` -1, 1, -1, 1) times the *amount* (-1 to 1) moves a *destination* of every grain that starts: the
+  `position` (by the amount), the `pitch` (12 semitones), the `size` (2 octaves), the `pan`, the `level` (1 + value), the `cutoff` (4 octaves), the `density`
+  (2 octaves faster) or the `spray` (half a second more). Slots that go to the same destination add up.
 - **Feedback**: the voice keeps the last seconds of what it played. With `Feedback` a share of the grains plays that instead of the source,
   `FeedbackTime` seconds back and `FeedbackPitch` semitones higher: echoes that feed on themselves, and swells that climb an octave with every
   round (12). The ring is soft limited, and the grains of it are a little quieter than the others, so it dies away.
