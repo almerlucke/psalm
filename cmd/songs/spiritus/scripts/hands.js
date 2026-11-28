@@ -5,7 +5,7 @@
 const walk = genny.rwalk(30, 0, 63, 9)
 const plan = {
   Wind:       { sound: "tubes", level: [1.2, 2.2], sync: 2,   amps: [0.8, 0, 0, 0.5, 0, 0, 0.6, 0], on: bar => bar >= 4, cut: 6000, note: 60, tune: 1 },
-  Fire:       { sound: "tamb",  level: [0.8, 1.3], sync: 0, amps: [], loop: 90, density: 26, cut: 7000, note: 64 },
+  Fire:       { sound: "tamb",  level: [1.05, 1.75], sync: 0, amps: [], loop: 90, density: 26, cut: 7000, note: 64 },
   Indwelling: { sound: "tabla", level: [0.9, 1.3], sync: 0.5, amps: [0.8, 0, 0.4, 0, 0.6, 0.3, 0, 0], cut: 5500, note: 62, tune: 1 },
   Glory:      { sound: "conga", level: [0.7, 1],   sync: 0.5, amps: [0.7, 0.3, 0.5, 0, 0.6, 0.3, 0.5, 0.4], cut: 6000, note: 62, tune: 1 },
   Amen:       { sound: "tubes", level: [1.2, 0.3], sync: 2,   amps: [0.7, 0, 0, 0, 0, 0.4, 0, 0], on: bar => bar < 6, cut: 5000, note: 60, tune: 1 },
