@@ -17,6 +17,7 @@
 //
 //	go run ./cmd/songs/spiritus
 //	go run ./cmd/songs/spiritus -render spiritus.wav -seed 7      render it to a file (-stems: the parts too)
+//	go run ./cmd/songs/spiritus -render x.wav -stems -only sparkle,piano -until Fire   only some parts, only up to a section (or seconds)
 //	go run ./cmd/songs/spiritus -profile                          the time every module takes
 //	go run ./cmd/songs/spiritus -theme midnight -addr localhost:8088
 package main
@@ -46,6 +47,8 @@ func main() {
 	renderTo := flag.String("render", "", "render the tour once to this WAV file instead of playing it")
 	profile := flag.Bool("profile", false, "play the piece offline and report the time every module takes")
 	stems := flag.Bool("stems", false, "with -render, also write the parts to their own files")
+	until := flag.String("until", "", "with -render, stop after this section (Wind, Fire ...) or this many seconds, not the whole piece")
+	only := flag.String("only", "", "with -stems, write only these parts (comma separated: sparkle,piano)")
 	seed := flag.Uint64("seed", 0, "seed the random choices (0: different every time); with it a render is the same every time")
 	flag.Parse()
 
@@ -86,10 +89,12 @@ func main() {
 		if *stems {
 			sources = map[string]psalm.Modular{}
 			for part, id := range ids.synths {
-				sources[part] = pt.Module(id)
+				if *only == "" || slices.Contains(strings.Split(*only, ","), part) {
+					sources[part] = pt.Module(id)
+				}
 			}
 		}
-		stats, err := render.Stems(p, *renderTo, render.Options{Seconds: tourSeconds(), Tail: 12}, sources)
+		stats, err := render.Stems(p, *renderTo, render.Options{Seconds: untilSeconds(*until), Tail: 12}, sources)
 		if err != nil {
 			log.Fatal(err)
 		}
