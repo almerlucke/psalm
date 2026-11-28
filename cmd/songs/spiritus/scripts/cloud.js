@@ -16,7 +16,7 @@ function trigger(ev) {
   if (!cfg || ev.step % 16 !== 0) return
   const lerp = (a, b) => a + (b - a) * song.progress
   set({
-    level: lerp(cfg.level[0], cfg.level[1]), position: lerp(cfg.pos[0], cfg.pos[1]), grainSize: cfg.size, density: cfg.density,
+    level: lerp(cfg.level[0], cfg.level[1]), position: lerp(cfg.pos[0], cfg.pos[1]), grainSize: cfg.size, density: cfg.density * 0.7 * shared.breathe(12, 0.5, 0),
     spray: cfg.spray, octave: cfg.octave, sync: cfg.sync, scan: 0, stereoSpread: 1,
     // a filter that breathes (an lfo on the cutoff) and a look-back that drifts slowly (an lfo on the position)
     filter: 1, cutoff: 4500, resonance: 0.1, mod1Source: 1, mod1Dest: 5, mod1Amount: 0.3, mod1Rate: 0.05,

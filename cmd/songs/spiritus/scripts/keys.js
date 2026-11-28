@@ -22,7 +22,7 @@ function trigger() {
   here.forEach(e => {
     if (e.chord) return
     set({
-      level: cfg.level, density: cfg.density, grainSize: cfg.size, octave: cfg.octave, position: cfg.back, spray: 0.12, scan: 0,
+      level: cfg.level, density: cfg.density * 0.7 * shared.breathe(8, 0.3, 0.6), grainSize: cfg.size, octave: cfg.octave, position: cfg.back, spray: 0.12, scan: 0,
       jitter: 0.6, window: 1, shape: 0.2, stereoSpread: 0.9, rootNote: 60,
       filter: 1, cutoff: 7000, resonance: 0.1, mod1Source: 8, mod1Dest: 4, mod1Amount: -0.3,
     })

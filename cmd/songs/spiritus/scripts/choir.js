@@ -44,7 +44,7 @@ function trigger(ev) {
     if (i < b.pos.length) { pos.push(b.pos[i]); fix.push(b.fix[i]) }
   }
   set({
-    sound: cfg.sound, scan: 0, spray: cfg.spray, density: cfg.density, grainSize: cfg.size,
+    sound: cfg.sound, scan: 0, spray: cfg.spray, density: cfg.density * 0.75 * shared.breathe(high ? 14 : 10, 0.4, high ? 0.5 : 0), grainSize: cfg.size,
     octave: cfg.octave || (high ? 0.04 : 0.02),
     // every grain has a filter, opened a little and closed by a slow lfo (a breath of about 14 s); the high choir has a soft echo of itself
     filter: 1, cutoff: cfg.cut || (high ? 5500 : 3800), resonance: 0.1, keyTrack: 0.3,

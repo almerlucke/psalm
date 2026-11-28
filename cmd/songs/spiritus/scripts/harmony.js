@@ -47,6 +47,9 @@ shared.colours = (c, low) => {
 }
 
 // a note fitted to a chord: a chord tone stays as it is, any other moves to the nearest chord tone within three semitones
+// a slow swell of density: 1 +- depth, a full breath every `period` bars; each part gets its own period and phase so the clouds
+// thicken and thin at different times and the whole piece breathes
+shared.breathe = (period, depth, phase) => 1 + depth * Math.sin(2 * Math.PI * (song.bar / period + (phase || 0)))
 shared.fit = (p, c) => {
   const near = c.tones(p - 3, p + 3)
   if (near.length === 0 || near.includes(p)) return p
