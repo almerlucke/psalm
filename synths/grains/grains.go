@@ -637,6 +637,10 @@ func (v *Voice) spawn(i int, sr float64) {
 				start, lo, hi = s.Locate(position, scanned, 0, max(0, lead))
 				half := sliceLen / 2
 				start = sliceA + wrap(start-sliceA+max(-half, min(spray, half)), sliceLen)
+				if speed < 0 {
+					// backwards through the slice: from its end
+					start = 2*sliceA + sliceLen - 1 - start
+				}
 			} else {
 				start, lo, hi = s.Locate(position, v.scanned, spray, max(0, lead))
 			}

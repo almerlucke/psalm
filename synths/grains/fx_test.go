@@ -187,6 +187,23 @@ func TestSlicesPlayOnePart(t *testing.T) {
 	}
 }
 
+func TestSlicesBackwards(t *testing.T) {
+	binHz := sr / 16384
+	cfg := base()
+	cfg.Sample = segments(1, 200, 400, 800, 1600)
+	cfg.RootNote = 69
+	cfg.Scan = 0
+	cfg.GrainSize = 100
+	cfg.Density = 20
+	cfg.Reverse = 1
+	for slice, want := range []float64{200, 400, 800, 1600} {
+		left := renderLong(cfg, psalm.Message{"pitch": 69.0, "slices": 2.0, "slice": float64(slice), "position": 0.02}, 150)
+		if f := peakFrequency(left); math.Abs(f-want) > 3*binHz {
+			t.Fatalf("slice %d backwards: expected %v Hz, got %v", slice, want, f)
+		}
+	}
+}
+
 func TestOnsets(t *testing.T) {
 	// three bursts with silence between them
 	buf := make([]float32, int(4*sr))

@@ -20,7 +20,7 @@ function trigger(ev) {
   if (song.bar % 4 !== 0 && count > 0) return
   count++
   set({
-    sound: cfg.sound, slices: cfg.loop ? 0 : 1, loopBPM: cfg.loop || 0, position: 0, spray: 0, scan: 0, sync: cfg.sync, jitter: cfg.loop ? 0.15 : 0.04,
+    sound: cfg.sound, reverse: 1, slices: cfg.loop ? 0 : 1, loopBPM: cfg.loop || 0, position: 0, spray: 0, scan: 0, sync: cfg.sync, jitter: cfg.loop ? 0.15 : 0.04,
     density: cfg.density || 30, grainSize: cfg.loop ? 90 : 260, window: cfg.loop ? 1 : 0, shape: cfg.loop ? 0.2 : 0.75,
     filter: 1, cutoff: cfg.cut, resonance: 0.1, keyTrack: 0.2, pitchSpread: cfg.tune ? 0 : 0.03, stereoSpread: 0.8,
     // the notes of the key, for the sounds that have a pitch of their own (the pitch of every hit is tracked)
