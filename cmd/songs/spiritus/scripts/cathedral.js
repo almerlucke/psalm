@@ -22,5 +22,5 @@ function trigger(ev) {
   if (c === last) return
   last = c
   const bars = shared.lasts(song.section, song.bar, song.bars)
-  note(shared.voices(c, 50), 0.4, bars * 16 - 0.5)
+  note(shared.voices(c, 46), 0.4, bars * 16 - 0.5)
 }
