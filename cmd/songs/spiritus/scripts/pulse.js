@@ -21,7 +21,7 @@ function trigger(ev) {
   if (song.bar % 4 !== 0 && count > 0) return
   count++
   set({
-    sound: "perc", slices: 1, reverse: 1, position: 0, spray: 0, scan: 0, sync: cfg.sync, jitter: 0.04, grainSize: 220, window: 0, shape: 0.8,
+    sound: "perc", slices: 1, reverse: 0.5, position: 0, spray: 0, scan: 0, sync: cfg.sync, jitter: 0.04, grainSize: 220, window: 0, shape: 0.8,
     filter: 1, cutoff: cfg.cut, resonance: 0.1, keyTrack: 0.2, pitchSpread: 0.05, stereoSpread: 0.6,
     sliceSeq: walk.take(16).map(Math.round), ampSeq: cfg.amps,
   })
