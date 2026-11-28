@@ -197,14 +197,14 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	connect(patcher.Cable{From: ids.synths["chimes"], To: mixer, In: 10})
 	connect(patcher.Cable{From: ids.synths["hands"], To: mixer, In: 11})
 	// the piano is heard through its grain buffer (the buffer passes the sound on), and the granular parts after it
-	connect(patcher.Cable{From: bufs[2], To: mixer, In: 12})
+	connect(patcher.Cable{From: bufs[0], To: mixer, In: 12})
 	connect(patcher.Cable{From: ids.synths["keys"], To: mixer, In: 9})
 	connect(patcher.Cable{From: ids.synths["strikes"], To: mixer, In: 13})
 	connect(patcher.Cable{From: ids.synths["veil"], To: mixer, In: 14})
 	connect(patcher.Cable{From: ids.synths["cathedral"], To: mixer, In: 15})
 	// the pad and the bells buffers, turned all the way down: only the grains of them are heard (they sum into one channel)
-	connect(patcher.Cable{From: bufs[0], To: mixer, In: 8})
 	connect(patcher.Cable{From: bufs[1], To: mixer, In: 8})
+	connect(patcher.Cable{From: bufs[2], To: mixer, In: 8})
 	connect(patcher.Cable{From: mixer, Out: 1, To: hall})
 	connect(patcher.Cable{From: hall, To: mixer, In: 16}) // the return of the first bus follows the 16 channels
 	connect(patcher.Cable{From: mixer, Out: 0, To: "out"})
