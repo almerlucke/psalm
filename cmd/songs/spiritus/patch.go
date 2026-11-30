@@ -114,7 +114,7 @@ func songText() string {
 // the chants, each with the pitch of its home note (shared.chants has the places where it rests on it)
 const chantSounds = `procedamus assets/sounds/chants/Gregorian_chant_-_Procedamus_in_pace_-_Cum_angelis_-_Psalm_24_(23)_(German-Polish_accent).wav 59.9
 factus assets/sounds/chants/Factus.est.repente.VII.Ton.wav 57.66
-epistle assets/sounds/chants/Epistle_for_the_Solemn_Mass_of_Easter_Day.wav 53.14
+johannes assets/sounds/chants/Johannes.Hymnus.wav 50.6
 crux assets/sounds/chants/Crux_fidelis_(Graduale_1974).wav 60.27`
 
 // patchIDs are the modules of the patch to look at: the scripts, and the parts that sound by name

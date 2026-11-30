@@ -439,3 +439,5 @@ shared.chants = {
 }
 // the Procedamus in pace: its home note (followed by ear and by its pitch: the voice rests mostly on the C a little under it); the chant is sung through, so only the root is needed
 shared.chants.procedamus = { root: 59.9 }
+// the Hymnus in honour of St John: the voice rests on a D that is a little sharp (the recording is about 60 cents over concert pitch), above it E, G and A
+shared.chants.johannes = { root: 50.6 }

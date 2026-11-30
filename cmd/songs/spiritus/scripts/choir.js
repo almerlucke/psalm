@@ -16,17 +16,17 @@ const plan = {
   Waiting:    { low: { sound: "procedamus", level: [0.35, 0.6], vel: 0.5, density: 7, size: 520, spray: 0.03, on: bar => bar >= 1 } },
   Wind:       { low: { sound: "factus", level: [0.32, 0.63], vel: 0.5, density: 10, size: 420, spray: 0.04 },
                 high: { sound: "factus", level: [0, 0.42], vel: 0.5, density: 8, size: 380, spray: 0.03, on: bar => bar >= 5 } },
-  Fire:       { low: { sound: "epistle", level: [0.56, 0.7], vel: 0.5, density: 12, size: 360, spray: 0.03 },
+  Fire:       { low: { sound: "johannes", level: [0.56, 0.7], vel: 0.5, density: 12, size: 360, spray: 0.03 },
                 high: { sound: "factus", level: [0.42, 0.63], vel: 0.55, density: 11, size: 300, spray: 0.03, octave: 0.02, echo: 0.25 } },
   Indwelling: { low: { sound: "crux", level: [0.63, 0.7], vel: 0.5, density: 12, size: 380, spray: 0.03, both: true },
-                high: { sound: "epistle", level: [0.35, 0.56], vel: 0.5, density: 9, size: 400, spray: 0.03, on: bar => bar >= 4 } },
+                high: { sound: "johannes", level: [0.35, 0.56], vel: 0.5, density: 9, size: 400, spray: 0.03, on: bar => bar >= 4 } },
   Glory:      { low: { sound: "crux", level: [0.7, 0.7], vel: 0.55, density: 14, size: 340, spray: 0.03, both: true },
                 high: { sound: "procedamus", level: [0.56, 0.7], vel: 0.5, density: 12, size: 320, spray: 0.03, octave: 0.02, echo: 0.3 } },
   Amen:       { low: { sound: "procedamus", level: [0.42, 0.21], vel: 0.55, density: 8, size: 480, spray: 0.03 },
                 high: { sound: "factus", level: [0.42, 0], vel: 0.45, density: 7, size: 420, spray: 0.03, on: bar => bar < 8, echo: 0.25 } },
 }
 // how long each chant is, in seconds, and how long a bar is (the tempo of the song is 60)
-const lengths = { procedamus: 132.5, factus: 10, epistle: 48, crux: 43.9 }
+const lengths = { procedamus: 132.5, factus: 10, johannes: 41, crux: 43.9 }
 // how far into each chant the last section got (0 to 1): a chant longer than a section goes on where it stopped
 shared.chantAt = shared.chantAt || {}
 const barSeconds = 4
