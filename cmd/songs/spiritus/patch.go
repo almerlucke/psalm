@@ -244,9 +244,9 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	text(ids.synths["breath"], "sounds", "cymbal assets/sounds/various/cymbal-big2-83942.wav 60")
 	text(ids.synths["cloud"], "buffer", "pad")
 	text(ids.synths["sparkle"], "buffer", "bells")
-	pt.SettingsOf(ids.synths["low"]).Apply(map[string]float64{"source": 0, "ampAttack": 3500, "ampDecay": 300, "ampSustain": 1, "ampRelease": 5000,
+	pt.SettingsOf(ids.synths["low"]).Apply(map[string]float64{"source": 0, "ampAttack": 1200, "ampDecay": 300, "ampSustain": 1, "ampRelease": 5000,
 		"jitter": 0.5, "pitchSpread": 0.04, "stereoSpread": 0.9, "window": 0, "reverse": 0})
-	pt.SettingsOf(ids.synths["high"]).Apply(map[string]float64{"source": 0, "ampAttack": 4000, "ampDecay": 300, "ampSustain": 1, "ampRelease": 5000,
+	pt.SettingsOf(ids.synths["high"]).Apply(map[string]float64{"source": 0, "ampAttack": 1500, "ampDecay": 300, "ampSustain": 1, "ampRelease": 5000,
 		"jitter": 0.5, "pitchSpread": 0.04, "stereoSpread": 1, "window": 0, "reverse": 0})
 	pt.SettingsOf(ids.synths["drone"]).Apply(map[string]float64{"source": 1, "wave": 0, "ampAttack": 4000, "ampDecay": 300, "ampSustain": 1, "ampRelease": 6000,
 		"density": 60, "grainSize": 180, "jitter": 0.2, "window": 1, "spray": 0, "scan": 0, "stereoSpread": 0.3, "pitchSpread": 0.06, "level": 0})
@@ -266,8 +266,8 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	pt.SettingsOf(ids.synths["breath"]).Apply(map[string]float64{"source": 0, "ampAttack": 2500, "ampDecay": 300, "ampSustain": 1, "ampRelease": 4000, "level": 0})
 	// the mix: low, high, drone, halo, cloud, sparkle, then the two buffers (not heard); the send is the hall
 	pt.SettingsOf(mixer).Apply(map[string]float64{
-		"level1": 0.7, "pan1": -0.1, "sendA1": 0.35,
-		"level2": 0.55, "pan2": 0.1, "sendA2": 0.5,
+		"level1": 1.6, "pan1": -0.1, "sendA1": 0.2,
+		"level2": 1.4, "pan2": 0.1, "sendA2": 0.3,
 		"level3": 0.3, "pan3": 0, "sendA3": 0.1,
 		"level4": 0.4, "pan4": 0, "sendA4": 0.5,
 		"level5": 2, "pan5": 0, "sendA5": 0.4,

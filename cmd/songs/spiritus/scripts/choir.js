@@ -54,8 +54,9 @@ function trigger(ev) {
   started = true
   const chant = shared.chants[cfg.sound]
   const left = song.bars - bar
-  // the chant is stretched so that it ends with the section (and at least to one and a half times its length)
-  const stretch = Math.max(1.5, left * barSeconds / lengths[cfg.sound])
+  // the chant is only a little slower than it was sung (a fifth), so that the words and the line can be followed; a chant that is
+  // shorter than the section goes round again (the Factus, a dozen times)
+  const stretch = 1.2
   // a long chant (the Procedamus) is not heard whole in a section: it starts where the last section left it
   const seconds = left * barSeconds / stretch
   const fraction = Math.min(1, seconds / lengths[cfg.sound])
@@ -63,13 +64,13 @@ function trigger(ev) {
   shared.chantAt[cfg.sound] = fraction >= 0.99 ? 0 : (from + fraction) % 1
   const on = sungOn(chant.root, song.section === "Glory" ? 4 : 2)
   set({
-    sound: cfg.sound, stretch, position: from, overlap: 4, grainSize: high ? 600 : 700, spray: 0.01, jitter: 0.3,
+    sound: cfg.sound, stretch, position: from, overlap: 3, grainSize: 280, spray: 0.004, jitter: 0.05,
     octave: 0, pitchSpread: 0.08, positionSeq: [], pitchSeq: [],
     // every grain has a filter, opened a little and closed by a slow lfo (a breath of about 14 s); the high choir has a soft echo of itself
-    filter: 1, cutoff: cfg.cut || (high ? 5500 : 3800), resonance: 0.1, keyTrack: 0.3,
-    mod1Source: 1, mod1Dest: 5, mod1Amount: 0.3, mod1Rate: high ? 0.06 : 0.08,
+    filter: 1, cutoff: cfg.cut || (high ? 8000 : 7000), resonance: 0.1, keyTrack: 0.3,
+    mod1Source: 1, mod1Dest: 5, mod1Amount: 0.12, mod1Rate: high ? 0.06 : 0.08,
     feedback: cfg.echo || 0, feedbackTime: 0.9, feedbackPitch: 0,
   })
-  // the low choir sings the chant and the same chant a fifth below it, as the monks did (organum); the high one only the chant
-  note(high ? [on] : [on, on - 7], cfg.vel, left * 16 - 0.5)
+  // one voice each, on the same note, so that the chant is heard as a line and not as a chord
+  note([on], cfg.vel, left * 16 - 0.5)
 }
