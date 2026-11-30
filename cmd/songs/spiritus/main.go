@@ -1,7 +1,7 @@
 // Spiritus: a piece for the Holy Spirit, who works in us to make us more like Jesus (from glory to glory, 2 Corinthians 3:18).
 // Everything that sounds is granular: nothing is played by a synth that is heard. Two choirs of chants (grains of the
-// Ad te levavi, the Factus est repente of Pentecost, the Epistle of Easter and the Crux fidelis, taken from the places
-// where the singers rest on their home note, so the chords are in tune), a cloud of grains of a pad and a sparkle
+// Procedamus in pace, the Factus est repente of Pentecost, the Hymnus of St John and the Crux fidelis: thick clouds of short grains at
+// the speed they were sung, half of them backwards, round a place that glides slowly through the recording, as in examples/granular/loopup), a cloud of grains of a pad and a sparkle
 // of grains of bells (two synths that play into grain buffers and are not on the mixer), a drone of grains of a sine and
 // the tongues of fire (short sine grains in the pentatonic scale). Every grain has a lowpass filter that a slow lfo opens and
 // closes (the grain filter and the modulation matrix of the grains synth), the high choir echoes itself softly (the feedback), and
