@@ -13,7 +13,7 @@
 // level: from one end of the section to the other; vel: how loud the notes are; size, spray: the grains.
 const high = ROLE === "high"
 const plan = {
-  Waiting:    { low: { sound: "adte", level: [0.35, 0.6], vel: 0.5, density: 7, size: 520, spray: 0.03, on: bar => bar >= 1 } },
+  Waiting:    { low: { sound: "procedamus", level: [0.35, 0.6], vel: 0.5, density: 7, size: 520, spray: 0.03, on: bar => bar >= 1 } },
   Wind:       { low: { sound: "factus", level: [0.32, 0.63], vel: 0.5, density: 10, size: 420, spray: 0.04 },
                 high: { sound: "factus", level: [0, 0.42], vel: 0.5, density: 8, size: 380, spray: 0.03, on: bar => bar >= 5 } },
   Fire:       { low: { sound: "epistle", level: [0.56, 0.7], vel: 0.5, density: 12, size: 360, spray: 0.03 },
@@ -21,12 +21,14 @@ const plan = {
   Indwelling: { low: { sound: "crux", level: [0.63, 0.7], vel: 0.5, density: 12, size: 380, spray: 0.03, both: true },
                 high: { sound: "epistle", level: [0.35, 0.56], vel: 0.5, density: 9, size: 400, spray: 0.03, on: bar => bar >= 4 } },
   Glory:      { low: { sound: "crux", level: [0.7, 0.7], vel: 0.55, density: 14, size: 340, spray: 0.03, both: true },
-                high: { sound: "adte", level: [0.56, 0.7], vel: 0.5, density: 12, size: 320, spray: 0.03, octave: 0.02, echo: 0.3 } },
-  Amen:       { low: { sound: "adte", level: [0.42, 0.21], vel: 0.55, density: 8, size: 480, spray: 0.03 },
+                high: { sound: "procedamus", level: [0.56, 0.7], vel: 0.5, density: 12, size: 320, spray: 0.03, octave: 0.02, echo: 0.3 } },
+  Amen:       { low: { sound: "procedamus", level: [0.42, 0.21], vel: 0.55, density: 8, size: 480, spray: 0.03 },
                 high: { sound: "factus", level: [0.42, 0], vel: 0.45, density: 7, size: 420, spray: 0.03, on: bar => bar < 8, echo: 0.25 } },
 }
 // how long each chant is, in seconds, and how long a bar is (the tempo of the song is 60)
-const lengths = { adte: 17.3, factus: 10, epistle: 48, crux: 43.9 }
+const lengths = { procedamus: 132.5, factus: 10, epistle: 48, crux: 43.9 }
+// how far into each chant the last section got (0 to 1): a chant longer than a section goes on where it stopped
+shared.chantAt = shared.chantAt || {}
 const barSeconds = 4
 let cfg = null, started = false
 function section(name) { cfg = (plan[name] || {})[ROLE] || null; started = false }
@@ -54,9 +56,14 @@ function trigger(ev) {
   const left = song.bars - bar
   // the chant is stretched so that it ends with the section (and at least to one and a half times its length)
   const stretch = Math.max(1.5, left * barSeconds / lengths[cfg.sound])
+  // a long chant (the Procedamus) is not heard whole in a section: it starts where the last section left it
+  const seconds = left * barSeconds / stretch
+  const fraction = Math.min(1, seconds / lengths[cfg.sound])
+  const from = fraction >= 0.99 ? 0 : (shared.chantAt[cfg.sound] || 0)
+  shared.chantAt[cfg.sound] = fraction >= 0.99 ? 0 : (from + fraction) % 1
   const on = sungOn(chant.root, song.section === "Glory" ? 4 : 2)
   set({
-    sound: cfg.sound, stretch, position: 0, overlap: 4, grainSize: high ? 600 : 700, spray: 0.01, jitter: 0.3,
+    sound: cfg.sound, stretch, position: from, overlap: 4, grainSize: high ? 600 : 700, spray: 0.01, jitter: 0.3,
     octave: 0, pitchSpread: 0.08, positionSeq: [], pitchSeq: [],
     // every grain has a filter, opened a little and closed by a slow lfo (a breath of about 14 s); the high choir has a soft echo of itself
     filter: 1, cutoff: cfg.cut || (high ? 5500 : 3800), resonance: 0.1, keyTrack: 0.3,

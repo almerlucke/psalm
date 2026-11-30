@@ -437,3 +437,5 @@ shared.chants = {
   }
  }
 }
+// the Procedamus in pace: its home note (followed by ear and by its pitch: the voice rests mostly on the C a little under it); the chant is sung through, so only the root is needed
+shared.chants.procedamus = { root: 59.9 }

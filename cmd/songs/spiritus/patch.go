@@ -112,7 +112,7 @@ func songText() string {
 }
 
 // the chants, each with the pitch of its home note (shared.chants has the places where it rests on it)
-const chantSounds = `adte assets/sounds/chants/Ad.te.levavi.VIII.Ton.wav 55.95
+const chantSounds = `procedamus assets/sounds/chants/Gregorian_chant_-_Procedamus_in_pace_-_Cum_angelis_-_Psalm_24_(23)_(German-Polish_accent).wav 59.9
 factus assets/sounds/chants/Factus.est.repente.VII.Ton.wav 57.66
 epistle assets/sounds/chants/Epistle_for_the_Solemn_Mass_of_Easter_Day.wav 53.14
 crux assets/sounds/chants/Crux_fidelis_(Graduale_1974).wav 60.27`
@@ -237,8 +237,8 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	text(ids.synths["high"], "sounds", chantSounds)
 	text(ids.synths["pulse"], "sounds", "perc assets/sounds/various/66-bpm-uniq-percussions-264333.wav 60")
 	text(ids.synths["hands"], "sounds", "tubes assets/sounds/various/wooden-tubes-32138.wav 60\ntamb assets/sounds/various/tambourine-2-bars-loop-90bpm-44-46139.wav 60\ntabla assets/sounds/various/tabla_loop_4bars_90bpm-86005.wav 60\nconga assets/sounds/various/conga-drums-100-bpm-99620.wav 60")
-	text(ids.synths["veil"], "sounds", "veil spectral assets/sounds/chants/Ad.te.levavi.VIII.Ton.wav 55.95")
-	text(ids.synths["cathedral"], "sounds", "church bloom assets/sounds/chants/Ad.te.levavi.VIII.Ton.wav \"assets/IR44100/St Nicolaes Church.wav\" 55.95")
+	text(ids.synths["veil"], "sounds", "veil spectral \"assets/sounds/chants/Gregorian_chant_-_Procedamus_in_pace_-_Cum_angelis_-_Psalm_24_(23)_(German-Polish_accent).wav\" 59.9")
+	text(ids.synths["cathedral"], "sounds", "church bloom \"assets/sounds/chants/Gregorian_chant_-_Procedamus_in_pace_-_Cum_angelis_-_Psalm_24_(23)_(German-Polish_accent).wav\" \"assets/IR44100/St Nicolaes Church.wav\" 59.9")
 	text(ids.synths["keys"], "buffer", "piano")
 	text(ids.synths["strikes"], "buffer", "bells")
 	text(ids.synths["breath"], "sounds", "cymbal assets/sounds/various/cymbal-big2-83942.wav 60")
