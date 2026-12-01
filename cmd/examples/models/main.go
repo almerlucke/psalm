@@ -22,7 +22,7 @@ import (
 // The models of the granular sampler, a tour: a ball that is thrown and bounces. Every grain is an impact of the ball, so the
 // grains come closer and closer (a ratchet that speeds up to a buzz) until it rests, and the next note throws it again. The outputs of the ball go
 // to the modulation matrix: where it is (model x) to the pan, how hard it hits (model y) to the level, how far the throw is (model z) to the pitch.
-// Four sections on four sounds, 16 s each (60 bpm): two throws of eight seconds in every one, and at the end all four together. The tour loops, the schedule is printed at start.
+// Four sections of the ball on four sounds, then two of attractors (a note starts a path of its own), 16 s each (60 bpm): two throws of eight seconds in every one, and at the end all four balls and the Lorenz attractor together. The tour loops, the schedule is printed at start.
 //
 //	go run ./cmd/examples/models
 //	go run ./cmd/examples/models -render models.wav      render the tour once to a file
@@ -143,6 +143,7 @@ func main() {
 	keys := load("assets/sounds/various/Cymatics - Orchid KEYS Swirl (C).wav")
 	chant := load("assets/sounds/chants/Johannes.Hymnus.wav")
 	sea := load("assets/sounds/various/mixkit-gentle-sea-wave-1204.wav")
+	choir := load("assets/sounds/various/mixkit-angelical-choir-654.wav")
 
 	const (
 		C4 = 60.0
@@ -154,6 +155,12 @@ func main() {
 	// bounce sets the ball of a section: how long the first flight lasts (seconds), how much of its speed it keeps, how fast it goes sideways
 	bounce := func(cfg grains.Config, time, keeps, sideways float64) grains.Config {
 		cfg.Model, cfg.ModelTime, cfg.ModelA, cfg.ModelB, cfg.ModelRhythm = grains.ModelBounce, time, keeps, sideways, 1
+		return cfg
+	}
+	// attractor sets the model of a section to an attractor (the kind of grains.ModelNames), a lap of so many seconds, from steady (0) to chaotic (1),
+	// with so much of a lap between the grains
+	attractor := func(cfg grains.Config, kind int, lap, chaos, between float64) grains.Config {
+		cfg.Model, cfg.ModelTime, cfg.ModelA, cfg.ModelB, cfg.ModelRhythm = kind, lap, chaos, between, 1
 		return cfg
 	}
 	// route sends an output of the ball (a source of the modulation matrix) to a destination
@@ -218,6 +225,29 @@ func main() {
 			notes:  notes(8, C4, C4),
 			params: map[string][]float64{"velocity": {1, 0.7}},
 		},
+		{
+			name: "The Lorenz attractor on the choir: the path of the butterfly, round and round and never the same: where it is moves the grains in the stereo field (model x), in the recording (model y) and in pitch (model z)",
+			cfg: route(route(route(quick(attractor(func() grains.Config {
+				cfg := grains.ChoirPad(choir, 60)
+				cfg.GrainSize, cfg.Spray, cfg.StereoSpread, cfg.Scan = 320, 0.02, 0, 0
+				return cfg
+			}(), grains.ModelLorenz, 1.2, 0.8, 0.25)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelY, 0, 0.5), 2, grains.ModModelZ, 1, 0.3),
+			voices: 4, amp: 0.7, legato: 1.0,
+			notes:  notes(8, A3, E4),
+			params: map[string][]float64{"velocity": {1, 0.6}},
+		},
+		{
+			name: "Four other attractors on the glass keys, four seconds each: the Rossler (a spiral that spikes), the Aizawa (a sphere with a tube), the Thomas (a slow wander) and the Halvorsen (three arms)",
+			cfg: route(route(route(quick(attractor(func() grains.Config {
+				cfg := grains.GlassKeys(keys, 60)
+				cfg.Position, cfg.Scan, cfg.GrainSize, cfg.Spray, cfg.StereoSpread = 0.03, 0, 100, 0.02, 0
+				return cfg
+			}(), grains.ModelRossler, 1, 0.8, 0.25)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelZ, 1, 0.6), 2, grains.ModModelY, 4, 0.5),
+			voices: 4, amp: 0.35, legato: 1.0,
+			notes: notes(4, A3, A3, A3, A3),
+			// a new note starts a new path (every note a model of its own): rossler, aizawa, thomas, halvorsen
+			params: map[string][]float64{"model": {grains.ModelRossler, grains.ModelAizawa, grains.ModelThomas, grains.ModelHalvorsen}, "modelTime": {1, 1.5, 3, 1.5}},
+		},
 	}
 
 	// the last section: all four balls together, each thrown at another moment (a rest first, then the two throws, the second one shorter)
@@ -233,7 +263,7 @@ func main() {
 		c.notes = append(c.notes, note{s.notes[0].pitches, 8}, note{s.notes[1].pitches, 8 - lead})
 		return &c
 	}
-	together := []*section{stagger(sections[0], 0), stagger(sections[1], 2), stagger(sections[2], 4), stagger(sections[3], 1)}
+	together := []*section{stagger(sections[0], 0), stagger(sections[1], 2), stagger(sections[2], 4), stagger(sections[3], 1), stagger(sections[4], 3)}
 	total := len(sections) + 1
 
 	var mix []any
@@ -241,7 +271,7 @@ func main() {
 		fmt.Printf("%6.1fs  %s\n", float64(i)*sectionSec, s.name)
 		mix = append(mix, s.build(p, i, total), 0, 0)
 	}
-	fmt.Printf("%6.1fs  All together: the four balls on the four sounds, each thrown at another moment\n", float64(len(sections))*sectionSec)
+	fmt.Printf("%6.1fs  All together: the four balls and the Lorenz attractor, each started at another moment\n", float64(len(sections))*sectionSec)
 	for _, s := range together {
 		mix = append(mix, s.build(p, len(sections), total), 0, 0)
 	}

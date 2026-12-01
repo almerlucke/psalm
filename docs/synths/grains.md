@@ -53,7 +53,7 @@ Use mipmapped sound files, so grains that play faster don't alias.
 | `Stretch` | 0 | Time stretch: the recording moves this many times slower (4 is four times as long; negative goes backwards) at the same pitch. 0 is off, `Scan` is used |
 | `Overlap` | 0 | The number of grains that sound at once; the density follows the grain size (0 is off) |
 | `Slices`, `Slice` | off, 0 | Markers in a recording or in the live sound: `SliceChoices` (off, onsets, 4, 8, 16, 32 equal parts); which one the grains play (in a live sound 0 is the newest) |
-| `Model`, `ModelTime`, `ModelA`, `ModelB`, `ModelRhythm` | off, 1, 0.8, 0.3, 1 | A [model](#models): a system that moves from grain to grain (`ModelNames`: off, bounce); `ModelTime` the time scale in seconds, `ModelA` and `ModelB` its two settings; with `ModelRhythm` 1 the model says when the next grain comes |
+| `Model`, `ModelTime`, `ModelA`, `ModelB`, `ModelRhythm` | off, 1, 0.8, 0.3, 1 | A [model](#models): a system that moves from grain to grain (`ModelNames`: off, bounce, lorenz, rossler, thomas, aizawa, halvorsen); `ModelTime` the time scale in seconds, `ModelA` and `ModelB` its two settings; with `ModelRhythm` 1 the model says when the next grain comes |
 | `Tune` | 0 | 0-1, how far every grain is pulled to the nearest note (or tone of `Scale`) from the pitch the source has where the grain starts |
 | `LoopBPM` | 0 | The tempo of a recording that is a loop: the position then goes at the tempo of the patch, the pitch stays (0 is off) |
 | `Normalize` | true | Play every recording at the same loudness (measured over the parts that sound) |
@@ -161,6 +161,15 @@ is deterministic for a seed (the random numbers of the voice).
   (the wall turns it back): `model x` is where it is. `model y` is how hard it hits (1, then less: a level that is turned down with an
   amount of -1 grows as the bounces go on), and `model z` how far the throw is (0 at the throw, 1 at the rest: a pitch that climbs, a cutoff that opens). The level of
   the grains is not made up for the changing density, so a buzz is louder than a slow bounce: turn it down with `model y`.
+- **lorenz**, **rossler**, **thomas**, **aizawa**, **halvorsen**: attractors, systems of three equations whose path goes round in a loop that never
+  repeats and never leaves its region. The grains sample the path: `ModelTime` is the seconds of one turn about the attractor (the speed of the
+  system), `ModelB` how far the path moves between two grains (0.02 of a turn to 0.32), and `ModelA` the setting of the equations, from steady
+  (a point or a plain loop) to chaotic (for the Lorenz system the rho from 10 to 40: it settles in a point up to 24.7 and is the butterfly above it; for
+  the Halvorsen a plain loop at the bottom and chaotic from the middle up). The outputs are the three axes, whatever the setting: `model x` (-1 to 1)
+  and `model y` and `model z` (0 to 1) follow the range the path has been in, so a system that has settled stays a quiet line and a wild one fills the range.
+  With `ModelRhythm` the time to the next grain is shorter when the path goes fast (the sharp turns) and longer when it is slow (0.3 to 1.7 of the usual one).
+  Every note starts the path at a place of its own (its velocity), six turns before the first grain so it is on the attractor, and the same note
+  is always the same path.
 
 ## Presets
 

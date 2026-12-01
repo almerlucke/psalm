@@ -178,3 +178,126 @@ func TestBounceModulates(t *testing.T) {
 		t.Fatalf("the softer the impact, the louder the grain: %v", peaks)
 	}
 }
+
+// modelRun steps a model of any kind n grains
+func modelRun(kind int, cfg Config, energy float64, n int) (gaps, xs, ys, zs []float64) {
+	m := newModel(kind)
+	m.reset(energy)
+	r := rand.New(rand.NewSource(1))
+	for range n {
+		m.step(&cfg, r)
+		x, y, z := m.out()
+		gaps, xs, ys, zs = append(gaps, m.gap()), append(xs, x), append(ys, y), append(zs, z)
+	}
+	return
+}
+
+func span(v []float64) float64 {
+	lo, hi := math.Inf(1), math.Inf(-1)
+	for _, x := range v {
+		lo, hi = min(lo, x), max(hi, x)
+	}
+	return hi - lo
+}
+
+// every attractor, at every setting, stays in its range, with outputs in range and a time to the next grain that makes sense
+func TestAttractorsStayBounded(t *testing.T) {
+	for kind := ModelLorenz; kind < numModels; kind++ {
+		for _, a := range []float64{0, 0.5, 1} {
+			for _, b := range []float64{0, 1} {
+				for _, e := range []float64{0, 1} {
+					cfg := DefaultConfig()
+					cfg.ModelA, cfg.ModelB, cfg.ModelTime = a, b, 2
+					gaps, xs, ys, zs := modelRun(kind, cfg, e, 800)
+					laps := 0.02 + 0.3*b
+					for i := range gaps {
+						if math.IsNaN(xs[i]+ys[i]+zs[i]) || xs[i] < -1 || xs[i] > 1 || ys[i] < 0 || ys[i] > 1 || zs[i] < 0 || zs[i] > 1 {
+							t.Fatalf("%s a=%v b=%v e=%v step %d: outputs %v %v %v", ModelNames[kind], a, b, e, i, xs[i], ys[i], zs[i])
+						}
+						if gaps[i] < laps*2*0.29 || gaps[i] > laps*2*1.71 {
+							t.Fatalf("%s a=%v b=%v step %d: a gap of %v s for laps of %v", ModelNames[kind], a, b, i, gaps[i], laps)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// at a chaotic setting every attractor goes about: every output moves through a good part of its range
+func TestAttractorsMove(t *testing.T) {
+	for kind := ModelLorenz; kind < numModels; kind++ {
+		cfg := DefaultConfig()
+		cfg.ModelA, cfg.ModelB = 0.8, 0.3
+		_, xs, ys, zs := modelRun(kind, cfg, 1, 1500)
+		if span(xs) < 0.7 || span(ys) < 0.3 || span(zs) < 0.3 {
+			t.Fatalf("%s hardly moves: ranges %v %v %v", ModelNames[kind], span(xs), span(ys), span(zs))
+		}
+		// the time to the next grain follows the speed: over a long run the shortest is a good deal shorter than the longest
+		gaps, _, _, _ := modelRun(kind, cfg, 1, 1500)
+		lo, hi := math.Inf(1), 0.0
+		for _, g := range gaps[100:] {
+			lo, hi = min(lo, g), max(hi, g)
+		}
+		if hi/lo < 2.5 {
+			t.Fatalf("%s: the gaps are %v to %v, not following the speed", ModelNames[kind], lo, hi)
+		}
+	}
+}
+
+// the setting of the Lorenz system: low it settles in a point (a steady line), high it is the butterfly
+func TestLorenzSettingSettles(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.ModelA = 0
+	_, xs, _, _ := modelRun(ModelLorenz, cfg, 1, 1500)
+	settled := span(xs[500:])
+	cfg.ModelA = 1
+	_, xs, _, _ = modelRun(ModelLorenz, cfg, 1, 1500)
+	wild := span(xs[500:])
+	if settled > 0.1 || wild < 1.4 {
+		t.Fatalf("a rho of 10 settles in a point and 40 is chaotic: ranges %v and %v", settled, wild)
+	}
+}
+
+// every note is its own orbit: the same energy, the same path, another energy, another one
+func TestAttractorsAreDeterministic(t *testing.T) {
+	for kind := ModelLorenz; kind < numModels; kind++ {
+		cfg := DefaultConfig()
+		_, a, _, _ := modelRun(kind, cfg, 0.5, 300)
+		_, b, _, _ := modelRun(kind, cfg, 0.5, 300)
+		_, c, _, _ := modelRun(kind, cfg, 1, 300)
+		same, differ := true, false
+		for i := range a {
+			same = same && a[i] == b[i]
+			differ = differ || math.Abs(a[i]-c[i]) > 0.1
+		}
+		if !same {
+			t.Fatalf("%s: the same note, another path", ModelNames[kind])
+		}
+		if !differ {
+			t.Fatalf("%s: another energy, the same path", ModelNames[kind])
+		}
+	}
+}
+
+// the grains of a voice with an attractor come at the speed it goes: a few a second, not evenly
+func TestAttractorTimesTheGrains(t *testing.T) {
+	cfg := base()
+	cfg.Sample = sine(1000, 2)
+	cfg.RootNote = 69
+	cfg.GrainSize = 6
+	cfg.Jitter = 0
+	cfg.AmpEnv.AttackDuration = 1
+	times, _ := grainOnsets(cfg, psalm.Message{"pitch": 69.0, "model": float64(ModelLorenz), "modelTime": 1.0, "modelA": 0.8, "modelB": 0.3}, 4)
+	if len(times) < 20 || len(times) > 60 {
+		t.Fatalf("a lap a second, 0.11 of a lap between the grains: about 36 grains in 4 s, not %d", len(times))
+	}
+	lo, hi := math.Inf(1), 0.0
+	for i := 1; i < len(times); i++ {
+		g := times[i] - times[i-1]
+		lo, hi = min(lo, g), max(hi, g)
+	}
+	if hi/lo < 1.2 {
+		t.Fatalf("the gaps follow the speed of the path, they are not even: %v to %v", lo, hi)
+	}
+}
