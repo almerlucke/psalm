@@ -301,3 +301,31 @@ func TestAttractorTimesTheGrains(t *testing.T) {
 		t.Fatalf("the gaps follow the speed of the path, they are not even: %v to %v", lo, hi)
 	}
 }
+
+// the voices of a chord are the same ball without a spread, and each its own with it
+func TestModelSpreadMakesAFlock(t *testing.T) {
+	cfg := base()
+	cfg.Sample = sine(1000, 2)
+	cfg.RootNote = 69
+	cfg.GrainSize = 6
+	cfg.Jitter = 0
+	cfg.AmpEnv.AttackDuration = 1
+	first := func(spread float64) []float64 {
+		var gaps []float64
+		for range 6 {
+			times, _ := grainOnsets(cfg, psalm.Message{"pitch": 69.0, "model": 1.0, "modelTime": 0.6, "modelA": 0.6, "modelB": 0.0, "modelSpread": spread}, 1.5)
+			if len(times) < 3 {
+				t.Fatalf("only %d grains", len(times))
+			}
+			gaps = append(gaps, times[2]-times[1]) // the second flight (the first grain of the note is under the attack)
+		}
+		return gaps
+	}
+	same, flock := first(0), first(0.9)
+	if span(same) > 0.005 {
+		t.Fatalf("without a spread every ball is the same: %v", same)
+	}
+	if span(flock) < 0.03 {
+		t.Fatalf("with a spread every ball is its own: %v", flock)
+	}
+}

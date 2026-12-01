@@ -71,6 +71,7 @@ type Config struct {
 	ModelTime   float64 // seconds: the time scale of the model (bounce: the flight of the first bounce)
 	ModelA      float64 // the first setting of the model (bounce: how much of its speed the ball keeps in a bounce, 0.2 to 0.99)
 	ModelB      float64 // the second setting of the model (bounce: how fast the ball goes sideways, 0 to 1)
+	ModelSpread float64 // 0-1: every voice makes a model that is a little different (the time scale, the setting, the start): a flock, not a chorus of the same
 	ModelRhythm float64 // 1: the model says when the next grain comes (instead of the density), 0: only its outputs are used
 
 	Slices int // markers in a recording: SliceChoices (off, onsets, equal parts); the position is then a place in the slice
@@ -420,6 +421,7 @@ func (v *Voice) ReceiveMessage(msg psalm.Message) {
 	msg.IfFltVal("modelTime", func(f float64) { cfg.ModelTime = max(0.02, min(f, 20)) })
 	msg.IfFltVal("modelA", func(f float64) { cfg.ModelA = max(0, min(f, 1)) })
 	msg.IfFltVal("modelB", func(f float64) { cfg.ModelB = max(0, min(f, 1)) })
+	msg.IfFltVal("modelSpread", func(f float64) { cfg.ModelSpread = max(0, min(f, 1)) })
 	msg.IfFltVal("modelRhythm", func(f float64) { cfg.ModelRhythm = max(0, min(f, 1)) })
 	msg.IfFltVal("slices", func(f float64) { cfg.Slices = max(0, min(int(math.Round(f)), len(SliceChoices)-1)) })
 	msg.IfFltVal("slice", func(f float64) { cfg.Slice = int(math.Round(f)) })

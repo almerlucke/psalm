@@ -149,8 +149,12 @@ func main() {
 
 	const (
 		C4 = 60.0
+		D4 = 62.0
+		B3 = 59.0
 		A3 = 57.0
 		E4 = 64.0
+		G4 = 67.0
+		A4 = 69.0
 		G3 = 55.0
 	)
 
@@ -282,6 +286,34 @@ func main() {
 			notes:  notes(8, A3, E4),
 			params: map[string][]float64{"velocity": {1, 0.6}},
 		},
+		{
+			name: "A flock of balls on the glass keys: six notes at once, every one a ball of its own (modelSpread: a little different in time, bounce and start), flying from side to side",
+			cfg: route(route(quick(bounce(func() grains.Config {
+				cfg := grains.GlassKeys(keys, 60)
+				cfg.Position, cfg.Scan, cfg.GrainSize, cfg.Spray, cfg.StereoSpread = 0.03, 0, 110, 0.02, 0
+				cfg.ModelSpread = 0.8
+				return cfg
+			}(), 2, 0.8, 0.45)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelY, 4, 0.8),
+			voices: 8, amp: 0.14, legato: 1.0,
+			notes: chordNotes(8,
+				[]float64{A3, C4, D4, E4, G4, A4}, []float64{G3, A3, C4, D4, E4, G4},
+			),
+			params: map[string][]float64{"velocity": {1, 0.8}},
+		},
+		{
+			name: "A swarm of Lorenz attractors on the choir: four notes at once, each its own path (modelSpread), the position in the recording, the pan and the level of every one from where it is",
+			cfg: route(route(route(quick(attractor(func() grains.Config {
+				cfg := grains.ChoirPad(choir, 60)
+				cfg.GrainSize, cfg.Spray, cfg.StereoSpread, cfg.Scan = 320, 0.02, 0, 0
+				cfg.ModelSpread = 0.9
+				return cfg
+			}(), grains.ModelLorenz, 1.4, 0.8, 0.25)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelY, 0, 0.6), 2, grains.ModModelZ, 4, 0.6),
+			voices: 8, amp: 0.45, legato: 1.0,
+			notes: chordNotes(8,
+				[]float64{A3, C4, E4, G4}, []float64{G3, B3, D4, A3},
+			),
+			params: map[string][]float64{"velocity": {1, 0.7}},
+		},
 	}
 
 	// the last section: all four balls together, each thrown at another moment (a rest first, then the two throws, the second one shorter)
@@ -308,6 +340,16 @@ func main() {
 	for _, s := range sections {
 		parts = append(parts, part{s.name, []*section{s}})
 	}
+	// one of each attractor at the same time, every one on a sound of its own and a note of its own (the notes make an open chord)
+	five := []*section{
+		{name: "lorenz", cfg: route(route(quick(attractor(grains.ChoirPad(choir, 60), grains.ModelLorenz, 1.3, 0.8, 0.25)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelY, 0, 0.5), voices: 2, amp: 0.3, legato: 1.0, notes: notes(8, A3, A3), params: map[string][]float64{"velocity": {1, 0.7}}},
+		{name: "rossler", cfg: route(route(quick(attractor(grains.GlassKeys(keys, 60), grains.ModelRossler, 1, 0.8, 0.25)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelY, 4, 0.5), voices: 2, amp: 0.3, legato: 1.0, notes: notes(8, C4, C4), params: map[string][]float64{"velocity": {1, 0.7}}},
+		{name: "aizawa", cfg: route(route(quick(attractor(grains.FrozenDrone(chant, 60), grains.ModelAizawa, 1.6, 0.8, 0.25)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelZ, 0, 0.6), voices: 2, amp: 0.3, legato: 1.0, notes: notes(8, D4, D4), params: map[string][]float64{"velocity": {1, 0.7}}},
+		{name: "thomas", cfg: route(route(quick(attractor(grains.Texture(sea, 60), grains.ModelThomas, 3, 0.8, 0.3)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelY, 4, 0.5), voices: 2, amp: 0.3, legato: 1.0, notes: notes(8, E4, E4), params: map[string][]float64{"velocity": {1, 0.7}}},
+		{name: "halvorsen", cfg: route(route(quick(attractor(wave(2), grains.ModelHalvorsen, 1.5, 0.8, 0.25)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelZ, 5, 0.5), voices: 2, amp: 0.12, legato: 1.0, notes: notes(8, G3, G3), params: map[string][]float64{"velocity": {1, 0.7}}},
+	}
+	five[4].cfg.Filter, five[4].cfg.Cutoff, five[4].cfg.GrainSize = grains.FilterLowpass, 1800, 300
+	parts = append(parts, part{"All five attractors at once: the Lorenz on the choir, the Rossler on the glass keys, the Aizawa on the chant, the Thomas on the sea and the Halvorsen on a saw wave, each on a note of its own", five})
 	parts = append(parts, part{"All together: the four balls and the Lorenz attractor, each started at another moment", together})
 
 	fmt.Println("the sections (play one round and round with -section n):")

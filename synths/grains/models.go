@@ -32,6 +32,9 @@ type rng interface{ Float64() float64 }
 type model interface {
 	// reset starts the system over, with this energy (0 to 1)
 	reset(energy float64)
+	// vary makes this model a little different from the others of the voices that play together: its time scale is multiplied by
+	// time and the setting of its equations moved by set (0 for both is none)
+	vary(time, set float64)
 	// step moves the system on to the next grain
 	step(cfg *Config, r rng)
 	// out is x (-1 to 1), y and z (0 to 1) of the grain that starts now
@@ -64,6 +67,7 @@ const minBounceGap = 0.004
 //	y  how fast it hits: 1 at the first impact of a throw, less with every bounce, towards 0
 //	z  how far the throw has got: 0 at the beginning, 1 when the ball comes to rest
 type bounce struct {
+	tmul, aadd float64 // another model than the others: the time scale and the keeping of speed
 	first      float64 // the energy of the first throw (the velocity of the note)
 	started    bool
 	restart    bool // the ball is at rest: the next grain is a new throw
@@ -76,12 +80,14 @@ type bounce struct {
 }
 
 func (b *bounce) reset(energy float64) {
-	*b = bounce{first: 0.5 + 0.5*max(0, min(energy, 1)), x: 0.5, dir: 1}
+	*b = bounce{first: 0.5 + 0.5*max(0, min(energy, 1)), x: 0.5, dir: 1, tmul: 1}
 }
 
+func (b *bounce) vary(time, set float64) { b.tmul, b.aadd = time, set }
+
 func (b *bounce) step(cfg *Config, r rng) {
-	t := max(0.02, cfg.ModelTime)
-	e := max(0.2, min(cfg.ModelA, 0.99))
+	t := max(0.02, cfg.ModelTime*b.tmul)
+	e := max(0.2, min(cfg.ModelA+b.aadd, 0.99))
 	if !b.started || b.restart {
 		energy := 0.7 + 0.3*r.Float64()
 		if !b.started {
@@ -133,7 +139,17 @@ func (v *Voice) stepModel() {
 	}
 	if v.mdl == nil || v.mdlKind != cfg.Model {
 		v.mdl, v.mdlKind = newModel(cfg.Model), cfg.Model
-		v.mdl.reset(v.velocity)
+		energy := v.velocity
+		if sp := cfg.ModelSpread; sp > 0 {
+			// the voices of a chord are not the same ball: the time scale (up to a third more or less), the setting (up to 0.1) and the start are
+			// a little different for each of them
+			r := v.Rand()
+			energy = max(0, min(energy+sp*(r.Float64()-0.5), 1))
+			v.mdl.reset(energy)
+			v.mdl.vary(1+sp*(r.Float64()-0.5)*0.66, sp*(r.Float64()-0.5)*0.2)
+		} else {
+			v.mdl.reset(energy)
+		}
 	}
 	v.mdl.step(cfg, v.Rand())
 }
@@ -225,6 +241,7 @@ const stepsPerLap = 80
 // equations (from steady to wild)
 type flow struct {
 	att        *attractor
+	tmul, aadd float64 // another model than the others: the time scale and the setting
 	energy     float64
 	started    bool
 	s          [3]float64
@@ -234,7 +251,9 @@ type flow struct {
 	g          float64
 }
 
-func (m *flow) reset(energy float64) { *m = flow{att: m.att, energy: max(0, min(energy, 1))} }
+func (m *flow) reset(energy float64) { *m = flow{att: m.att, energy: max(0, min(energy, 1)), tmul: 1} }
+
+func (m *flow) vary(time, set float64) { m.tmul, m.aadd = time, set }
 
 // advance integrates the path by laps (of the attractor): the number of laps, a lap is att.lap in time
 func (m *flow) advance(p, laps float64) {
@@ -277,7 +296,7 @@ func (m *flow) begin() {
 
 func (m *flow) step(cfg *Config, _ rng) {
 	a := m.att
-	p := a.chaos(max(0, min(cfg.ModelA, 1)))
+	p := a.chaos(max(0, min(cfg.ModelA+m.aadd, 1)))
 	if !m.started {
 		// onto the attractor: six laps from where the note begins, and the ranges it has been in
 		m.started = true
@@ -320,7 +339,7 @@ func (m *flow) step(cfg *Config, _ rng) {
 	if m.smax > 0 {
 		fast = max(0, min(sp/(0.45*m.smax), 1)) // the highest speed is far above the usual one
 	}
-	m.g = laps * max(0.02, cfg.ModelTime) * (1.7 - 1.4*fast)
+	m.g = laps * max(0.02, cfg.ModelTime*m.tmul) * (1.7 - 1.4*fast)
 }
 
 // speed is how fast the path goes now

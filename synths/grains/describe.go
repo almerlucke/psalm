@@ -35,6 +35,8 @@ func Describe(cfg Config) params.Set {
 			params.Hint("Bounce: how much of its speed the ball keeps at every bounce (near 1 it bounces for a long time). Attractors: from steady (a point or a plain loop) to wild (chaos), where the setting of the equations is")),
 		params.K("Model", "modelB", 0, 1, cfg.ModelB, params.Label("b"),
 			params.Hint("Bounce: how fast the ball goes sideways between the two walls (the source model x). Attractors: how far the path moves between two grains: a fine line, or a coarse jump")),
+		params.K("Model", "modelSpread", 0, 1, cfg.ModelSpread, params.Label("spread"),
+			params.Hint("0: the voices of a chord run the same model, in step. More: every note makes a model that is a little different (the time, the setting, the start): a flock of balls, a swarm of paths")),
 		params.K("Model", "modelRhythm", 0, 1, cfg.ModelRhythm, params.Label("rhythm"),
 			params.Hint("1: the model says when the next grain comes (a bounce: every impact; an attractor: sooner when it goes fast), instead of the density. 0: only its outputs are used")),
 		params.K("Source", "loopBPM", 0, 300, cfg.LoopBPM, params.Unit("bpm"), params.Label("loop tempo"),
