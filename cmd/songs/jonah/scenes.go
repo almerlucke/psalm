@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -83,6 +84,16 @@ func mask(ones, zeros int) []int {
 	return m
 }
 
+// swell is the loudness of n bars that rises from lo to hi in the first half and falls to lo again, the same at the two ends of the loop
+func swell(n int, lo, hi float64) []float64 {
+	out := make([]float64, n)
+	for i := range out {
+		x := float64(i) / float64(n) // 0 to 1 over the loop
+		out[i] = lo + (hi-lo)*(0.5-0.5*math.Cos(2*math.Pi*x))
+	}
+	return out
+}
+
 func names(n int, s string) []string {
 	out := make([]string, n)
 	for i := range out {
@@ -125,24 +136,28 @@ var scenes = []scene{
 		},
 	},
 	{
-		// STORM: the boat. D minor at a driving 140: taiko and toms for the swell, tremolo strings under a growling brass that says the motif low and
-		// then an octave up, a gong for the lightning, a little wind.
-		Name: "Storm", Title: "The storm and the boat", BPM: 140, Bars: 8, Gain: 0.0,
+		// STORM: the boat. D minor at a driving 140, sixteen bars that go round without a seam: no fill and no crash where the loop turns, the end as intense as the
+		// beginning (the dynamics rise from the first bar to the middle and fall again), the harmony ending on the A that leads back to the D minor. Taiko and toms
+		// for the swell, tremolo strings under a growling brass that says the motif low and then an octave up and then lower again, two strokes of a gong for
+		// the lightning (in the middle, not at the turn), a little wind.
+		Name: "Storm", Title: "The storm and the boat", BPM: 140, Bars: 16, Gain: 1.6,
 		Hall: map[string]float64{"mix": 0.35, "decay": 3.5, "size": 0.7, "damping": 0.55},
 		Parts: []part{
-			{Name: "taiko", Kind: "waveguide", Preset: "taiko", Script: "player", Level: 0.17, Pan: 0, Send: 0.2, V: map[string]any{"mode": "drum", "pitch": "D2", "vel": 0.8, "lean": 0.03, "jitter": 0.06, "seed": 4,
-				"lines": times(7, "X . . . x . x . X . . . x . x x"), "dyn": []float64{0.8, 0.85, 0.9, 1, 1, 1.05, 1.1, 1.1}}},
+			{Name: "taiko", Kind: "waveguide", Preset: "taiko", Script: "player", Level: 0.14, Pan: 0, Send: 0.2, V: map[string]any{"mode": "drum", "pitch": "D2", "vel": 0.8, "lean": 0.03, "jitter": 0.06, "seed": 4,
+				"lines": times(16, "X . . . x . x . X . . . x . x x"), "dyn": swell(16, 0.75, 1.1)}},
 			{Name: "toms", Kind: "waveguide", Preset: "floorTom", Script: "player", Level: 0.26, Pan: -0.2, Send: 0.25, V: map[string]any{"mode": "drum", "pitch": "A2", "vel": 0.5, "jitter": 0.1, "seed": 5,
-				"lines": []string{". . x . . . x . . . x . . . x .", ". . x . . . x . . . x . . . x .", ". . x . . . x . . . x . . . x .", ". x x . . x x . . x x . . x x ."}}},
-			{Name: "strings", Kind: "waveguide", Preset: "tremoloStrings", Script: "player", Level: 0.25, Pan: 0, Send: 0.3, V: map[string]any{"mode": "pad", "voicing": "close", "lo": 50, "bass": 38, "vel": 0.6, "legato": 0.97,
-				"chords": []string{"Dm", "Dm", "Bb", "A", "Dm", "Gm", "Bb", "A"}, "dyn": []float64{0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1, 1}}},
-			{Name: "brass", Kind: "wavetable", Preset: "synthBrass", Script: "player", Level: 0.63, Pan: 0, Send: 0.25, V: map[string]any{"mode": "line", "vel": 0.7, "legato": 0.92, "lean": 0.02, "jitter": 0.06, "seed": 6,
+				"lines": times(4, ". . x . . . x . . . x . . . x .", ". . x . . . x . . . x . . . x .", ". . x . . . x . . . x . . . x .", ". x x . . x x . . x x . . x x .")}},
+			{Name: "strings", Kind: "waveguide", Preset: "tremoloStrings", Script: "player", Level: 0.22, Pan: 0, Send: 0.3, V: map[string]any{"mode": "pad", "voicing": "close", "lo": 50, "bass": 38, "vel": 0.6, "legato": 0.97,
+				"chords": []string{"Dm", "Dm", "Bb", "A", "Dm", "Gm", "Bb", "A", "Dm", "Dm", "Bb", "A", "Gm", "Gm", "Bb", "A"}, "dyn": swell(16, 0.7, 1)}},
+			{Name: "brass", Kind: "wavetable", Preset: "synthBrass", Script: "player", Level: 0.58, Pan: 0, Send: 0.25, V: map[string]any{"mode": "line", "vel": 0.7, "legato": 0.92, "lean": 0.02, "jitter": 0.06, "seed": 6,
 				"lines": bars("D3:4 G3:2 F3:2 E3:2 D3:2 .:4", "D3:4 A3:2 G3:2 F3:2 E3:2 .:4", "Bb2:4 Eb3:2 D3:2 C3:2 Bb2:2 .:4", "A2:4 D3:2 C#3:2 B2:2 A2:2 .:4",
-					"D4:4 G4:2 F4:2 E4:2 D4:2 .:4", "D4:4 A4:2 G4:2 F4:2 E4:2 .:4", "Bb3:4 Eb4:2 D4:2 C4:2 Bb3:2 .:4", "A3:8 E4:8")}},
-			{Name: "gong", Kind: "modal", Preset: "gong", Script: "player", Level: 0.17, Pan: 0.2, Send: 0.5, V: map[string]any{"mode": "drum", "pitch": "D2", "vel": 0.6,
-				"lines": bars("X .:15", rest, rest, rest, "x .:15", rest, rest, rest)}},
-			{Name: "wind", Kind: "wavetable", Preset: "windFx", Script: "player", Level: 0.16, Pan: 0, Send: 0.4, V: map[string]any{"mode": "pad", "voicing": "close", "lo": 50, "vel": 0.3, "legato": 0.98,
-				"chords": names(8, "Dm")}},
+					"D4:4 G4:2 F4:2 E4:2 D4:2 .:4", "D4:4 A4:2 G4:2 F4:2 E4:2 .:4", "Bb3:4 Eb4:2 D4:2 C4:2 Bb3:2 .:4", "A3:4 D4:2 C#4:2 B3:2 A3:2 .:4",
+					"D4:4 G4:2 F4:2 E4:2 D4:2 .:4", "D4:4 A4:2 G4:2 F4:2 E4:2 .:4", "Bb3:4 Eb4:2 D4:2 C4:2 Bb3:2 .:4", "A3:4 D4:2 C#4:2 B3:2 A3:2 .:4",
+					"G3:4 C4:2 Bb3:2 A3:2 G3:2 .:4", "G3:4 D4:2 C4:2 Bb3:2 A3:2 .:4", "Bb2:4 Eb3:2 D3:2 C3:2 Bb2:2 .:4", "A2:6 .:2 E3:6 .:2")}},
+			{Name: "gong", Kind: "modal", Preset: "gong", Script: "player", Level: 0.18, Pan: 0.2, Send: 0.5, V: map[string]any{"mode": "drum", "pitch": "D2", "vel": 0.6,
+				"lines": append(append(times(4, rest), bars("X .:15")...), append(times(7, rest), append(bars("x .:15"), times(3, rest)...)...)...)}},
+			{Name: "wind", Kind: "wavetable", Preset: "windFx", Script: "player", Level: 0.14, Pan: 0, Send: 0.4, V: map[string]any{"mode": "pad", "voicing": "close", "lo": 50, "vel": 0.3, "legato": 0.98,
+				"chords": names(16, "Dm")}},
 		},
 	},
 	{
