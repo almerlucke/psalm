@@ -22,7 +22,7 @@ import (
 // The models of the granular sampler, a tour: a ball that is thrown and bounces. Every grain is an impact of the ball, so the
 // grains come closer and closer (a ratchet that speeds up to a buzz) until it rests, and the next note throws it again. The outputs of the ball go
 // to the modulation matrix: where it is (model x) to the pan, how hard it hits (model y) to the level, how far the throw is (model z) to the pitch.
-// Four sections of the ball on four sounds, then two of attractors (a note starts a path of its own), 16 s each (60 bpm): two throws of eight seconds in every one, and at the end all four balls and the Lorenz attractor together. The tour loops, the schedule is printed at start.
+// Four sections of the ball on four sounds, then two of attractors (a note starts a path of its own), then two on oscillators, with no recording at all (a sine, a wave that morphs), 16 s each (60 bpm): two throws of eight seconds in every one, and at the end all four balls and the Lorenz attractor together. The tour loops, the schedule is printed at start.
 //
 //	go run ./cmd/examples/models
 //	go run ./cmd/examples/models -section 5              play only one section (the numbers are printed at the start), round and round
@@ -165,6 +165,15 @@ func main() {
 		cfg.Model, cfg.ModelTime, cfg.ModelA, cfg.ModelB, cfg.ModelRhythm = kind, lap, chaos, between, 1
 		return cfg
 	}
+	// wave makes the settings of grains of an oscillator (no recording): a single cycle wave, 0 sine, 1 triangle, 2 saw, 3 square, 4 the one the
+	// position says (a morph between them), held to the pentatonic scale so that a pitch that moves goes from note to note
+	wave := func(kind int) grains.Config {
+		cfg := grains.DefaultConfig()
+		cfg.SourceKind, cfg.Wave, cfg.RootNote = grains.SourceWave, kind, 60
+		cfg.Scale, cfg.ScaleRoot = grains.ScaleNamed("pentatonic"), 0
+		cfg.StereoSpread, cfg.Spray, cfg.Scan, cfg.Normalize = 0, 0, 0, false
+		return cfg
+	}
 	// route sends an output of the ball (a source of the modulation matrix) to a destination
 	route := func(cfg grains.Config, slot, source, dest int, amount float64) grains.Config {
 		cfg.Mods[slot] = grains.Mod{Source: source, Dest: dest, Amount: amount, Rate: 1}
@@ -249,6 +258,29 @@ func main() {
 			notes: notes(4, A3, A3, A3, A3),
 			// a new note starts a new path (every note a model of its own): rossler, aizawa, thomas, halvorsen
 			params: map[string][]float64{"model": {grains.ModelRossler, grains.ModelAizawa, grains.ModelThomas, grains.ModelHalvorsen}, "modelTime": {1, 1.5, 3, 1.5}},
+		},
+		{
+			name: "The ball on a sine: no recording, a wave: every impact a short bell, and as the ball settles the notes climb the pentatonic scale (model z on the pitch, quantized), the hard ones loud (model y), from side to side (model x)",
+			cfg: route(route(route(quick(bounce(func() grains.Config {
+				cfg := wave(0)
+				cfg.GrainSize, cfg.Shape = 260, 0.9 // a pluck
+				return cfg
+			}(), 2.2, 0.8, 0.5)), 0, grains.ModModelZ, 1, 1), 1, grains.ModModelY, 4, 0.8), 2, grains.ModModelX, 3, 0.8),
+			voices: 4, amp: 0.8, legato: 1.0,
+			notes:  notes(8, C4, G3),
+			params: map[string][]float64{"velocity": {1, 0.7}},
+		},
+		{
+			name: "The Lorenz attractor on a wave that morphs: the pitch wanders from note to note of the scale (model x), the wave goes from a sine to a saw and a square and back (model y: the position in the morph), the filter opens as the path rises (model z)",
+			cfg: route(route(route(quick(attractor(func() grains.Config {
+				cfg := wave(4)
+				cfg.GrainSize, cfg.Shape, cfg.Position = 380, 0.2, 0.5
+				cfg.Filter, cfg.Cutoff, cfg.Resonance = grains.FilterLowpass, 2500, 0.3
+				return cfg
+			}(), grains.ModelLorenz, 1.5, 0.8, 0.22)), 0, grains.ModModelX, 1, 0.6), 1, grains.ModModelY, 0, 1), 2, grains.ModModelZ, 5, 0.5),
+			voices: 4, amp: 1.0, legato: 1.0,
+			notes:  notes(8, A3, E4),
+			params: map[string][]float64{"velocity": {1, 0.6}},
 		},
 	}
 
