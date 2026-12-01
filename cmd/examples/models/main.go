@@ -1,0 +1,245 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"log"
+
+	"github.com/almerlucke/genny/sequence"
+	"github.com/almerlucke/genny/template"
+	"github.com/almerlucke/psalm"
+	paengine "github.com/almerlucke/psalm/audio/portaudio"
+	"github.com/almerlucke/psalm/modules/controls/templ"
+	"github.com/almerlucke/psalm/modules/controls/timer"
+	"github.com/almerlucke/psalm/modules/controls/timer/steps"
+	"github.com/almerlucke/psalm/modules/effects/fdnreverb"
+	"github.com/almerlucke/psalm/modules/effects/gain"
+	"github.com/almerlucke/psalm/synths/grains"
+	"github.com/almerlucke/psalm/tools/render"
+	"github.com/almerlucke/sndfile"
+)
+
+// The models of the granular sampler, a tour: a ball that is thrown and bounces. Every grain is an impact of the ball, so the
+// grains come closer and closer (a ratchet that speeds up to a buzz) until it rests, and the next note throws it again. The outputs of the ball go
+// to the modulation matrix: where it is (model x) to the pan, how hard it hits (model y) to the level, how far the throw is (model z) to the pitch.
+// Four sections on four sounds, 16 s each (60 bpm): two throws of eight seconds in every one. The tour loops, the schedule is printed at start.
+//
+//	go run ./cmd/examples/models
+//	go run ./cmd/examples/models -render models.wav      render the tour once to a file
+
+const sectionBeats = 16.0 // 4 bars
+
+// seq plays the values in order and loops
+func seq[T any](values ...T) *sequence.Sequence[T] {
+	return sequence.NewLoop(values...)
+}
+
+// note is one or more pitches (a chord when more than one) with a length in beats, no pitches is a rest
+type note struct {
+	pitches []float64
+	beats   float64
+}
+
+func single(pitch float64, beats float64) note {
+	if pitch == 0 {
+		return note{nil, beats}
+	}
+	return note{[]float64{pitch}, beats}
+}
+
+// notes builds single notes of equal length
+func notes(beats float64, pitches ...float64) []note {
+	ns := make([]note, len(pitches))
+	for i, p := range pitches {
+		ns[i] = single(p, beats)
+	}
+	return ns
+}
+
+// chordNotes builds chords of equal length
+func chordNotes(beats float64, chords ...[]float64) []note {
+	ns := make([]note, len(chords))
+	for i, c := range chords {
+		ns[i] = note{c, beats}
+	}
+	return ns
+}
+
+type section struct {
+	name   string
+	cfg    grains.Config
+	voices int
+	amp    float64
+	legato float64
+	notes  []note
+	params map[string][]float64
+	patch  func(p *psalm.Psalm, synth psalm.Modular)
+}
+
+// build plays the notes of the section in its slot of the looping tour
+func (s *section) build(p *psalm.Psalm, index int, numSections int) psalm.Modular {
+	var (
+		stps    []any
+		pitches [][]float64
+		durs    []float64
+		total   float64
+		beatSec = 60.0 / psalm.BPM()
+	)
+
+	if index > 0 {
+		stps = append(stps, -float64(index)*sectionBeats)
+	}
+	for _, n := range s.notes {
+		total += n.beats
+		if len(n.pitches) == 0 {
+			stps = append(stps, -n.beats)
+			continue
+		}
+		stps = append(stps, n.beats)
+		pitches = append(pitches, n.pitches)
+		durs = append(durs, n.beats*beatSec*s.legato)
+	}
+	if total != sectionBeats {
+		panic(fmt.Sprintf("section %q lasts %v beats, expected %v", s.name, total, sectionBeats))
+	}
+	if after := numSections - 1 - index; after > 0 {
+		stps = append(stps, -float64(after)*sectionBeats)
+	}
+
+	synth := grains.NewPoly(s.cfg, s.voices).AddTo(p)
+
+	msg := template.Template{"pitch": seq(pitches...)}
+	for key, values := range s.params {
+		msg[key] = seq(values...)
+	}
+	synth.ValueIn(templ.NewDurationTrigger(seq(durs...), s.amp, msg).
+		ValueIn(timer.WithSteps(steps.QuickSteps(stps...)).AddTo(p)))
+
+	if s.patch != nil {
+		s.patch(p, synth)
+	}
+
+	return synth
+}
+
+func main() {
+	renderTo := flag.String("render", "", "render the tour once to this WAV file instead of playing it")
+	flag.Parse()
+
+	psalm.PushConfig(psalm.Config{BPM: 60, PPQ: 240, SampleRate: 44100, BufferSize: 1024})
+
+	var p *psalm.Psalm
+	if *renderTo != "" {
+		p = psalm.New(nil)
+	} else {
+		p = psalm.New(paengine.New(psalm.SampleRate(), psalm.BufferSize()))
+	}
+	defer p.Close()
+
+	load := func(path string) sndfile.SoundFiler[float32] {
+		return sndfile.MustMipMapSoundFile[float32](path, 4)
+	}
+	tubes := load("assets/sounds/various/wooden-tubes-32138.wav")
+	keys := load("assets/sounds/various/Cymatics - Orchid KEYS Swirl (C).wav")
+	chant := load("assets/sounds/chants/Johannes.Hymnus.wav")
+	sea := load("assets/sounds/various/mixkit-gentle-sea-wave-1204.wav")
+
+	const (
+		C4 = 60.0
+		A3 = 57.0
+		E4 = 64.0
+		G3 = 55.0
+	)
+
+	// bounce sets the ball of a section: how long the first flight lasts (seconds), how much of its speed it keeps, how fast it goes sideways
+	bounce := func(cfg grains.Config, time, keeps, sideways float64) grains.Config {
+		cfg.Model, cfg.ModelTime, cfg.ModelA, cfg.ModelB, cfg.ModelRhythm = grains.ModelBounce, time, keeps, sideways, 1
+		return cfg
+	}
+	// route sends an output of the ball (a source of the modulation matrix) to a destination
+	route := func(cfg grains.Config, slot, source, dest int, amount float64) grains.Config {
+		cfg.Mods[slot] = grains.Mod{Source: source, Dest: dest, Amount: amount, Rate: 1}
+		return cfg
+	}
+	// a quick amp envelope: an impact has no attack
+	quick := func(cfg grains.Config) grains.Config {
+		cfg.AmpEnv.AttackDuration = 5
+		cfg.AmpEnv.ReleaseDuration = 600
+		cfg.AmpEnv.DecayLevel = 1 // no pluck: the grains of the ball sound as long as it bounces
+		return cfg
+	}
+
+	sectionSec := sectionBeats * 60.0 / psalm.BPM()
+
+	sections := []*section{
+		{
+			name: "A ball on wooden tubes: thrown twice, the knocks speed up to a roll, and the ball goes from one side to the other (model x on the pan)",
+			cfg: route(quick(bounce(func() grains.Config {
+				cfg := grains.Stutter(tubes, 60)
+				// every impact plays another knock of the recording (cut at its onsets), one after the other round and round
+				cfg.Slices, cfg.Position, cfg.GrainSize, cfg.Spray, cfg.Scan, cfg.StereoSpread = 1, 0, 160, 0, 0, 0
+				cfg.Streams.Slice = func() grains.Stream { return grains.Seq(1, 3, 2, 5, 4, 6, 3, 7) }
+				return cfg
+			}(), 2, 0.75, 0.45)), 0, grains.ModModelX, 3, 1),
+			voices: 4, amp: 0.5, legato: 1.0,
+			notes:  notes(8, C4, C4),
+			params: map[string][]float64{"velocity": {1, 0.6}},
+		},
+		{
+			name: "A ball on glass keys: every impact a little higher as the ball settles (model z on the pitch), and the soft ones softer (model y on the level)",
+			cfg: route(route(route(quick(bounce(func() grains.Config {
+				cfg := grains.GlassKeys(keys, 60)
+				cfg.Position, cfg.Scan, cfg.GrainSize, cfg.Spray, cfg.StereoSpread = 0.03, 0, 120, 0.02, 0 // the swirl sounds in its first part: no scan
+				return cfg
+			}(), 2, 0.78, 0.3)), 0, grains.ModModelZ, 1, 0.75), 1, grains.ModModelY, 4, 0.9), 2, grains.ModModelX, 3, 0.8),
+			voices: 4, amp: 0.5, legato: 1.0,
+			notes:  notes(8, A3, E4),
+			params: map[string][]float64{"velocity": {1, 0.8}},
+		},
+		{
+			name: "A heavy ball on the chant: a long slow bounce, each impact a piece of the voice, the hard ones loud (model y on the level)",
+			cfg: route(route(quick(bounce(func() grains.Config {
+				cfg := grains.FrozenDrone(chant, 60)
+				cfg.GrainSize, cfg.Spray, cfg.Scan, cfg.StereoSpread = 450, 0.4, 0.4, 0
+				return cfg
+			}(), 3, 0.85, 0.25)), 0, grains.ModModelY, 4, 0.9), 1, grains.ModModelX, 3, 0.7),
+			voices: 4, amp: 0.45, legato: 1.0,
+			notes:  notes(8, G3, G3),
+			params: map[string][]float64{"velocity": {1, 0.5}},
+		},
+		{
+			name: "A light ball on the sea: drops, a fast bounce that goes on and on, and the grains get shorter and rise towards the rest (model z on the pitch)",
+			cfg: route(route(quick(bounce(func() grains.Config {
+				cfg := grains.Texture(sea, 60)
+				cfg.GrainSize, cfg.Spray, cfg.StereoSpread = 35, 0.4, 0
+				return cfg
+			}(), 1.2, 0.9, 0.7)), 0, grains.ModModelZ, 1, 0.5), 1, grains.ModModelX, 3, 1),
+			voices: 4, amp: 0.35, legato: 1.0,
+			notes:  notes(8, C4, C4),
+			params: map[string][]float64{"velocity": {1, 0.7}},
+		},
+	}
+
+	var mix []any
+	for i, s := range sections {
+		fmt.Printf("%6.1fs  %s\n", float64(i)*sectionSec, s.name)
+		mix = append(mix, s.build(p, i, len(sections)), 0, 0)
+	}
+	fmt.Printf("%6.1fs  (tour loops)\n", float64(len(sections))*sectionSec)
+
+	rcfg := fdnreverb.DefaultConfig()
+	rcfg.Decay = 3.0
+	rcfg.Mix = 0.2
+
+	p.Out(gain.New(-2).AddTo(p).In(fdnreverb.New(rcfg).AddTo(p).In(mix...)))
+
+	if *renderTo != "" {
+		stats, err := render.ToFile(p, *renderTo, render.Options{Seconds: float64(len(sections)) * sectionSec, Tail: 4})
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("rendered %.0f s to %s: peak %.1f dB, rms %.1f dB\n", stats.Seconds, *renderTo, stats.Peak, stats.RMS)
+		return
+	}
+	_ = p.Listen()
+}
