@@ -163,7 +163,7 @@ var scenes = []scene{
 	{
 		// BELLY: inside the fish. D and the A flat above it (the devil's interval), slow, close and dark: a dark drone, a heart that beats a little too
 		// slowly, drops of water that fall into a long hall, a ghostly bowed line that says the motif very slowly and never finishes, a bowl now and then.
-		Name: "Belly", Title: "Inside the belly", BPM: 54, Bars: 8, Gain: -1.2,
+		Name: "Belly", Title: "Inside the belly", BPM: 54, Bars: 8, Gain: -1.4,
 		Hall: map[string]float64{"mix": 0.6, "decay": 7.5, "size": 0.85, "damping": 0.75},
 		Parts: []part{
 			{Name: "drone", Kind: "wavetable", Preset: "darkDrone", Script: "player", Level: 0.16, Pan: 0, Send: 0.3, V: map[string]any{"mode": "pad", "voicing": "bass", "bass": 26, "vel": 0.5, "legato": 0.99,
@@ -172,9 +172,9 @@ var scenes = []scene{
 				"lines": []string{"x . o . x . o . x . o . x . o ."}, "dyn": []float64{1, 0.9, 1, 0.85}}},
 			{Name: "drops", Kind: "grains", Preset: "glassKeys", Script: "drops", Level: 0.68, Pan: 0, Send: 0.6, V: map[string]any{"density": 0.7, "pitch": 72, "spread": 8, "cutoff": 1800, "level": 0.7, "root": 62}},
 			{Name: "ghost", Kind: "waveguide", Preset: "ghostBow", Script: "player", Level: 0.86, Pan: -0.15, Send: 0.5, V: map[string]any{"mode": "line", "vel": 0.5, "legato": 0.98, "lean": 0.15, "jitter": 0.2, "seed": 8,
-				"lines": bars("D4:8 .:8", "G4:8 F4:8", "E4:8 .:8", "D4:12 .:4", "A3:8 .:8", "D4:8 C#4:8", "Bb3:8 .:8", "A3:12 .:4")}},
+				"lines": bars("D4:8 .:8", "G4:8 F4:8", "E4:8 .:8", "D4:12 .:4", "A3:8 .:8", "D4:8 C#4:8", "Bb3:8 .:8", "A3:16")}}, // the last note rings to the turn, into the swell of the first
 			{Name: "bowl", Kind: "modal", Preset: "singingBowl", Script: "player", Level: 0.22, Pan: 0.25, Send: 0.6, V: map[string]any{"mode": "line", "vel": 0.95,
-				"lines": bars("A4 .:15", rest, rest, rest, "Ab4 .:15", rest, rest, rest)}},
+				"lines": bars(rest, rest, "A4 .:15", rest, rest, rest, "Ab4 .:15", rest)}}, // not on the first beat: a strike at the turn would say where the loop begins
 		},
 	},
 	{
