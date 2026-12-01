@@ -22,7 +22,7 @@ import (
 // The models of the granular sampler, a tour: a ball that is thrown and bounces. Every grain is an impact of the ball, so the
 // grains come closer and closer (a ratchet that speeds up to a buzz) until it rests, and the next note throws it again. The outputs of the ball go
 // to the modulation matrix: where it is (model x) to the pan, how hard it hits (model y) to the level, how far the throw is (model z) to the pitch.
-// Four sections on four sounds, 16 s each (60 bpm): two throws of eight seconds in every one. The tour loops, the schedule is printed at start.
+// Four sections on four sounds, 16 s each (60 bpm): two throws of eight seconds in every one, and at the end all four together. The tour loops, the schedule is printed at start.
 //
 //	go run ./cmd/examples/models
 //	go run ./cmd/examples/models -render models.wav      render the tour once to a file
@@ -220,12 +220,32 @@ func main() {
 		},
 	}
 
+	// the last section: all four balls together, each thrown at another moment (a rest first, then the two throws, the second one shorter)
+	// and a little softer, so that they add up to about what one was
+	stagger := func(s *section, lead float64) *section {
+		c := *s
+		c.name = ""
+		c.amp *= 0.55
+		c.notes = nil
+		if lead > 0 {
+			c.notes = append(c.notes, single(0, lead))
+		}
+		c.notes = append(c.notes, note{s.notes[0].pitches, 8}, note{s.notes[1].pitches, 8 - lead})
+		return &c
+	}
+	together := []*section{stagger(sections[0], 0), stagger(sections[1], 2), stagger(sections[2], 4), stagger(sections[3], 1)}
+	total := len(sections) + 1
+
 	var mix []any
 	for i, s := range sections {
 		fmt.Printf("%6.1fs  %s\n", float64(i)*sectionSec, s.name)
-		mix = append(mix, s.build(p, i, len(sections)), 0, 0)
+		mix = append(mix, s.build(p, i, total), 0, 0)
 	}
-	fmt.Printf("%6.1fs  (tour loops)\n", float64(len(sections))*sectionSec)
+	fmt.Printf("%6.1fs  All together: the four balls on the four sounds, each thrown at another moment\n", float64(len(sections))*sectionSec)
+	for _, s := range together {
+		mix = append(mix, s.build(p, len(sections), total), 0, 0)
+	}
+	fmt.Printf("%6.1fs  (tour loops)\n", float64(total)*sectionSec)
 
 	rcfg := fdnreverb.DefaultConfig()
 	rcfg.Decay = 3.0
@@ -234,7 +254,7 @@ func main() {
 	p.Out(gain.New(-2).AddTo(p).In(fdnreverb.New(rcfg).AddTo(p).In(mix...)))
 
 	if *renderTo != "" {
-		stats, err := render.ToFile(p, *renderTo, render.Options{Seconds: float64(len(sections)) * sectionSec, Tail: 4})
+		stats, err := render.ToFile(p, *renderTo, render.Options{Seconds: float64(total) * sectionSec, Tail: 4})
 		if err != nil {
 			log.Fatal(err)
 		}
