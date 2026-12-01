@@ -2,6 +2,7 @@ package grains
 
 import (
 	"math"
+	"strings"
 
 	"github.com/almerlucke/genny/float/envelopes/adsr"
 	"github.com/almerlucke/psalm"
@@ -73,6 +74,8 @@ type Config struct {
 	ModelB      float64 // the second setting of the model (bounce: how fast the ball goes sideways, 0 to 1)
 	ModelSpread float64 // 0-1: every voice makes a model that is a little different (the time scale, the setting, the start): a flock, not a chorus of the same
 	ModelRhythm float64 // 1: the model says when the next grain comes (instead of the density), 0: only its outputs are used
+
+	Follow string // the name of a grain buffer whose sound moves the grains: the sources "follow level" and "follow bright" of the modulation matrix measure it
 
 	Slices int // markers in a recording: SliceChoices (off, onsets, equal parts); the position is then a place in the slice
 	Slice  int // which slice the grains play (counting from 0, round and round)
@@ -224,6 +227,10 @@ type Voice struct {
 	boundsAt   float64 // the time of the voice (seconds of sound) when the markers were made
 	clock      float64 // seconds of sound the voice has made
 	walk, alt  [numMods]float64
+	gold       float64 // grains made, for the golden sequence of the modulation
+	nseed      uint32  // the seed of the smooth noise of the modulation (drawn when it is first used)
+	folLevel   float64 // the level of the grain buffer that is followed and (folBright) its brightness, measured for the grain that starts
+	folBright  float64
 	mdl        model // the model of the settings: a system that moves from grain to grain, made new at every note
 	mdlKind    int
 }
@@ -371,6 +378,7 @@ func (v *Voice) ReceiveMessage(msg psalm.Message) {
 		v.pick()
 	})
 	msg.IfFltVal("wave", func(f float64) { cfg.Wave = max(0, min(int(math.Round(f)), len(WaveChoices)-1)) })
+	msg.IfStrVal("follow", func(name string) { cfg.Follow = strings.TrimSpace(name) })
 	msg.IfStrVal("buffer", func(name string) {
 		cfg.Buffer = name
 		v.live = LiveSource(cfg.liveName())

@@ -585,11 +585,19 @@ func grainsKind(voices int) patcher.Kind {
 					{Key: "sounds", Label: "recordings (a name, a file, its pitch)", Value: startText, Lines: 5, Help: help},
 					{Key: "buffer", Label: "grain buffer to listen to", Value: grains.DefaultRecorderName, Lines: 1,
 						Help: "the name of a [grain buffer](grainbuffer.md) module: **source: live** plays what it hears"},
+					{Key: "follow", Label: "grain buffer to follow (its level moves the grains)", Value: "", Lines: 1,
+						Help: "the name of a [grain buffer](grainbuffer.md) module whose sound moves this one: the modulation sources **follow level** and **follow bright** measure it (a drum that comes in makes the grains denser). Empty: none"},
 				},
 				TextMessage: func(key, value string) (psalm.Message, error) {
 					if key == "buffer" {
 						if name := strings.TrimSpace(value); name != "" && !strings.ContainsAny(name, " \t\n") {
 							return psalm.Message{"buffer": name}, nil
+						}
+						return nil, errors.New("a name of one word")
+					}
+					if key == "follow" {
+						if name := strings.TrimSpace(value); !strings.ContainsAny(name, " \t\n") {
+							return psalm.Message{"follow": name}, nil
 						}
 						return nil, errors.New("a name of one word")
 					}

@@ -221,7 +221,7 @@ func TestGrainsSourceSetting(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if texts := pt.Texts(syn); len(texts) != 2 || !strings.HasPrefix(texts[0].Value, "choir ") || texts[1].Key != "buffer" || texts[1].Value != "live" {
+	if texts := pt.Texts(syn); len(texts) != 3 || !strings.HasPrefix(texts[0].Value, "choir ") || texts[1].Key != "buffer" || texts[1].Value != "live" || texts[2].Key != "follow" {
 		t.Fatalf("the boxes of a new module: %+v", texts)
 	}
 	peak := func(blocks int) float64 {

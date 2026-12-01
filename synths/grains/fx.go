@@ -60,19 +60,23 @@ func (f *svf) run(buf []float64) {
 
 // the sources of a modulation slot
 const (
-	ModOff      = iota
-	ModLFO      // a sine, Rate Hz
-	ModRandom   // a new random value for every grain
-	ModRise     // from 0 to 1 over the first 1/Rate seconds of the note, and then 1
-	ModVelocity // the velocity of the note
-	ModEnvelope // the note volume envelope
-	ModGauss    // a random value for every grain that is mostly near 0 and seldom far from it (a bell of chance)
-	ModWalk     // a random walk: every grain moves a little from the one before, between -1 and 1
-	ModCount    // how many grains sound now (0 for none, 1 for 32 or more): a cloud that thins itself or thickens itself
-	ModAlt      // -1, 1, -1, 1: every grain the other way
-	ModModelX   // the first output of the model (bounce: where the ball is between the walls, -1 to 1)
-	ModModelY   // the second (bounce: how hard it hits, 1 to 0)
-	ModModelZ   // the third (bounce: how far the throw has got, 0 to 1)
+	ModOff          = iota
+	ModLFO          // a sine, Rate Hz
+	ModRandom       // a new random value for every grain
+	ModRise         // from 0 to 1 over the first 1/Rate seconds of the note, and then 1
+	ModVelocity     // the velocity of the note
+	ModEnvelope     // the note volume envelope
+	ModGauss        // a random value for every grain that is mostly near 0 and seldom far from it (a bell of chance)
+	ModWalk         // a random walk: every grain moves a little from the one before, between -1 and 1
+	ModCount        // how many grains sound now (0 for none, 1 for 32 or more): a cloud that thins itself or thickens itself
+	ModAlt          // -1, 1, -1, 1: every grain the other way
+	ModModelX       // the first output of the model (bounce: where the ball is between the walls, -1 to 1)
+	ModModelY       // the second (bounce: how hard it hits, 1 to 0)
+	ModModelZ       // the third (bounce: how far the throw has got, 0 to 1)
+	ModGolden       // -1 to 1, a new number for every grain that never comes twice and is as even as it can be (a better scatter than chance: the golden ratio)
+	ModNoise        // -1 to 1, smooth noise that moves Rate times a second to a new value, with a finer motion on it: a drift that is not a walk
+	ModFollowLevel  // 0 to 1, how loud the grain buffer that is followed (Follow) is: a drum that comes in makes the grains denser
+	ModFollowBright // 0 to 1, how bright that sound is
 	numModSources
 )
 
@@ -91,7 +95,7 @@ const (
 
 // ModSourceNames and ModDestNames name the choices of a slot
 var (
-	ModSourceNames = []string{"off", "lfo", "random", "rise", "velocity", "envelope", "gauss", "walk", "count", "alternate", "model x", "model y", "model z"}
+	ModSourceNames = []string{"off", "lfo", "random", "rise", "velocity", "envelope", "gauss", "walk", "count", "alternate", "model x", "model y", "model z", "golden", "noise", "follow level", "follow bright"}
 	ModDestNames   = []string{"position", "pitch", "size", "pan", "level", "cutoff", "density", "spray"}
 )
 
@@ -105,8 +109,21 @@ type Mod struct {
 
 // stepMods moves the sources that move from grain to grain (the walk, the alternation), once for every grain that starts
 func (v *Voice) stepMods() {
+	v.gold++
+	if v.nseed == 0 {
+		v.nseed = v.Rand().Uint32() | 1
+	}
+	measured := false
 	for i, m := range v.cfg.Mods {
 		switch m.Source {
+		case ModFollowLevel, ModFollowBright:
+			if !measured && m.Amount != 0 {
+				measured = true
+				v.folLevel, v.folBright = 0, 0
+				if r := RecorderNamed(v.cfg.Follow); r != nil {
+					v.folLevel, v.folBright = r.Follow(2048)
+				}
+			}
 		case ModWalk:
 			w := v.walk[i] + (v.Rand().Float64()-0.5)*0.4
 			if w > 1 {
@@ -159,6 +176,16 @@ func (v *Voice) modValue(dest int) float64 {
 			_, u, _ = v.modelOut()
 		case ModModelZ:
 			_, _, u = v.modelOut()
+		case ModGolden:
+			_, f := math.Modf(0.5 + v.gold*0.6180339887498949 + 0.37*float64(i))
+			u = 2*f - 1
+		case ModNoise:
+			x := v.age*m.Rate + 13.7*float64(i)
+			u = 0.75*valueNoise(x, v.nseed+uint32(i)) + 0.25*valueNoise(2.13*x+17, v.nseed+uint32(i)*3+1)
+		case ModFollowLevel:
+			u = v.folLevel
+		case ModFollowBright:
+			u = v.folBright
 		}
 		sum += m.Amount * u
 	}
@@ -306,4 +333,21 @@ func (v *Voice) sliceBounds() ([]float64, bool) {
 		v.boundsFor, v.boundsMode, v.boundsAt = v.src, v.cfg.Slices, v.clock
 	}
 	return v.bounds, sl == nil || sl.framed()
+}
+
+// valueNoise is smooth noise: a random value from -1 to 1 at every whole number of x (from a hash of it and the seed), joined by a smooth curve
+func valueNoise(x float64, seed uint32) float64 {
+	i := math.Floor(x)
+	t := x - i
+	t = t * t * (3 - 2*t)
+	at := func(n float64) float64 {
+		h := uint32(int64(n)) ^ seed
+		h ^= h >> 16
+		h *= 0x7feb352d
+		h ^= h >> 15
+		h *= 0x846ca68b
+		h ^= h >> 16
+		return float64(h)/float64(1<<32)*2 - 1
+	}
+	return at(i) + (at(i+1)-at(i))*t
 }

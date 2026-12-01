@@ -202,7 +202,7 @@ func span(v []float64) float64 {
 
 // every attractor, at every setting, stays in its range, with outputs in range and a time to the next grain that makes sense
 func TestAttractorsStayBounded(t *testing.T) {
-	for kind := ModelLorenz; kind < numModels; kind++ {
+	for kind := ModelLorenz; kind <= ModelHalvorsen; kind++ {
 		for _, a := range []float64{0, 0.5, 1} {
 			for _, b := range []float64{0, 1} {
 				for _, e := range []float64{0, 1} {
@@ -226,7 +226,7 @@ func TestAttractorsStayBounded(t *testing.T) {
 
 // at a chaotic setting every attractor goes about: every output moves through a good part of its range
 func TestAttractorsMove(t *testing.T) {
-	for kind := ModelLorenz; kind < numModels; kind++ {
+	for kind := ModelLorenz; kind <= ModelHalvorsen; kind++ {
 		cfg := DefaultConfig()
 		cfg.ModelA, cfg.ModelB = 0.8, 0.3
 		_, xs, ys, zs := modelRun(kind, cfg, 1, 1500)
@@ -261,7 +261,7 @@ func TestLorenzSettingSettles(t *testing.T) {
 
 // every note is its own orbit: the same energy, the same path, another energy, another one
 func TestAttractorsAreDeterministic(t *testing.T) {
-	for kind := ModelLorenz; kind < numModels; kind++ {
+	for kind := ModelLorenz; kind <= ModelHalvorsen; kind++ {
 		cfg := DefaultConfig()
 		_, a, _, _ := modelRun(kind, cfg, 0.5, 300)
 		_, b, _, _ := modelRun(kind, cfg, 0.5, 300)

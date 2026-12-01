@@ -63,6 +63,31 @@ func NewRecorder(seconds float64) *Recorder {
 	return r
 }
 
+// Follow measures the last frames of what the recorder heard: its level (0 to 1, from -60 dB to full) and its brightness (0 to 1, from 100 Hz to
+// 3 kHz and over: the number of times the sound crosses zero). Both are 0 when it has heard less than that
+func (r *Recorder) Follow(frames int) (level, bright float64) {
+	frames = min(frames, len(r.ring))
+	if frames < 16 || r.count < frames {
+		return 0, 0
+	}
+	var sum float64
+	crossings := 0
+	prev := 0.0
+	for i := range frames {
+		x := r.ring[(r.head-frames+i+len(r.ring))%len(r.ring)]
+		sum += x * x
+		if i > 0 && (x >= 0) != (prev >= 0) {
+			crossings++
+		}
+		prev = x
+	}
+	rms := math.Sqrt(sum / float64(frames))
+	level = max(0, min((20*math.Log10(rms+1e-9)+60)/60, 1))
+	freq := float64(crossings) / 2 / (float64(frames) / psalm.SampleRate()) // crossings are two for a cycle
+	bright = max(0, min(math.Log2(max(freq, 1)/100)/5, 1))
+	return level, bright
+}
+
 // Source is the recorder as a source of grains
 func (r *Recorder) Source() Source { return &liveSource{r: r} }
 
