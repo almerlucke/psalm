@@ -146,6 +146,10 @@ func main() {
 	chant := load("assets/sounds/chants/Johannes.Hymnus.wav")
 	sea := load("assets/sounds/various/mixkit-gentle-sea-wave-1204.wav")
 	choir := load("assets/sounds/various/mixkit-angelical-choir-654.wav")
+	conga := load("assets/sounds/various/conga-drums-100-bpm-99620.wav")
+	tabla := load("assets/sounds/various/tabla_loop_4bars_90bpm-86005.wav")
+	bells := load("assets/sounds/various/mixkit-sleigh-bells-584.wav")
+	perc := load("assets/sounds/various/66-bpm-uniq-percussions-264333.wav")
 
 	const (
 		C4 = 60.0
@@ -203,6 +207,14 @@ func main() {
 		cfg = route(cfg, 2, grains.ModModelY, 4, level)
 		return route(cfg, 3, grains.ModModelX, 3, 0.9)
 	}
+	// knocks plays a percussion recording by its hits (cut at their onsets): every impact of a ball plays another hit, in this order (a hit that is not
+	// there goes round to one that is)
+	knocks := func(sample sndfile.SoundFiler[float32], size float64, order ...float64) grains.Config {
+		cfg := grains.Stutter(sample, 60)
+		cfg.Slices, cfg.Position, cfg.GrainSize, cfg.Spray, cfg.Scan, cfg.StereoSpread = 1, 0, size, 0, 0, 0
+		cfg.Streams.Slice = func() grains.Stream { return grains.Seq(order...) }
+		return cfg
+	}
 	// a quick amp envelope: an impact has no attack
 	quick := func(cfg grains.Config) grains.Config {
 		cfg.AmpEnv.AttackDuration = 5
@@ -228,34 +240,22 @@ func main() {
 			params: map[string][]float64{"velocity": {1, 0.6}},
 		},
 		{
-			name: "A ball on glass keys: every impact a little higher as the ball settles (model z on the pitch), and the soft ones softer (model y on the level)",
-			cfg: thrown(quick(bounce(func() grains.Config {
-				cfg := grains.GlassKeys(keys, 60)
-				cfg.Position, cfg.Scan, cfg.GrainSize, cfg.Spray, cfg.StereoSpread = 0.03, 0, 120, 0.02, 0 // the swirl sounds in its first part: no scan
-				return cfg
-			}(), 2, 0.78, 0.3)), 0.75, 1, 0.9),
-			voices: 4, amp: 0.5, legato: 1.0,
+			name:   "A ball on conga drums: every impact another drum, a little higher in the scale as the ball settles (model z), the hard hits bright and loud (model y)",
+			cfg:    thrown(quick(bounce(knocks(conga, 260, 1, 4, 2, 7, 3, 9, 5, 12, 6, 10, 8, 14), 2, 0.78, 0.3)), 0.75, 1, 0.9),
+			voices: 4, amp: 0.3, legato: 1.0,
 			notes:  notes(8, A3, E4),
 			params: map[string][]float64{"velocity": {1, 0.8}},
 		},
 		{
-			name: "A heavy ball on the chant: a long slow bounce, each impact a piece of the voice, the hard ones loud (model y on the level)",
-			cfg: thrown(quick(bounce(func() grains.Config {
-				cfg := grains.FrozenDrone(chant, 60)
-				cfg.GrainSize, cfg.Spray, cfg.Scan, cfg.StereoSpread = 450, 0.4, 0.4, 0
-				return cfg
-			}(), 3, 0.85, 0.25)), 0.4, 1, 0.9),
-			voices: 4, amp: 0.45, legato: 1.0,
+			name:   "A heavy ball on the tabla: a long slow bounce, each impact another stroke, the hard ones loud and bright (model y)",
+			cfg:    thrown(quick(bounce(knocks(tabla, 320, 2, 5, 1, 8, 4, 11, 3, 14, 6, 9, 7, 13), 3, 0.85, 0.25)), 0.4, 1, 0.9),
+			voices: 4, amp: 0.7, legato: 1.0,
 			notes:  notes(8, G3, G3),
 			params: map[string][]float64{"velocity": {1, 0.5}},
 		},
 		{
-			name: "A light ball on the sea: drops, a fast bounce that goes on and on, and the grains get shorter and rise towards the rest (model z on the pitch)",
-			cfg: thrown(quick(bounce(func() grains.Config {
-				cfg := grains.Texture(sea, 60)
-				cfg.GrainSize, cfg.Spray, cfg.StereoSpread = 35, 0.4, 0
-				return cfg
-			}(), 1.2, 0.9, 0.7)), 0.5, 1, 0.3),
+			name:   "A light ball on sleigh bells: a fast bounce that goes on and on, every impact another shake of the bells, rising towards the rest (model z on the pitch)",
+			cfg:    thrown(quick(bounce(knocks(bells, 140, 1, 3, 2, 5, 4, 7, 6, 9, 8, 11, 10, 13), 1.2, 0.9, 0.7)), 0.5, 1, 0.3),
 			voices: 4, amp: 0.3, legato: 1.0,
 			notes:  notes(8, C4, C4),
 			params: map[string][]float64{"velocity": {1, 0.7}},
@@ -355,14 +355,22 @@ func main() {
 			params: map[string][]float64{"model": {grains.ModelRossler, grains.ModelAizawa, grains.ModelThomas, grains.ModelHalvorsen}, "modelTime": {1, 1.5, 3, 1.5}},
 		},
 		{
-			name: "A flock of balls on the glass keys: six notes at once, every one a ball of its own (modelSpread: a little different in time, bounce and start), flying from side to side",
+			name: "A flock of balls on percussion: six notes at once, every one a ball of its own (modelSpread: a little different in time, bounce and start) and each playing the hits in another order",
 			cfg: thrown(quick(bounce(func() grains.Config {
-				cfg := grains.GlassKeys(keys, 60)
-				cfg.Position, cfg.Scan, cfg.GrainSize, cfg.Spray, cfg.StereoSpread = 0.03, 0, 110, 0.02, 0
+				cfg := knocks(perc, 180, 1)
 				cfg.ModelSpread = 0.8
+				start := 0 // every voice begins at another hit
+				cfg.Streams.Slice = func() grains.Stream {
+					start += 7
+					var order []float64
+					for i := range 16 {
+						order = append(order, float64(1+(start+i*3)%40))
+					}
+					return grains.Seq(order...)
+				}
 				return cfg
 			}(), 2, 0.8, 0.45)), 0.4, 1, 0.8),
-			voices: 8, amp: 0.14, legato: 1.0,
+			voices: 8, amp: 0.25, legato: 1.0,
 			notes: chordNotes(8,
 				[]float64{A3, C4, D4, E4, G4, A4}, []float64{G3, A3, C4, D4, E4, G4},
 			),
