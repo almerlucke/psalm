@@ -183,6 +183,16 @@ func main() {
 		cfg.Mods[slot] = grains.Mod{Source: source, Dest: dest, Amount: amount, Rate: 1}
 		return cfg
 	}
+	// rich sends the three outputs of a model to the sound the way the Lorenz attractor on the morphing wave does: x moves the pitch from note to note of
+	// the pentatonic scale (and the pan), y the place in the recording (or the morph of a wave), z the cutoff of a lowpass
+	rich := func(cfg grains.Config, pitch, position, cutoff float64) grains.Config {
+		cfg.Scale, cfg.ScaleRoot = grains.ScaleNamed("pentatonic"), 0
+		cfg.Filter, cfg.Cutoff, cfg.Resonance = grains.FilterLowpass, 3200, 0.25
+		cfg = route(cfg, 0, grains.ModModelX, 1, pitch)
+		cfg = route(cfg, 1, grains.ModModelY, 0, position)
+		cfg = route(cfg, 2, grains.ModModelZ, 5, cutoff)
+		return route(cfg, 3, grains.ModModelX, 3, 1)
+	}
 	// a quick amp envelope: an impact has no attack
 	quick := func(cfg grains.Config) grains.Config {
 		cfg.AmpEnv.AttackDuration = 5
@@ -242,23 +252,23 @@ func main() {
 		},
 		{
 			name: "The Lorenz attractor on the choir: the path of the butterfly, round and round and never the same: where it is moves the grains in the stereo field (model x), in the recording (model y) and in pitch (model z)",
-			cfg: route(route(route(quick(attractor(func() grains.Config {
+			cfg: rich(quick(attractor(func() grains.Config {
 				cfg := grains.ChoirPad(choir, 60)
 				cfg.GrainSize, cfg.Spray, cfg.StereoSpread, cfg.Scan = 320, 0.02, 0, 0
 				return cfg
-			}(), grains.ModelLorenz, 1.2, 0.8, 0.25)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelY, 0, 0.5), 2, grains.ModModelZ, 1, 0.3),
+			}(), grains.ModelLorenz, 1.2, 0.8, 0.3)), 0.7, 1, 0.6),
 			voices: 4, amp: 0.7, legato: 1.0,
 			notes:  notes(8, A3, E4),
 			params: map[string][]float64{"velocity": {1, 0.6}},
 		},
 		{
 			name: "Four other attractors on the glass keys, four seconds each: the Rossler (a spiral that spikes), the Aizawa (a sphere with a tube), the Thomas (a slow wander) and the Halvorsen (three arms)",
-			cfg: route(route(route(quick(attractor(func() grains.Config {
+			cfg: rich(quick(attractor(func() grains.Config {
 				cfg := grains.GlassKeys(keys, 60)
 				cfg.Position, cfg.Scan, cfg.GrainSize, cfg.Spray, cfg.StereoSpread = 0.03, 0, 100, 0.02, 0
 				return cfg
-			}(), grains.ModelRossler, 1, 0.8, 0.25)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelZ, 1, 0.6), 2, grains.ModModelY, 4, 0.5),
-			voices: 4, amp: 0.35, legato: 1.0,
+			}(), grains.ModelRossler, 1, 0.8, 0.25)), 0.8, 0.2, 0.6), // the swirl sounds in its first part: the position moves only a little
+			voices: 4, amp: 0.6, legato: 1.0,
 			notes: notes(4, A3, A3, A3, A3),
 			// a new note starts a new path (every note a model of its own): rossler, aizawa, thomas, halvorsen
 			params: map[string][]float64{"model": {grains.ModelRossler, grains.ModelAizawa, grains.ModelThomas, grains.ModelHalvorsen}, "modelTime": {1, 1.5, 3, 1.5}},
@@ -287,6 +297,17 @@ func main() {
 			params: map[string][]float64{"velocity": {1, 0.6}},
 		},
 		{
+			name: "Four other attractors on the morphing wave, four seconds each: the Rossler, the Aizawa, the Thomas and the Halvorsen, each a melody of its own in the scale and a colour of its own",
+			cfg: rich(quick(attractor(func() grains.Config {
+				cfg := wave(4)
+				cfg.GrainSize, cfg.Shape, cfg.Position = 380, 0.2, 0.5
+				return cfg
+			}(), grains.ModelRossler, 1, 0.8, 0.22)), 0.6, 1, 0.5),
+			voices: 4, amp: 0.5, legato: 1.0,
+			notes:  notes(4, A3, A3, E4, E4),
+			params: map[string][]float64{"model": {grains.ModelRossler, grains.ModelAizawa, grains.ModelThomas, grains.ModelHalvorsen}, "modelTime": {1, 1.5, 3, 1.5}},
+		},
+		{
 			name: "A flock of balls on the glass keys: six notes at once, every one a ball of its own (modelSpread: a little different in time, bounce and start), flying from side to side",
 			cfg: route(route(quick(bounce(func() grains.Config {
 				cfg := grains.GlassKeys(keys, 60)
@@ -302,12 +323,12 @@ func main() {
 		},
 		{
 			name: "A swarm of Lorenz attractors on the choir: four notes at once, each its own path (modelSpread), the position in the recording, the pan and the level of every one from where it is",
-			cfg: route(route(route(quick(attractor(func() grains.Config {
+			cfg: rich(quick(attractor(func() grains.Config {
 				cfg := grains.ChoirPad(choir, 60)
 				cfg.GrainSize, cfg.Spray, cfg.StereoSpread, cfg.Scan = 320, 0.02, 0, 0
 				cfg.ModelSpread = 0.9
 				return cfg
-			}(), grains.ModelLorenz, 1.4, 0.8, 0.25)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelY, 0, 0.6), 2, grains.ModModelZ, 4, 0.6),
+			}(), grains.ModelLorenz, 1.4, 0.8, 0.25)), 0.6, 1, 0.5),
 			voices: 8, amp: 0.45, legato: 1.0,
 			notes: chordNotes(8,
 				[]float64{A3, C4, E4, G4}, []float64{G3, B3, D4, A3},
@@ -342,11 +363,11 @@ func main() {
 	}
 	// one of each attractor at the same time, every one on a sound of its own and a note of its own (the notes make an open chord)
 	five := []*section{
-		{name: "lorenz", cfg: route(route(quick(attractor(grains.ChoirPad(choir, 60), grains.ModelLorenz, 1.3, 0.8, 0.25)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelY, 0, 0.5), voices: 2, amp: 0.3, legato: 1.0, notes: notes(8, A3, A3), params: map[string][]float64{"velocity": {1, 0.7}}},
-		{name: "rossler", cfg: route(route(quick(attractor(grains.GlassKeys(keys, 60), grains.ModelRossler, 1, 0.8, 0.25)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelY, 4, 0.5), voices: 2, amp: 0.3, legato: 1.0, notes: notes(8, C4, C4), params: map[string][]float64{"velocity": {1, 0.7}}},
-		{name: "aizawa", cfg: route(route(quick(attractor(grains.FrozenDrone(chant, 60), grains.ModelAizawa, 1.6, 0.8, 0.25)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelZ, 0, 0.6), voices: 2, amp: 0.3, legato: 1.0, notes: notes(8, D4, D4), params: map[string][]float64{"velocity": {1, 0.7}}},
-		{name: "thomas", cfg: route(route(quick(attractor(grains.Texture(sea, 60), grains.ModelThomas, 3, 0.8, 0.3)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelY, 4, 0.5), voices: 2, amp: 0.3, legato: 1.0, notes: notes(8, E4, E4), params: map[string][]float64{"velocity": {1, 0.7}}},
-		{name: "halvorsen", cfg: route(route(quick(attractor(wave(2), grains.ModelHalvorsen, 1.5, 0.8, 0.25)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelZ, 5, 0.5), voices: 2, amp: 0.12, legato: 1.0, notes: notes(8, G3, G3), params: map[string][]float64{"velocity": {1, 0.7}}},
+		{name: "lorenz", cfg: rich(quick(attractor(grains.ChoirPad(choir, 60), grains.ModelLorenz, 1.3, 0.8, 0.25)), 0.6, 0.8, 0.5), voices: 2, amp: 0.3, legato: 1.0, notes: notes(8, A3, A3), params: map[string][]float64{"velocity": {1, 0.7}}},
+		{name: "rossler", cfg: rich(quick(attractor(grains.GlassKeys(keys, 60), grains.ModelRossler, 1, 0.8, 0.25)), 0.6, 0.8, 0.5), voices: 2, amp: 0.3, legato: 1.0, notes: notes(8, C4, C4), params: map[string][]float64{"velocity": {1, 0.7}}},
+		{name: "aizawa", cfg: rich(quick(attractor(grains.FrozenDrone(chant, 60), grains.ModelAizawa, 1.6, 0.8, 0.25)), 0.6, 0.8, 0.5), voices: 2, amp: 0.3, legato: 1.0, notes: notes(8, D4, D4), params: map[string][]float64{"velocity": {1, 0.7}}},
+		{name: "thomas", cfg: rich(quick(attractor(grains.Texture(sea, 60), grains.ModelThomas, 3, 0.8, 0.3)), 0.6, 0.8, 0.5), voices: 2, amp: 0.3, legato: 1.0, notes: notes(8, E4, E4), params: map[string][]float64{"velocity": {1, 0.7}}},
+		{name: "halvorsen", cfg: rich(quick(attractor(wave(2), grains.ModelHalvorsen, 1.5, 0.8, 0.25)), 0.6, 0.8, 0.5), voices: 2, amp: 0.12, legato: 1.0, notes: notes(8, G3, G3), params: map[string][]float64{"velocity": {1, 0.7}}},
 	}
 	five[4].cfg.Filter, five[4].cfg.Cutoff, five[4].cfg.GrainSize = grains.FilterLowpass, 1800, 300
 	parts = append(parts, part{"All five attractors at once: the Lorenz on the choir, the Rossler on the glass keys, the Aizawa on the chant, the Thomas on the sea and the Halvorsen on a saw wave, each on a note of its own", five})
