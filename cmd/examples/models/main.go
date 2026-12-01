@@ -25,6 +25,7 @@ import (
 // Four sections of the ball on four sounds, then two of attractors (a note starts a path of its own), 16 s each (60 bpm): two throws of eight seconds in every one, and at the end all four balls and the Lorenz attractor together. The tour loops, the schedule is printed at start.
 //
 //	go run ./cmd/examples/models
+//	go run ./cmd/examples/models -section 5              play only one section (the numbers are printed at the start), round and round
 //	go run ./cmd/examples/models -render models.wav      render the tour once to a file
 
 const sectionBeats = 16.0 // 4 bars
@@ -124,6 +125,7 @@ func (s *section) build(p *psalm.Psalm, index int, numSections int) psalm.Modula
 
 func main() {
 	renderTo := flag.String("render", "", "render the tour once to this WAV file instead of playing it")
+	only := flag.Int("section", 0, "play only this section of the tour, round and round (the numbers are in the list; 0 is the whole tour)")
 	flag.Parse()
 
 	psalm.PushConfig(psalm.Config{BPM: 60, PPQ: 240, SampleRate: 44100, BufferSize: 1024})
@@ -264,18 +266,37 @@ func main() {
 		return &c
 	}
 	together := []*section{stagger(sections[0], 0), stagger(sections[1], 2), stagger(sections[2], 4), stagger(sections[3], 1), stagger(sections[4], 3)}
-	total := len(sections) + 1
+
+	// the parts of the tour: a section each, and the last one is the four balls and the attractor together
+	type part struct {
+		name  string
+		items []*section
+	}
+	var parts []part
+	for _, s := range sections {
+		parts = append(parts, part{s.name, []*section{s}})
+	}
+	parts = append(parts, part{"All together: the four balls and the Lorenz attractor, each started at another moment", together})
+
+	fmt.Println("the sections (play one round and round with -section n):")
+	for i, pt := range parts {
+		fmt.Printf("%3d  %6.1fs  %s\n", i+1, float64(i)*sectionSec, pt.name)
+	}
+	if *only != 0 {
+		if *only < 1 || *only > len(parts) {
+			log.Fatalf("-section %d: a number from 1 to %d", *only, len(parts))
+		}
+		parts = parts[*only-1 : *only]
+		fmt.Printf("playing only section %d, round and round\n", *only)
+	}
+	total := len(parts)
 
 	var mix []any
-	for i, s := range sections {
-		fmt.Printf("%6.1fs  %s\n", float64(i)*sectionSec, s.name)
-		mix = append(mix, s.build(p, i, total), 0, 0)
+	for i, pt := range parts {
+		for _, s := range pt.items {
+			mix = append(mix, s.build(p, i, total), 0, 0)
+		}
 	}
-	fmt.Printf("%6.1fs  All together: the four balls and the Lorenz attractor, each started at another moment\n", float64(len(sections))*sectionSec)
-	for _, s := range together {
-		mix = append(mix, s.build(p, len(sections), total), 0, 0)
-	}
-	fmt.Printf("%6.1fs  (tour loops)\n", float64(total)*sectionSec)
 
 	rcfg := fdnreverb.DefaultConfig()
 	rcfg.Decay = 3.0
