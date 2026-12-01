@@ -16,7 +16,7 @@ function trigger(ev) {
   if (cfg.on && !cfg.on(song.bar)) return
   const lerp = (a, b) => a + (b - a) * song.progress
   set({
-    level: lerp(cfg.level[0], cfg.level[1]), sound: "veil", density: 10 * shared.breathe(16, 0.4, 0.1), grainSize: 650, jitter: 0.6, window: 0, shape: 0, spray: 0, scan: 0,
+    level: lerp(cfg.level[0], cfg.level[1]) * 0.25, sound: "veil", density: 10 * shared.breathe(16, 0.4, 0.1), grainSize: 650, jitter: 0.6, window: 0, shape: 0, spray: 0, scan: 0,
     position: 0.5, stereoSpread: 1, pitchSpread: 0.05, filter: 1, cutoff: 4200, resonance: 0.1,
     mod1Source: 1, mod1Dest: 0, mod1Amount: 0.45, mod1Rate: 0.04, mod2Source: 7, mod2Dest: 5, mod2Amount: 0.15,
   })

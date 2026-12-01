@@ -67,6 +67,12 @@ var breathScript string
 //go:embed scripts/waters.js
 var watersScript string
 
+//go:embed scripts/heaven.js
+var heavenScript string
+
+//go:embed scripts/crux.js
+var cruxScript string
+
 // tempo is the bpm of the piece (the test plays it faster)
 var tempo = 60.0
 
@@ -183,6 +189,8 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 		{name: "cathedral", code: cathedralScript, kind: "grains", preset: "choirPad"},
 		{name: "breath", code: breathScript, kind: "grains", preset: "frozenDrone"},
 		{name: "waters", code: watersScript, kind: "grains", preset: "frozenDrone"},
+		{name: "heaven", code: heavenScript, kind: "grains", preset: "glassKeys"},
+		{name: "crux", code: cruxScript, kind: "grains", preset: "choirPad"},
 		{name: "pad", code: padScript, kind: "shaper", preset: "airPad", buffer: "pad"},
 		{name: "bells", code: bellsScript, kind: "shaper", preset: "churchBell", buffer: "bells"},
 	}
@@ -200,6 +208,7 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	}
 	mixer := add("mixer", "16 channels", 1000, 260)
 	hall := add("reverb", "", 1240, 20)
+	echo := add("pingpong", "", 1240, 160)
 	if err != nil {
 		return patchIDs{}, err
 	}
@@ -221,6 +230,8 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	}
 	connect(patcher.Cable{From: ids.synths["waters"], To: mixer, In: 7}) // the waters and the breath of the cymbal share a channel
 	connect(patcher.Cable{From: ids.synths["chimes"], To: mixer, In: 10})
+	connect(patcher.Cable{From: ids.synths["heaven"], To: mixer, In: 10}) // heaven shares the channel of the chimes
+	connect(patcher.Cable{From: ids.synths["crux"], To: mixer, In: 14})   // and the Crux the channel of the veil
 	connect(patcher.Cable{From: ids.synths["hands"], To: mixer, In: 11})
 	// the piano is heard through its grain buffer (the buffer passes the sound on), and the granular parts after it
 	connect(patcher.Cable{From: bufs[0], To: mixer, In: 12})
@@ -233,6 +244,8 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	connect(patcher.Cable{From: bufs[2], To: mixer, In: 8})
 	connect(patcher.Cable{From: mixer, Out: 1, To: hall})
 	connect(patcher.Cable{From: hall, To: mixer, In: 16}) // the return of the first bus follows the 16 channels
+	connect(patcher.Cable{From: mixer, Out: 2, To: echo}) // send B: a ping pong echo of two seconds, for heaven and the chimes
+	connect(patcher.Cable{From: echo, To: mixer, In: 17})
 	connect(patcher.Cable{From: mixer, Out: 0, To: "out"})
 	if err != nil {
 		return patchIDs{}, err
@@ -246,6 +259,7 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	text(ids.synths["cathedral"], "sounds", "church bloom \"assets/sounds/chants/Gregorian_chant_-_Procedamus_in_pace_-_Cum_angelis_-_Psalm_24_(23)_(German-Polish_accent).wav\" \"assets/IR44100/St Nicolaes Church.wav\" 59.9")
 	text(ids.synths["keys"], "buffer", "piano")
 	text(ids.synths["strikes"], "buffer", "bells")
+	text(ids.synths["crux"], "sounds", chantSounds)
 	text(ids.synths["waters"], "sounds", "sea assets/sounds/various/mixkit-gentle-sea-wave-1204.wav 60")
 	text(ids.synths["breath"], "sounds", "cymbal assets/sounds/various/cymbal-big2-83942.wav 60")
 	text(ids.synths["cloud"], "buffer", "pad")
@@ -269,6 +283,8 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	pt.SettingsOf(ids.synths["strikes"]).Apply(map[string]float64{"source": 2, "ampAttack": 20, "ampDecay": 300, "ampSustain": 1, "ampRelease": 1500, "level": 0})
 	pt.SettingsOf(ids.synths["veil"]).Apply(map[string]float64{"ampAttack": 3500, "ampDecay": 300, "ampSustain": 1, "ampRelease": 5000, "level": 0})
 	pt.SettingsOf(ids.synths["cathedral"]).Apply(map[string]float64{"ampAttack": 4000, "ampDecay": 300, "ampSustain": 1, "ampRelease": 6000, "level": 0})
+	pt.SettingsOf(ids.synths["heaven"]).Apply(map[string]float64{"source": 1, "wave": 0, "ampAttack": 3, "ampDecay": 300, "ampSustain": 1, "ampRelease": 1500, "level": 0})
+	pt.SettingsOf(ids.synths["crux"]).Apply(map[string]float64{"source": 0, "ampAttack": 4000, "ampDecay": 300, "ampSustain": 1, "ampRelease": 6000, "level": 0})
 	pt.SettingsOf(ids.synths["waters"]).Apply(map[string]float64{"source": 0, "ampAttack": 3000, "ampDecay": 300, "ampSustain": 1, "ampRelease": 5000, "level": 0})
 	pt.SettingsOf(ids.synths["breath"]).Apply(map[string]float64{"source": 0, "ampAttack": 2500, "ampDecay": 300, "ampSustain": 1, "ampRelease": 4000, "level": 0})
 	// the mix: low, high, drone, halo, cloud, sparkle, then the two buffers (not heard); the send is the hall
@@ -282,16 +298,17 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 		"level7": 0.4, "pan7": 0.2, "sendA7": 0.5,
 		"level8": 2, "pan8": 0, "sendA8": 0.5,
 		"level9": 0, "mute9": 1, "sendA9": 0, "sendB9": 0, "sendC9": 0, "sendD9": 0,
-		"level11": 0.9, "pan11": 0, "sendA11": 0.6,
+		"level11": 0.9, "pan11": 0, "sendA11": 0.6, "sendB11": 0.45,
 		"level12": 1.2, "pan12": -0.2, "sendA12": 0.45,
 		"level13": 1.6, "pan13": 0, "sendA13": 0.4,
 		"level10": 1, "pan10": 0.1, "sendA10": 0.6,
 		"level14": 2, "pan14": -0.15, "sendA14": 0.5,
 		"level15": 1, "pan15": 0, "sendA15": 0.5,
 		"level16": 0.5, "pan16": 0, "sendA16": 0.6,
-		"returnA": 1,
+		"returnA": 1, "returnB": 1,
 	})
 	// the hall: a big room, mostly wet
+	pt.SettingsOf(echo).Apply(map[string]float64{"time": 2, "feedback": 0.25, "mix": 1, "highCut": 5000})
 	pt.SettingsOf(hall).Apply(map[string]float64{"mix": 0.55, "decay": 5, "size": 0.75, "damping": 0.6})
 	if once {
 		pt.SettingsOf(song).Apply(map[string]float64{"loop": 0})
