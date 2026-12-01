@@ -421,14 +421,14 @@ func main() {
 	}
 	// one of each attractor at the same time, every one on a sound of its own and a note of its own (the notes make an open chord)
 	five := []*section{
-		{name: "lorenz", cfg: rich(quick(attractor(grains.ChoirPad(choir, 60), grains.ModelLorenz, 1.3, 0.8, 0.25)), 0.6, 0.8, 0.5), voices: 2, amp: 0.3, legato: 1.0, notes: notes(8, A3, A3), params: map[string][]float64{"velocity": {1, 0.7}}},
-		{name: "rossler", cfg: rich(quick(attractor(grains.GlassKeys(keys, 60), grains.ModelRossler, 1, 0.8, 0.25)), 0.6, 0.8, 0.5), voices: 2, amp: 0.3, legato: 1.0, notes: notes(8, C4, C4), params: map[string][]float64{"velocity": {1, 0.7}}},
-		{name: "aizawa", cfg: rich(quick(attractor(grains.FrozenDrone(chant, 60), grains.ModelAizawa, 1.6, 0.8, 0.25)), 0.6, 0.8, 0.5), voices: 2, amp: 0.3, legato: 1.0, notes: notes(8, D4, D4), params: map[string][]float64{"velocity": {1, 0.7}}},
-		{name: "thomas", cfg: rich(quick(attractor(grains.Texture(sea, 60), grains.ModelThomas, 3, 0.8, 0.3)), 0.6, 0.8, 0.5), voices: 2, amp: 0.3, legato: 1.0, notes: notes(8, E4, E4), params: map[string][]float64{"velocity": {1, 0.7}}},
-		{name: "halvorsen", cfg: rich(quick(attractor(wave(2), grains.ModelHalvorsen, 1.5, 0.8, 0.25)), 0.6, 0.8, 0.5), voices: 2, amp: 0.12, legato: 1.0, notes: notes(8, G3, G3), params: map[string][]float64{"velocity": {1, 0.7}}},
+		{name: "lorenz", cfg: rich(quick(attractor(grains.ChoirPad(choir, 60), grains.ModelLorenz, 0.9, 0.8, 0.25)), 0.6, 0.8, 0.5), voices: 2, amp: 0.4, legato: 1.0, notes: []note{single(A3, 12), single(0, 4)}, params: map[string][]float64{"velocity": {1}}},
+		{name: "rossler", cfg: rich(quick(attractor(grains.GlassKeys(keys, 60), grains.ModelRossler, 0.7, 0.8, 0.25)), 0.6, 0.8, 0.5), voices: 2, amp: 0.4, legato: 1.0, notes: []note{single(0, 2), single(C4, 11), single(0, 3)}, params: map[string][]float64{"velocity": {1}}},
+		{name: "aizawa", cfg: rich(quick(attractor(grains.FrozenDrone(chant, 60), grains.ModelAizawa, 1.1, 0.8, 0.25)), 0.6, 0.8, 0.5), voices: 2, amp: 0.4, legato: 1.0, notes: []note{single(0, 4), single(D4, 9), single(0, 3)}, params: map[string][]float64{"velocity": {1}}},
+		{name: "thomas", cfg: rich(quick(attractor(grains.Texture(sea, 60), grains.ModelThomas, 1.8, 0.8, 0.3)), 0.6, 0.8, 0.5), voices: 2, amp: 0.4, legato: 1.0, notes: []note{single(0, 6), single(E4, 7), single(0, 3)}, params: map[string][]float64{"velocity": {1}}},
+		{name: "halvorsen", cfg: rich(quick(attractor(wave(2), grains.ModelHalvorsen, 1.0, 0.8, 0.25)), 0.6, 0.8, 0.5), voices: 2, amp: 0.16, legato: 1.0, notes: []note{single(0, 8), single(G3, 8)}, params: map[string][]float64{"velocity": {1}}},
 	}
 	five[4].cfg.Filter, five[4].cfg.Cutoff, five[4].cfg.GrainSize = grains.FilterLowpass, 1800, 300
-	parts = append(parts, part{"All five attractors at once: the Lorenz on the choir, the Rossler on the glass keys, the Aizawa on the chant, the Thomas on the sea and the Halvorsen on a saw wave, each on a note of its own", five})
+	parts = append(parts, part{"All five attractors, one after another every two beats: the Lorenz on the choir, then the Rossler on the glass keys, the Aizawa on the chant, the Thomas on the sea and the Halvorsen on a saw wave, a chord that builds up, each on a note of its own, and goes away in the same order", five})
 	parts = append(parts, part{"All together: the four balls and the Lorenz attractor, each started at another moment", together})
 
 	fmt.Println("the sections (play one round and round with -section n):")
