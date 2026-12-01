@@ -119,17 +119,17 @@ var systems = []system{
 	// They begin on the figure eight, one path that the three follow, a little off it: the knob is how much. State: the positions (x, y) of the three,
 	// then their velocities. The outputs are the three distances between them
 	{
-		name: "threebody", dim: 12, lap: 6.3, floor: [3]float64{1, 1, 1},
+		name: "threebody", dim: 12, lap: 6.3, steps: 500, floor: [3]float64{1, 1, 1},
 		chaos: func(a float64) float64 { return a },
 		start: func(e, a float64) []float64 {
 			s := []float64{-0.97000436, 0.24308753, 0, 0, 0.97000436, -0.24308753, 0.466203685, 0.43236573, -0.93240737, -0.86473146, 0.466203685, 0.43236573}
 			for i := 6; i < 12; i++ {
-				s[i] *= 1 + (0.02+0.35*a)*math.Sin(float64(i)*1.7+e*5)
+				s[i] *= 1 + (0.02+0.12*a)*math.Sin(float64(i)*1.7+e*5)
 			}
 			return s
 		},
 		f: func(s []float64, _ float64, d []float64) {
-			const soft, bowl, drag = 0.04, 0.08, 0.003
+			const soft, bowl, drag = 0.01, 0.03, 0.0
 			for i := range 3 {
 				d[2*i], d[2*i+1] = s[6+2*i], s[7+2*i]
 				ax, ay := -bowl*s[2*i], -bowl*s[2*i+1]

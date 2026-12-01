@@ -44,6 +44,23 @@ func TestEveryModelMovesAndRepeats(t *testing.T) {
 		if span(xs) < 0.15 && span(ys) < 0.1 && span(zs) < 0.1 {
 			t.Fatalf("%s hardly moves: ranges %v %v %v", ModelNames[kind], span(xs), span(ys), span(zs))
 		}
+		// and it is still moving at the end of a long run (a system that has fallen into a point, or a state that has stopped, is not a driver)
+		for _, a := range []float64{0.2, 0.5, 0.8} {
+			cfg.ModelA = a
+			if kind == ModelPendulum {
+				a = 1 // the pendulum runs down below the top of the setting: it is friction
+				cfg.ModelA = a
+			}
+			if kind == ModelLogistic {
+				a = 0.8 + 0.2*a // the chaotic part of the map only
+				cfg.ModelA = a
+			}
+			_, xl, yl, zl := modelRun(kind, cfg, 0.7, 2400)
+			if span(xl[1600:])+span(yl[1600:])+span(zl[1600:]) < 0.1 {
+				t.Errorf("%s at %v: it has stopped moving (ranges %v %v %v at the end)", ModelNames[kind], a, span(xl[1600:]), span(yl[1600:]), span(zl[1600:]))
+			}
+		}
+		cfg.ModelA = 0.8
 		g1, x1, _, _ := modelRun(kind, cfg, 0.4, 300)
 		g2, x2, _, _ := modelRun(kind, cfg, 0.4, 300)
 		for i := range x1 {

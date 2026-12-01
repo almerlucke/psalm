@@ -454,7 +454,7 @@ func main() {
 				cfg.GrainSize, cfg.Spray, cfg.StereoSpread, cfg.Scan = 320, 0.02, 0, 0
 				return cfg
 			}(), grains.ModelThreeBody, 1.5, 0.3, 0.25)), 0.6, 1, 0.5),
-			voices: 4, amp: 0.7, legato: 1.0,
+			voices: 4, amp: 1.0, legato: 1.0,
 			notes:  notes(8, A3, E4),
 			params: map[string][]float64{"modelA": {0, 0.9}},
 		},
