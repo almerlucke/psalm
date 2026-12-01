@@ -9,13 +9,12 @@
 // the high one the colour tones), and at a change of chord the clouds begin again on the new notes from the place the glide has got to.
 // Each chant is moved by a few semitones at most to its notes (a chant played faster than it was sung turns into a duck), so the speed of
 // the grains is always within about a fourth of the recording.
-// A chant for every part of the song, in the order of the story: the Procedamus (let us go forth in peace) for the stillness, the Factus
+// A chant for every part of the song, in the order of the story: the Factus
 // est repente (suddenly there came a sound from heaven, the Holy Spirit on Pentecost) for the wind and the fire, the Hymnus of St John and
 // the Crux fidelis (the likeness of Christ) for the indwelling and the glory, and the Procedamus again at the end.
 // level: from one end of the section to the other; vel: how loud the notes are.
 const high = ROLE === "high"
 const plan = {
-  Hovering: { low: { sound: "procedamus", level: [0.3, 0.6], vel: 0.5, on: bar => bar >= 2 } },
   Wind:     { low: { sound: "factus", level: [0.5, 0.7], vel: 0.5 } },
   Fire:     { low: { sound: "johannes", level: [0.5, 0.7], vel: 0.55 } },
   Tongues:  { low: { sound: "procedamus", level: [0.6, 0.7], vel: 0.55 },
