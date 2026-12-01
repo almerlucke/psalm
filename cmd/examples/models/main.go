@@ -26,6 +26,7 @@ import (
 // Four sections of the ball on four sounds, then two of attractors (a note starts a path of its own), then two on oscillators, with no recording at all (a sine, a wave that morphs), 16 s each (60 bpm): two throws of eight seconds in every one, and at the end all four balls and the Lorenz attractor together. The tour loops, the schedule is printed at start.
 //
 //	go run ./cmd/examples/models
+//	go run ./cmd/examples/models -from 15                play the tour from section 15 onward, then round again from the first
 //	go run ./cmd/examples/models -section 5              play only one section (the numbers are printed at the start), round and round
 //	go run ./cmd/examples/models -render models.wav      render the tour once to a file
 //
@@ -133,6 +134,7 @@ func (s *section) build(p *psalm.Psalm, index int, numSections int) psalm.Modula
 
 func main() {
 	renderTo := flag.String("render", "", "render the tour once to this WAV file instead of playing it")
+	from := flag.Int("from", 0, "play the tour from this section onward (the numbers are in the list), to the last and then round again from the first")
 	only := flag.Int("section", 0, "play only this section of the tour, round and round (the numbers are in the list; 0 is the whole tour)")
 	flag.Parse()
 
@@ -544,12 +546,13 @@ func main() {
 
 	// the parts of the tour: a section each, and the last one is the four balls and the attractor together
 	type part struct {
+		num   int // the number in the list
 		name  string
 		items []*section
 	}
 	var parts []part
 	for _, s := range sections {
-		parts = append(parts, part{s.name, []*section{s}})
+		parts = append(parts, part{name: s.name, items: []*section{s}})
 	}
 	// the drum and the choir that follows it, together
 	follower := []*section{
@@ -589,23 +592,35 @@ func main() {
 		{name: "halvorsen", cfg: rich(quick(attractor(wave(2), grains.ModelHalvorsen, 1.0, 0.8, 0.25)), 0.6, 0.8, 0.5), voices: 2, amp: 0.16, legato: 1.0, notes: []note{single(0, 8), single(G3, 8)}, params: map[string][]float64{"velocity": {1}}},
 	}
 	five[4].cfg.Filter, five[4].cfg.Cutoff, five[4].cfg.GrainSize = grains.FilterLowpass, 1800, 300
-	parts = append(parts, part{"The follower: a ball bounces on the conga drums and the choir listens to the drum: its density follows how loud the drum is (follow level), its filter how bright (follow bright)", follower})
-	parts = append(parts, part{"All five attractors, one after another every two beats: the Lorenz on the choir, then the Rossler on the glass keys, the Aizawa on the chant, the Thomas on the sea and the Halvorsen on a saw wave, a chord that builds up, each on a note of its own, and goes away in the same order", five})
-	parts = append(parts, part{"All together: the four balls and the Lorenz attractor, each started at another moment", together})
+	parts = append(parts, part{name: "The follower: a ball bounces on the conga drums and the choir listens to the drum: its density follows how loud the drum is (follow level), its filter how bright (follow bright)", items: follower})
+	parts = append(parts, part{name: "All five attractors, one after another every two beats: the Lorenz on the choir, then the Rossler on the glass keys, the Aizawa on the chant, the Thomas on the sea and the Halvorsen on a saw wave, a chord that builds up, each on a note of its own, and goes away in the same order", items: five})
+	parts = append(parts, part{name: "All together: the four balls and the Lorenz attractor, each started at another moment", items: together})
 
-	fmt.Println("the sections (play one round and round with -section n):")
+	for i := range parts {
+		parts[i].num = i + 1
+	}
+	fmt.Println("the sections (play one round and round with -section n, or from one onward with -from n):")
 	for i, pt := range parts {
-		fmt.Printf("%3d  %6.1fs  %s\n", i+1, float64(i)*sectionSec, pt.name)
+		fmt.Printf("%3d  %6.1fs  %s\n", pt.num, float64(i)*sectionSec, pt.name)
 	}
 	listed := len(parts)
-	first := 1 // the number of the first part that plays (of the list above)
+	if *only != 0 && *from != 0 {
+		log.Fatal("-section and -from: one of them")
+	}
 	if *only != 0 {
 		if *only < 1 || *only > len(parts) {
 			log.Fatalf("-section %d: a number from 1 to %d", *only, len(parts))
 		}
 		parts = parts[*only-1 : *only]
-		first = *only
 		fmt.Printf("playing only section %d, round and round\n", *only)
+	}
+	if *from != 0 {
+		if *from < 1 || *from > len(parts) {
+			log.Fatalf("-from %d: a number from 1 to %d", *from, len(parts))
+		}
+		// the tour begins at this section, goes to the last and comes round to the first again
+		parts = append(append([]part{}, parts[*from-1:]...), parts[:*from-1]...)
+		fmt.Printf("playing from section %d onward, then round again from the first\n", *from)
 	}
 	total := len(parts)
 
@@ -645,7 +660,7 @@ func main() {
 			last = n
 			round := n / len(parts)
 			i := n % len(parts)
-			fmt.Printf("%s  >> section %d of %d, %s%s\n", clock(float64(i)*sectionSec), first+i, listed, parts[i].name, map[bool]string{true: fmt.Sprintf("  (round %d)", round+1), false: ""}[round > 0])
+			fmt.Printf("%s  >> section %d of %d, %s%s\n", clock(float64(i)*sectionSec), parts[i].num, listed, parts[i].name, map[bool]string{true: fmt.Sprintf("  (round %d)", round+1), false: ""}[round > 0])
 		}
 	}()
 	_ = p.Listen()
