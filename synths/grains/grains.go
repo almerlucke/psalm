@@ -65,6 +65,8 @@ type Config struct {
 	Stretch float64 // time stretch: how many times slower the position moves than the recording (4: four times as long, negative backwards), 0 is off and the Scan is used
 	Overlap float64 // 0 is off; else the number of grains that sound at once: the density follows the grain size, whatever the stretch is
 
+	Glide float64 // semitones: every grain begins this far above its pitch (below when negative) and glides to it in the first part of its length: drops, chirps, bloops
+
 	Tune    float64 // 0-1, how much every grain is pulled to the nearest note (or the nearest tone of the Scale) from the pitch the sound has where the grain starts
 	LoopBPM float64 // the tempo of the recording (a loop): the position then moves at the speed of the tempo of the patch, the pitch stays; 0 is off
 
@@ -179,6 +181,7 @@ type grain struct {
 	pos    float64 // frames in the source
 	lo, hi float64 // the part of the source it reads, and wraps in
 	inc    float64 // frames per output sample (negative plays backwards)
+	glide  float64 // semitones above its pitch at the start, gliding to it (see glideShare)
 	depth  int     // mipmap depth for the speed
 	length int     // samples
 	age    int
@@ -189,6 +192,9 @@ type grain struct {
 	fx     svf  // the filter of the grain
 	filt   bool // it has one
 }
+
+// glideShare is the part of a grain (of its length) in which it glides from the pitch it starts at to its own
+const glideShare = 0.3
 
 // maxGrains is the maximum number of simultaneous grains of a voice
 const maxGrains = 96
@@ -425,6 +431,7 @@ func (v *Voice) ReceiveMessage(msg psalm.Message) {
 	msg.IfFltVal("feedbackPitch", func(f float64) { cfg.FeedbackPitch = f })
 	msg.IfFltVal("stretch", func(f float64) { cfg.Stretch = f })
 	msg.IfFltVal("overlap", func(f float64) { cfg.Overlap = max(0, f) })
+	msg.IfFltVal("glide", func(f float64) { cfg.Glide = max(-48, min(f, 48)) })
 	msg.IfFltVal("tune", func(f float64) { cfg.Tune = max(0, min(f, 1)) })
 	msg.IfFltVal("loopBPM", func(f float64) { cfg.LoopBPM = max(0, f) })
 	msg.IfFltVal("model", func(f float64) { cfg.Model = max(0, min(int(math.Round(f)), numModels-1)) })
@@ -695,7 +702,7 @@ func (v *Voice) spawn(i int, sr float64) {
 		}
 		gpan := max(0, min(pan+modPan, 1))
 
-		depth := sndfile.SpeedToMipMapDepth(speed)
+		depth := sndfile.SpeedToMipMapDepth(speed * math.Exp2(max(0, cfg.Glide)/12)) // the depth for the highest speed it has
 		if depth >= src.Depth() {
 			depth = src.Depth() - 1
 		}
@@ -705,6 +712,7 @@ func (v *Voice) spawn(i int, sr float64) {
 			lo:     lo,
 			hi:     hi,
 			inc:    speed,
+			glide:  cfg.Glide,
 			depth:  depth,
 			length: length,
 			delay:  i,
@@ -842,7 +850,19 @@ func (v *Voice) Synthesize() {
 		n := min(end-first, gr.length-gr.age)
 		if n > 0 {
 			buf := v.scratch[:n]
-			gr.pos = gr.src.Read(buf, gr.pos, gr.inc, gr.depth, gr.lo, gr.hi)
+			if gr.glide == 0 {
+				gr.pos = gr.src.Read(buf, gr.pos, gr.inc, gr.depth, gr.lo, gr.hi)
+			} else {
+				// a glide: the speed is read in blocks of 32 samples, the pitch above its own falling (as a square) to nothing in the first share of the grain
+				pos := gr.pos
+				for off := 0; off < n; off += 32 {
+					m := min(32, n-off)
+					t := float64(gr.age+off+m/2) / float64(gr.length)
+					k := max(0, 1-t/glideShare)
+					pos = gr.src.Read(buf[off:off+m], pos, gr.inc*math.Exp2(gr.glide*k*k/12), gr.depth, gr.lo, gr.hi)
+				}
+				gr.pos = pos
+			}
 			if gr.filt {
 				gr.fx.run(buf)
 			}

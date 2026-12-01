@@ -213,7 +213,6 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 		return patchIDs{}, err
 	}
 	// the sounds of the parts: what each plays (source: 0 a recording, 1 a wave, 2 a grain buffer) and the shape of a note
-	text(ids.synths["waters"], "sounds", "sea assets/sounds/various/mixkit-gentle-sea-wave-1204.wav 60")
 	text(ids.synths["gusts"], "sounds", "sea assets/sounds/various/mixkit-gentle-sea-wave-1204.wav 60")
 	text(ids.synths["low"], "sounds", chantSounds)
 	text(ids.synths["high"], "sounds", chantSounds)
@@ -229,7 +228,7 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 		m["level"] = 0
 		return m
 	}
-	set("waters", with(map[string]float64{"source": 0, "ampAttack": 3000, "ampRelease": 5000}))
+	set("waters", with(map[string]float64{"source": 1, "wave": 0, "ampAttack": 4, "ampRelease": 600}))
 	set("gusts", with(map[string]float64{"source": 0, "ampAttack": 400, "ampRelease": 3000}))
 	set("low", with(map[string]float64{"source": 0, "ampAttack": 800, "ampRelease": 3000, "jitter": 0.5, "stereoSpread": 0.9, "window": 0, "reverse": 0}))
 	set("high", with(map[string]float64{"source": 0, "ampAttack": 1000, "ampRelease": 3000, "jitter": 0.5, "stereoSpread": 1, "window": 0, "reverse": 0}))
@@ -243,7 +242,7 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	set("keys", with(map[string]float64{"source": 2, "ampAttack": 20, "ampRelease": 1500, "window": 1}))
 	// the mix: a channel for each part (the sends: A the hall, B the echo of two seconds)
 	pt.SettingsOf(mixer).Apply(map[string]float64{
-		"level1": 2.0, "pan1": -0.25, "sendA1": 0.4, // waters
+		"level1": 0.8, "pan1": -0.25, "sendA1": 0.4, // waters
 		"level2": 2.0, "pan2": 0.25, "sendA2": 0.4, // gusts
 		"level3": 0.8, "pan3": -0.15, "sendA3": 0.3, // low choir
 		"level4": 1.25, "pan4": 0.15, "sendA4": 0.3, // high choir

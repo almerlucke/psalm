@@ -352,3 +352,46 @@ func TestBounceFloor(t *testing.T) {
 		t.Fatalf("without a floor the roll runs into a buzz: %d gaps under 50 ms", n1)
 	}
 }
+
+// a glide: every grain begins above its pitch (a bubble below it, when negative) and settles on it in the first third of its length
+func TestGlide(t *testing.T) {
+	cfg := base()
+	cfg.RootNote = 69
+	cfg.GrainSize = 300
+	cfg.Density = 1
+	cfg.Jitter = 0
+	cfg.AmpEnv.AttackDuration = 1
+	freq := func(glide float64) (early, late float64) {
+		v := New(cfg)
+		v.NoteOn(0.5, psalm.Message{"pitch": 69.0, "glide": glide}, psalm.CtrlTick{}, v.Config())
+		var x []float64
+		for len(x) < int(0.3*psalm.SampleRate()) {
+			v.Synthesize()
+			for _, s := range v.Output(0).Channels[0] {
+				x = append(x, float64(s))
+			}
+		}
+		rate := func(a, b float64) float64 {
+			lo, hi, n := int(a*psalm.SampleRate()), int(b*psalm.SampleRate()), 0
+			for i := lo + 1; i < hi; i++ {
+				if x[i-1] < 0 && x[i] >= 0 {
+					n++
+				}
+			}
+			return float64(n) / (b - a)
+		}
+		return rate(0.008, 0.035), rate(0.19, 0.27)
+	}
+	early, late := freq(12)
+	if late < 400 || late > 480 || early < 600 {
+		t.Fatalf("a glide of an octave down: %v Hz at the start, %v Hz after", early, late)
+	}
+	early, late = freq(-12)
+	if late < 400 || late > 480 || early > 330 {
+		t.Fatalf("a glide of an octave up from below: %v Hz at the start, %v Hz after", early, late)
+	}
+	early, late = freq(0)
+	if math.Abs(early-late) > 40 || late < 400 {
+		t.Fatalf("without a glide the pitch is the same: %v %v", early, late)
+	}
+}

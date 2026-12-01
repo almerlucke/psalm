@@ -75,6 +75,8 @@ func Describe(cfg Config) params.Set {
 			params.Hint("A random detune of each grain, up to this many semitones: a chorus, a smear")),
 		params.K("Pitch", "tune", 0, 1, cfg.Tune,
 			params.Hint("Pulls every grain to the nearest note (or the nearest tone of the scale) from the pitch the sound has where the grain starts: out of tune singing is put right")),
+		params.K("Pitch", "glide", -48, 48, cfg.Glide, params.Unit("st"),
+			params.Hint("Every grain begins this many semitones above its pitch and glides down to it in the first third of its length: a drop, a chirp. Negative: it begins below and rises, like a bubble")),
 		params.K("Pitch", "octave", 0, 1, cfg.Octave,
 			params.Hint("The chance that a grain plays an octave higher: sparkle")),
 

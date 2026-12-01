@@ -1,7 +1,7 @@
 // Spiritus: a piece for the Holy Spirit, light on its feet and playful, who hovered over the waters, came as a rushing wind and as tongues of fire, and
 // makes us dance. Everything that sounds is granular (the piano is the only instrument that is not, and its notes are followed by grains of it),
 // and the grains are driven by the models of the granular synth (a ball that bounces, an attractor, a process of bursts, oscillators that fall into
-// step, a cellular automaton): the **waters** (a cloud of a gentle sea, after examples/granular/loopup), the **gusts** (a cymbal in bursts that
+// step, a cellular automaton): the **waters** (rain: a simulation of drops, after examples/granular/drops, sine blips that rise as they sound), the **gusts** (a cymbal in bursts that
 // make bursts: the wind), two **choirs** and the **crux** (the chants, clouds of short grains at the speed they were sung, that sing the chords), a
 // **dove** (a Lorenz attractor flying through the scale on a wave that morphs), **feet** (balls that are thrown and bounce on wooden tubes, conga
 // drums, a tabla and sleigh bells: a skipping roll that climbs the scale), **sparks** (the tongues of fire: bursts of plucks that flare at every
