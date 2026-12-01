@@ -1,7 +1,7 @@
 // CRUX: the Crux fidelis as it sounds in Cantus (after examples/granular/loopup): a thick cloud of short grains of the chant, at the
 // speed it was sung (a few cents off: the chant is moved to the tonic of the key), half of them backwards, scattered over a little
 // more than half a second round a place that glides through the recording in a straight line, one pass in a quarter of an hour; and
-// the same cloud an octave lower, slower and darker. One note for the section; the glide goes on where the last section stopped.
+// One note for the section; the glide goes on where the last section stopped.
 // It comes in the Fire (the cross of Christ, and the Spirit on the disciples), stays through the Indwelling and the Glory and goes
 // in the Amen.
 const length = 43.9, home = 60.27, glide = 0.0457, barSeconds = 4
@@ -28,9 +28,10 @@ function trigger(ev) {
     reverse: 0.5, stereoSpread: 1, pitchSpread: 0.1, octave: 0, filter: 0, positionSeq: [], pitchSeq: [],
     mod1Source: 2, mod1Dest: 2, mod1Amount: 0.5, mod2Source: 2, mod2Dest: 4, mod2Amount: 0.6,
   })
-  // the tonic of the key (D, in the Glory E) nearest to the home note of the chant, and the octave below
+  // the tonic of the key (D, in the Glory E) nearest to the home note of the chant: about as high as it was sung (the octave below, as
+  // in Cantus, was too low here)
   const pc = song.section === "Glory" ? 4 : 2
   let on = null
   for (let n = Math.ceil(home - 9); n <= Math.floor(home + 4); n++) if (((n % 12) + 12) % 12 === pc && (on === null || Math.abs(n - home) < Math.abs(on - home))) on = n
-  note([on, on - 12], 0.8, left * 16 - 0.5)
+  note(on, 0.8, left * 16 - 0.5)
 }
