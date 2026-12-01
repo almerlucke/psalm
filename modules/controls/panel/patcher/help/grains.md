@@ -80,12 +80,13 @@ jitter = 0.1
 | `stereoSpread` | A random place in the stereo field for each grain. |
 | `level` | The output level. |
 | `filter`, `cutoff`, `resonance`, `keyTrack` | A filter on every grain (off, lowpass, highpass, bandpass), where it cuts, how much it rings, and how much the cutoff follows the pitch of the grain. |
-| `mod1Source` ... `mod4Rate` | The **modulation** slots: a source (lfo, random, rise, velocity, envelope, **gauss** a bell of chance, **walk** a random walk, **count** how many grains sound, **alternate** one way then the other) times an amount moves the position, pitch, size, pan, level, cutoff, density or spray of every grain. |
+| `mod1Source` ... `mod4Rate` | The **modulation** slots: a source (lfo, random, rise, velocity, envelope, **gauss** a bell of chance, **walk** a random walk, **count** how many grains sound, **alternate** one way then the other, **model x**, **model y**, **model z** the outputs of the model) times an amount moves the position, pitch, size, pan, level, cutoff, density or spray of every grain. |
 | `feedback`, `feedbackTime`, `feedbackPitch` | The chance that a grain plays what the voice played a moment ago, how far back, and how many semitones higher (12: a swell that climbs). |
 | `stretch`, `overlap` | **Time stretch**: the recording moves this many times slower at the same pitch (4 is four times as long). `overlap` is how many grains sound at once, the density follows the size. |
 | `slices`, `slice` | **Slice markers** in a recording (the onsets, or 4 to 32 equal parts) and which one is played; the position is then a place inside the slice. The live source has them too (slice 0 is the newest). |
 | `tune` | Pulls every grain to the nearest note (or the nearest tone of the scale) from the pitch the sound has where the grain starts: the singing of a recording or of the live sound is put in tune. Octave mistakes of the tracking do not matter. |
 | `loopBPM` | The tempo of a recording that is a loop (a file called 90 bpm): it then goes at the tempo of the patch, the pitch stays. |
+| `model`, `modelTime`, `modelA`, `modelB`, `modelRhythm` | A **model**: a system that moves from grain to grain. The **bounce** is a ball that is thrown (the velocity of the note is how hard) and bounces to a rest: the grains come at its impacts, closer and closer, a ratchet that speeds up to a buzz; then a pause and a new throw. `modelTime` is the first flight in seconds, `modelA` how much of its speed it keeps at a bounce, `modelB` how fast it goes sideways. `modelRhythm` 1 lets the ball say when the grains come, 0 uses only its outputs. The outputs are sources of the modulation slots: **model x** (where the ball is, -1 to 1: the pan), **model y** (how hard it hits, 1 to 0) and **model z** (how far the throw is, 0 to 1). |
 
 The level stays about the same when the density, size or shape change. The velocity of a note is its volume. The presets can also be changed in the editor, with the envelope of the whole note.
 
@@ -118,6 +119,21 @@ loopBPM = 90
 position = 0
 density = 20
 jitter = 0
+```
+
+```example A ball that bounces
+[set]
+model = 1
+modelTime = 0.8
+modelA = 0.75
+modelB = 0.4
+grainSize = 40
+mod1Source = 10
+mod1Dest = 3
+mod1Amount = 1
+mod2Source = 11
+mod2Dest = 4
+mod2Amount = -0.7
 ```
 
 ```example A beat from slices

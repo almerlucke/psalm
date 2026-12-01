@@ -70,6 +70,9 @@ const (
 	ModWalk     // a random walk: every grain moves a little from the one before, between -1 and 1
 	ModCount    // how many grains sound now (0 for none, 1 for 32 or more): a cloud that thins itself or thickens itself
 	ModAlt      // -1, 1, -1, 1: every grain the other way
+	ModModelX   // the first output of the model (bounce: where the ball is between the walls, -1 to 1)
+	ModModelY   // the second (bounce: how hard it hits, 1 to 0)
+	ModModelZ   // the third (bounce: how far the throw has got, 0 to 1)
 	numModSources
 )
 
@@ -88,7 +91,7 @@ const (
 
 // ModSourceNames and ModDestNames name the choices of a slot
 var (
-	ModSourceNames = []string{"off", "lfo", "random", "rise", "velocity", "envelope", "gauss", "walk", "count", "alternate"}
+	ModSourceNames = []string{"off", "lfo", "random", "rise", "velocity", "envelope", "gauss", "walk", "count", "alternate", "model x", "model y", "model z"}
 	ModDestNames   = []string{"position", "pitch", "size", "pan", "level", "cutoff", "density", "spray"}
 )
 
@@ -150,6 +153,12 @@ func (v *Voice) modValue(dest int) float64 {
 			u = min(1, float64(len(v.grains))/32)
 		case ModAlt:
 			u = v.alt[i]
+		case ModModelX:
+			u, _, _ = v.modelOut()
+		case ModModelY:
+			_, u, _ = v.modelOut()
+		case ModModelZ:
+			_, _, u = v.modelOut()
 		}
 		sum += m.Amount * u
 	}

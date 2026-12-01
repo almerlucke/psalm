@@ -53,6 +53,7 @@ Use mipmapped sound files, so grains that play faster don't alias.
 | `Stretch` | 0 | Time stretch: the recording moves this many times slower (4 is four times as long; negative goes backwards) at the same pitch. 0 is off, `Scan` is used |
 | `Overlap` | 0 | The number of grains that sound at once; the density follows the grain size (0 is off) |
 | `Slices`, `Slice` | off, 0 | Markers in a recording or in the live sound: `SliceChoices` (off, onsets, 4, 8, 16, 32 equal parts); which one the grains play (in a live sound 0 is the newest) |
+| `Model`, `ModelTime`, `ModelA`, `ModelB`, `ModelRhythm` | off, 1, 0.8, 0.3, 1 | A [model](#models): a system that moves from grain to grain (`ModelNames`: off, bounce); `ModelTime` the time scale in seconds, `ModelA` and `ModelB` its two settings; with `ModelRhythm` 1 the model says when the next grain comes |
 | `Tune` | 0 | 0-1, how far every grain is pulled to the nearest note (or tone of `Scale`) from the pitch the source has where the grain starts |
 | `LoopBPM` | 0 | The tempo of a recording that is a loop: the position then goes at the tempo of the patch, the pitch stays (0 is off) |
 | `Normalize` | true | Play every recording at the same loudness (measured over the parts that sound) |
@@ -134,7 +135,7 @@ over at every note. From a script of the patcher the same lists are sent with `s
 - **Filter**: every grain has its own state variable filter (low, high or band pass), its cutoff from the setting, a `Cutoff` stream, the
   modulation, and the pitch of the grain (`KeyTrack`). A cutoff that changes per grain makes a cloud that is bright and dark at once.
 - **Modulation**: four slots. A *source* (`lfo` of `Rate` Hz, `random` for each grain, `rise` from 0 to 1 over the first `1/Rate` seconds of the note,
-  `velocity`, `envelope` of the note volume, `gauss` a bell of chance for each grain, `walk` a random walk that moves a little with every grain, `count` how many grains sound now (0 to 32), `alternate` -1, 1, -1, 1) times the *amount* (-1 to 1) moves a *destination* of every grain that starts: the
+  `velocity`, `envelope` of the note volume, `gauss` a bell of chance for each grain, `walk` a random walk that moves a little with every grain, `count` how many grains sound now (0 to 32), `alternate`, `model x`, `model y`, `model z` (the outputs of the model) -1, 1, -1, 1) times the *amount* (-1 to 1) moves a *destination* of every grain that starts: the
   `position` (by the amount), the `pitch` (12 semitones), the `size` (2 octaves), the `pan`, the `level` (1 + value), the `cutoff` (4 octaves), the `density`
   (2 octaves faster) or the `spray` (half a second more). Slots that go to the same destination add up.
 - **Feedback**: the voice keeps the last seconds of what it played. With `Feedback` a share of the grains plays that instead of the source,
@@ -146,6 +147,20 @@ over at every note. From a script of the patcher the same lists are sent with `s
 - **Slices**: `Slices` puts markers in the recording, at its onsets (where the level jumps by 6 dB) or in 4 to 32 equal parts. `Slice` picks one; the
   position is then a place in the slice, the scan goes round in it and the spray stays inside it. The `Slice` stream (`sliceSeq`) picks a slice
   for every grain: a recording played as a beat.
+
+## Models
+
+A model is a system with a state that moves on once for every grain that starts: where a ball is, how hard it hits. A grain made when a model has stepped
+knows where the system is, and the time to the next grain can come from the model as well. Every note makes a new one (the velocity of the note is the energy it begins with), so a note
+is a throw. The outputs of the model go to the modulation matrix as the sources `model x` (-1 to 1), `model y` and `model z` (0 to 1), and `ModelRhythm` (1: on) lets it set the time between the grains instead of the density. It
+is deterministic for a seed (the random numbers of the voice).
+
+- **bounce**: a ball that is thrown and falls back. Its flight is `ModelTime` seconds at the start (less when the note is soft: from half the time up) and every bounce is `ModelA`
+  times the one before, so the grains come at the impacts of a ball (a geometric series: 0.8, 0.64, 0.51 ... of the first flight), a ratchet that speeds up to a buzz until the
+  impacts run together (4 ms). The ball rests for a while (0.4 to 0.8 of the time scale) and is thrown again, 0.7 to 1 as hard. `ModelB` is the speed sideways between two walls
+  (the wall turns it back): `model x` is where it is. `model y` is how hard it hits (1, then less: a level that is turned down with an
+  amount of -1 grows as the bounces go on), and `model z` how far the throw is (0 at the throw, 1 at the rest: a pitch that climbs, a cutoff that opens). The level of
+  the grains is not made up for the changing density, so a buzz is louder than a slow bounce: turn it down with `model y`.
 
 ## Presets
 

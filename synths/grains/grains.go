@@ -67,6 +67,12 @@ type Config struct {
 	Tune    float64 // 0-1, how much every grain is pulled to the nearest note (or the nearest tone of the Scale) from the pitch the sound has where the grain starts
 	LoopBPM float64 // the tempo of the recording (a loop): the position then moves at the speed of the tempo of the patch, the pitch stays; 0 is off
 
+	Model       int     // a system that moves from grain to grain (ModelNames): the outputs go to the modulation matrix as "model x", "y", "z"
+	ModelTime   float64 // seconds: the time scale of the model (bounce: the flight of the first bounce)
+	ModelA      float64 // the first setting of the model (bounce: how much of its speed the ball keeps in a bounce, 0.2 to 0.99)
+	ModelB      float64 // the second setting of the model (bounce: how fast the ball goes sideways, 0 to 1)
+	ModelRhythm float64 // 1: the model says when the next grain comes (instead of the density), 0: only its outputs are used
+
 	Slices int // markers in a recording: SliceChoices (off, onsets, equal parts); the position is then a place in the slice
 	Slice  int // which slice the grains play (counting from 0, round and round)
 
@@ -89,6 +95,10 @@ func DefaultConfig() Config {
 		Cutoff:       4000,
 		Resonance:    0.2,
 		FeedbackTime: 0.35,
+		ModelTime:    1,
+		ModelA:       0.8,
+		ModelB:       0.3,
+		ModelRhythm:  1,
 		Mods:         [numMods]Mod{{Rate: 1}, {Rate: 1}, {Rate: 1}, {Rate: 1}},
 		AmpEnv:       *adsr.NewSetting(1.0, 50.0, 0.9, 200.0, 1.0, 500.0),
 	}
@@ -213,6 +223,8 @@ type Voice struct {
 	boundsAt   float64 // the time of the voice (seconds of sound) when the markers were made
 	clock      float64 // seconds of sound the voice has made
 	walk, alt  [numMods]float64
+	mdl        model // the model of the settings: a system that moves from grain to grain, made new at every note
+	mdlKind    int
 }
 
 func New(cfg Config) *Voice {
@@ -404,6 +416,11 @@ func (v *Voice) ReceiveMessage(msg psalm.Message) {
 	msg.IfFltVal("overlap", func(f float64) { cfg.Overlap = max(0, f) })
 	msg.IfFltVal("tune", func(f float64) { cfg.Tune = max(0, min(f, 1)) })
 	msg.IfFltVal("loopBPM", func(f float64) { cfg.LoopBPM = max(0, f) })
+	msg.IfFltVal("model", func(f float64) { cfg.Model = max(0, min(int(math.Round(f)), numModels-1)) })
+	msg.IfFltVal("modelTime", func(f float64) { cfg.ModelTime = max(0.02, min(f, 20)) })
+	msg.IfFltVal("modelA", func(f float64) { cfg.ModelA = max(0, min(f, 1)) })
+	msg.IfFltVal("modelB", func(f float64) { cfg.ModelB = max(0, min(f, 1)) })
+	msg.IfFltVal("modelRhythm", func(f float64) { cfg.ModelRhythm = max(0, min(f, 1)) })
 	msg.IfFltVal("slices", func(f float64) { cfg.Slices = max(0, min(int(math.Round(f)), len(SliceChoices)-1)) })
 	msg.IfFltVal("slice", func(f float64) { cfg.Slice = int(math.Round(f)) })
 	msg.IfFltVal("velocity", func(f float64) { v.velocity = max(0.0, min(f, 1.0)) })
@@ -485,6 +502,7 @@ func (v *Voice) note(mode adsr.ReleaseMode, duration float64, amplitude float64,
 	v.scanned = 0
 	v.age = 0
 	v.st.reset()
+	v.mdl = nil     // a new throw, a new orbit: the model begins again with every note
 	v.countdown = 0 // the first grain starts right away
 	v.ampEnv.TriggerFull(duration*1000.0, amplitude, &v.cfg.AmpEnv, mode)
 }
@@ -526,6 +544,9 @@ func quantize(pitch float64, scale []float64, root float64) float64 {
 func (v *Voice) spawn(i int, sr float64) {
 	cfg := &v.cfg
 	s := v.src
+	if cfg.Model != ModelOff {
+		v.stepModel()
+	}
 
 	position := cfg.Position
 	if v.st.position != nil {
@@ -693,6 +714,13 @@ func (v *Voice) interval(sr, density float64) float64 {
 	switch {
 	case v.st.interval != nil:
 		return max(1, v.st.interval.Next()*sr)
+	case v.mdl != nil && cfg.ModelRhythm >= 0.5:
+		// the model says: the time to the next impact, a step of the orbit
+		iv = v.mdl.gap() * sr
+		if v.modOn {
+			iv *= math.Exp2(-2 * v.modValue(ModDensity))
+		}
+		return max(1, iv)
 	case cfg.Sync > 0 && cfg.Overlap == 0:
 		iv = cfg.Sync * 60 / v.BPM() * sr
 	default:
