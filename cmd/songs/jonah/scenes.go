@@ -228,4 +228,28 @@ var scenes = []scene{
 				"lines": append(times(11, rest), bars("D4 .:15", rest, "G4 .:15", rest, rest)...)}},
 		},
 	},
+	{
+		// CUTSCENE: a light backing for dialogue and narration, which must not ask to be listened to. Eighty seconds in an open D major (suspended and major seventh
+		// chords that neither smile nor frown, a cycle that ends on the dominant so that it turns by itself), very soft and tonal: a pad, a harp that touches
+		// the chord twice a bar, a kalimba with a note now and then (and, twice, a quiet quote of the motif), a bansuri with a long note every few bars.
+		// No drums, no fill, no strike where it turns, and the end as quiet as the beginning.
+		Name: "Cutscene", Title: "A light backing for cutscenes", BPM: 72, Bars: 24, Gain: 1.5,
+		Hall: map[string]float64{"mix": 0.4, "decay": 4, "size": 0.7, "damping": 0.55},
+		Parts: []part{
+			{Name: "pad", Kind: "wavetable", Preset: "ensemblePad", Script: "player", Level: 0.13, Pan: 0, Send: 0.4, V: map[string]any{"mode": "pad", "voicing": "close", "lo": 55, "bass": 38, "vel": 0.4, "legato": 1.03,
+				"chords": []string{"Dsus2", "Dsus2", "Gmaj7", "Gmaj7", "Bm7", "Bm7", "Asus4", "Asus4", "Gmaj7", "Gmaj7", "Dsus2", "Dsus2", "Em7", "Em7", "Asus4", "Asus4",
+					"Dsus2", "Dsus2", "Gmaj7", "Gmaj7", "Bm7", "Bm7", "Asus4", "Asus4"}}},
+			{Name: "harp", Kind: "waveguide", Preset: "celticHarp", Script: "player", Level: 0.26, Pan: -0.25, Send: 0.4, V: map[string]any{"mode": "arp", "every": 8, "lo": 55, "hi": 76, "vel": 0.4, "jitter": 0.15, "lean": 0.05, "seed": 19,
+				"arp": []int{0, 2, 1, 3, 2, 0, 3, 1},
+				"chords": []string{"Dsus2", "Dsus2", "Gmaj7", "Gmaj7", "Bm7", "Bm7", "Asus4", "Asus4", "Gmaj7", "Gmaj7", "Dsus2", "Dsus2", "Em7", "Em7", "Asus4", "Asus4",
+					"Dsus2", "Dsus2", "Gmaj7", "Gmaj7", "Bm7", "Bm7", "Asus4", "Asus4"}}},
+			{Name: "kalimba", Kind: "modal", Preset: "kalimba", Script: "player", Level: 0.35, Pan: 0.25, Send: 0.5, V: map[string]any{"mode": "line", "vel": 0.4, "lean": 0.05, "jitter": 0.2, "seed": 20,
+				"lines": bars(rest, "A5:2 .:14", rest, "D5:2 G5:2 F#5:2 E5:2 D5:4 .:4", rest, "B5:2 .:6 A5:2 .:6", rest, "E5:2 .:14",
+					"F#5:2 .:6 A5:2 .:6", rest, "D6:2 .:14", "A5:2 B5:2 A5:2 F#5:2 .:8", rest, "E5:2 .:6 B5:2 .:6", rest, "A5:2 .:14",
+					rest, "F#5:2 A5:2 .:12", rest, "D5:2 G5:2 F#5:2 E5:2 D5:4 .:4", rest, "B5:2 .:14", "E5:2 .:14", rest)}},
+			{Name: "bansuri", Kind: "waveguide", Preset: "bansuri", Script: "player", Level: 0.14, Pan: 0.15, Send: 0.45, V: map[string]any{"mode": "line", "vel": 0.3, "legato": 0.98, "lean": 0.15, "jitter": 0.2, "seed": 21,
+				"lines": bars(rest, rest, "A4:16", rest, rest, rest, "B4:16", rest, rest, rest, "D5:16", rest, rest, rest, "B4:16", rest,
+					rest, rest, "A4:16", rest, rest, rest, "D5:16", rest)}},
+		},
+	},
 }

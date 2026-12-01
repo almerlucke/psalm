@@ -39,7 +39,7 @@ import (
 func main() {
 	addr := flag.String("addr", "localhost:8087", "the address of the page")
 	theme := flag.String("theme", "default", "the theme of the page")
-	name := flag.String("scene", "joppa", "the scene: joppa, storm, belly, nineveh, vine")
+	name := flag.String("scene", "joppa", "the scene: joppa, storm, belly, nineveh, vine, cutscene")
 	list := flag.Bool("list", false, "list the scenes")
 	renderTo := flag.String("render", "", "render the loop of the scene to this WAV file instead of playing it")
 	stems := flag.Bool("stems", false, "with -render, also write the parts to their own files (two rounds each: the folder next to the file, name-stems)")
