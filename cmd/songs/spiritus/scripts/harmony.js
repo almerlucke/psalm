@@ -1,15 +1,14 @@
 // HARMONY: the score. This script plays nothing: at its start it puts the chords of the piece and a small
-// notation for lines into `shared`, the object every script of the patch sees. The piece is in D major, slow and
-// open (sus and add chords, no hard edges), and in the Glory it lifts a whole step to E major: from glory to glory.
-// The chords are the I, vi, IV and V of the key with a suspension before the V, and the harmony only
-// moves every two to four bars, so the voices have time to bloom.
+// notation for lines into `shared`, the object every script of the patch sees. The piece is in D major, light on its feet: simple
+// bright chords (the I, V, vi and IV that a dance is made of, a suspension now and then) that move every two to four bars, and in the
+// Dance it lifts a whole step to E major: from glory to glory.
 const progs = {
-  Waiting:    [["Dsus2", 4], ["Gmaj7/D", 2], ["Dsus2", 2]],
-  Wind:       [["Dsus2", 3], ["Gmaj9", 3], ["Dsus2", 2], ["Asus4", 2], ["A", 2]],
-  Fire:       [["Dmaj9", 4], ["Bm9", 4], ["Gmaj7", 4], ["Asus4", 2], ["A", 2]],
-  Indwelling: [["Dmaj9", 4], ["F#m7", 4], ["Bm9", 4], ["Gmaj9", 4], ["Asus4", 2], ["A", 2]],
-  Glory:      [["Emaj9", 4], ["C#m7", 4], ["Amaj9", 4], ["F#m7", 4], ["Bsus4", 2], ["B", 2]],
-  Amen:       [["Gmaj9", 4], ["Dmaj9", 4], ["Gmaj7", 2], ["Dadd9", 2]],
+  Hovering: [["Dsus2", 4], ["Gmaj7/D", 2], ["Dsus2", 2]],
+  Wind:     [["Dsus2", 3], ["Gmaj9", 3], ["Asus4", 3], ["A", 3]],
+  Fire:     [["D", 4], ["A", 4], ["Bm7", 4], ["G", 4]],
+  Tongues:  [["G", 2], ["D/F#", 2], ["Em7", 2], ["Asus4", 1], ["A", 1]],
+  Dance:    [["E", 4], ["B", 4], ["C#m7", 4], ["A", 4], ["E", 4], ["Bsus4", 2], ["B", 2]],
+  Amen:     [["A", 2], ["D", 4], ["Dadd9", 2]],
 }
 const perBar = {}
 for (const [name, list] of Object.entries(progs)) {
@@ -18,7 +17,7 @@ for (const [name, list] of Object.entries(progs)) {
 
 // the chord of a bar of a section (the same object while the chord goes on, so `===` says it did not change)
 shared.chordFor = (section, bar) => {
-  const bars = perBar[section] || perBar.Waiting
+  const bars = perBar[section] || perBar.Hovering
   return bars[bar % bars.length]
 }
 

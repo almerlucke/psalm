@@ -4,12 +4,12 @@
 // in the stereo field, now and then an octave up: the piano's own notes blurred into a shimmer behind it, and the dry piano stays the guide. The
 // grains cannot be out of key or out of step, since they are made of the piano. The last chord of the piece is left to the piano alone.
 const plan = {
-  Waiting:    { level: 0.5, density: 10, size: 220, octave: 0, back: 0.02 },
-  Wind:       { level: 0.7, density: 14, size: 200, octave: 0.05, back: 0.02 },
-  Fire:       { level: 0.85, density: 20, size: 160, octave: 0.1, back: 0.015 },
-  Indwelling: { level: 0.85, density: 16, size: 200, octave: 0.06, back: 0.02 },
-  Glory:      { level: 1, density: 24, size: 150, octave: 0.12, back: 0.012 },
-  Amen:       { level: 0.6, density: 10, size: 260, octave: 0, back: 0.02 },
+  Hovering: { level: 0.5, density: 10, size: 220, octave: 0, back: 0.02 },
+  Wind:     { level: 0.7, density: 14, size: 200, octave: 0.05, back: 0.02 },
+  Fire:     { level: 0.85, density: 18, size: 170, octave: 0.1, back: 0.015 },
+  Tongues:  { level: 0.9, density: 20, size: 160, octave: 0.1, back: 0.015 },
+  Dance:    { level: 1, density: 24, size: 140, octave: 0.12, back: 0.012 },
+  Amen:     { level: 0.6, density: 10, size: 260, octave: 0, back: 0.02 },
 }
 let cfg = null, tick = 0
 function section(name) { cfg = plan[name] }

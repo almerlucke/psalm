@@ -7,11 +7,11 @@
 // Few and clear: every grain is loud enough to be heard on its own, so it is not lost in the clouds.
 const rand = (() => { let a = 1031; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } })()
 const plan = {
-  Wind:       { level: [0, 0.8], low: 48, density: 3, on: bar => bar >= 4 },
-  Fire:       { level: [0.8, 1.1], low: 60, density: 4 },
-  Indwelling: { level: [0.7, 0.9], low: 48, density: 3 },
-  Glory:      { level: [1.1, 1.3], low: 60, density: 5 },
-  Amen:       { level: [0.9, 0], low: 48, density: 3, on: bar => bar < 8 },
+  Wind:    { level: [0, 0.8], low: 48, density: 3, on: bar => bar >= 6 },
+  Fire:    { level: [0.8, 1.1], low: 60, density: 4 },
+  Tongues: { level: [0.9, 1.1], low: 60, density: 5 },
+  Dance:   { level: [1.1, 1.3], low: 60, density: 6 },
+  Amen:    { level: [0.9, 0], low: 48, density: 3, on: bar => bar < 4 },
 }
 let cfg = null, started = false, last = null
 function section(name) { cfg = plan[name]; started = false; last = null }

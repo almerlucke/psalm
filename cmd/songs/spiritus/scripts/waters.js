@@ -4,12 +4,12 @@
 // seconds) and a lowpass that keeps it soft. It is there from the beginning, high in the Wind, goes down when the fire comes,
 // and comes back when the song is over (Amen): the Spirit above it, the choirs and the light.
 const plan = {
-  Waiting:    { level: [0.4, 1] },
-  Wind:       { level: [1, 1.1] },
-  Fire:       { level: [0.8, 0.4] },
-  Indwelling: { level: [0.4, 0.55] },
-  Glory:      { level: [0.5, 0.35] },
-  Amen:       { level: [0.7, 0] },
+  Hovering: { level: [0.5, 1] },
+  Wind:     { level: [1, 0.7] },
+  Fire:     { level: [0.5, 0.4] },
+  Tongues:  { level: [0.4, 0.4] },
+  Dance:    { level: [0.4, 0.3] },
+  Amen:     { level: [0.8, 0] },
 }
 let cfg = null, started = false
 function section(name) { cfg = plan[name]; started = false }

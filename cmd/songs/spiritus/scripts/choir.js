@@ -15,17 +15,17 @@
 // level: from one end of the section to the other; vel: how loud the notes are.
 const high = ROLE === "high"
 const plan = {
-  Waiting:    { low: { sound: "procedamus", level: [0.35, 0.6], vel: 0.5, density: 7, size: 520, spray: 0.03, on: bar => bar >= 1 } },
-  Wind:       { low: { sound: "factus", level: [0.32, 0.63], vel: 0.5, density: 10, size: 420, spray: 0.04 },
-                high: { sound: "factus", level: [0, 0.42], vel: 0.5, density: 8, size: 380, spray: 0.03, on: bar => bar >= 5 } },
-  Fire:       { low: { sound: "johannes", level: [0.56, 0.7], vel: 0.5, density: 12, size: 360, spray: 0.03 },
-                high: { sound: "factus", level: [0.42, 0.63], vel: 0.55, density: 11, size: 300, spray: 0.03, octave: 0.02, echo: 0.25 } },
-  Indwelling: { low: { sound: "crux", level: [0.63, 0.7], vel: 0.5, density: 12, size: 380, spray: 0.03, both: true },
-                high: { sound: "johannes", level: [0.35, 0.56], vel: 0.5, density: 9, size: 400, spray: 0.03, on: bar => bar >= 4 } },
-  Glory:      { low: { sound: "crux", level: [0.7, 0.7], vel: 0.55, density: 14, size: 340, spray: 0.03, both: true },
-                high: { sound: "procedamus", level: [0.56, 0.7], vel: 0.5, density: 12, size: 320, spray: 0.03, octave: 0.02, echo: 0.3 } },
-  Amen:       { low: { sound: "procedamus", level: [0.42, 0.21], vel: 0.55, density: 8, size: 480, spray: 0.03 },
-                high: { sound: "factus", level: [0.42, 0], vel: 0.45, density: 7, size: 420, spray: 0.03, on: bar => bar < 8, echo: 0.25 } },
+  Hovering: { low: { sound: "procedamus", level: [0.3, 0.6], vel: 0.5, on: bar => bar >= 2 } },
+  Wind:     { low: { sound: "factus", level: [0.5, 0.7], vel: 0.5 },
+              high: { sound: "factus", level: [0, 0.4], vel: 0.5, on: bar => bar >= 4 } },
+  Fire:     { low: { sound: "johannes", level: [0.6, 0.8], vel: 0.55 },
+              high: { sound: "factus", level: [0.4, 0.6], vel: 0.55 } },
+  Tongues:  { low: { sound: "procedamus", level: [0.6, 0.7], vel: 0.55 },
+              high: { sound: "johannes", level: [0.5, 0.7], vel: 0.55 } },
+  Dance:    { low: { sound: "procedamus", level: [0.7, 0.7], vel: 0.6 },
+              high: { sound: "factus", level: [0.6, 0.7], vel: 0.55 } },
+  Amen:     { low: { sound: "procedamus", level: [0.5, 0.2], vel: 0.5 },
+              high: { sound: "johannes", level: [0.4, 0], vel: 0.45, on: bar => bar < 4 } },
 }
 // how long each chant is, in seconds, and how long a bar is (the tempo of the song is 60)
 const lengths = { procedamus: 132.5, factus: 10, johannes: 41, crux: 43.9 }
@@ -33,7 +33,7 @@ const lengths = { procedamus: 132.5, factus: 10, johannes: 41, crux: 43.9 }
 const sprays = { procedamus: 1.5, factus: 0.4, johannes: 0.6, crux: 0.6 }
 // how far into each chant the last section got (0 to 1)
 shared.chantAt = shared.chantAt || {}
-const barSeconds = 4
+const barSeconds = () => 240 / bpm() // a bar, in seconds
 let cfg = null, last = null, from = 0, since = 0, scan = 0
 function section(name) { cfg = (plan[name] || {})[ROLE] || null; last = null }
 
@@ -61,14 +61,14 @@ function trigger(ev) {
   if (last === null) {
     // the beginning of the choir in this section: half a pass through the chant in the rest of the section, from where the last
     // section stopped
-    scan = 0.5 * lengths[cfg.sound] / (left * barSeconds)
+    scan = 0.5 * lengths[cfg.sound] / (left * barSeconds())
     from = shared.chantAt[cfg.sound] || 0
     since = bar
     shared.chantAt[cfg.sound] = (from + 0.5) % 1
   }
   last = c
   // a new chord: the clouds begin again where the glide has got to (a new note starts its cloud from the position)
-  const position = (from + (bar - since) * barSeconds * scan / lengths[cfg.sound]) % 1
+  const position = (from + (bar - since) * barSeconds() * scan / lengths[cfg.sound]) % 1
   set({
     sound: cfg.sound, position, scan, stretch: 0, sync: 0, jitter: 0.5, overlap: high ? 14 : 16, grainSize: 370, spray: sprays[cfg.sound],
     window: 0, reverse: 0.5, stereoSpread: 1, filter: 0, octave: 0, pitchSpread: 0.1, positionSeq: [], pitchSeq: [], feedback: 0,

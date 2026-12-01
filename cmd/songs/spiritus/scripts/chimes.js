@@ -5,12 +5,12 @@
 // everywhere. In the glory (E major) the scale lifts a whole step with the rest.
 const walk = genny.rwalk(6, 0, 12, 3)
 const plan = {
-  Waiting:    { level: [0, 0.4], density: 0.5, on: bar => bar >= 4 },
-  Wind:       { level: [0.3, 0.7], density: 1.5 },
-  Fire:       { level: [0.7, 1], density: 4 },
-  Indwelling: { level: [0.5, 0.7], density: 2.5 },
-  Glory:      { level: [0.9, 1], density: 8 },
-  Amen:       { level: [0.6, 0.15], density: 2, on: bar => bar < 8 },
+  Hovering: { level: [0, 0.4], density: 0.5, on: bar => bar >= 4 },
+  Wind:     { level: [0.3, 0.7], density: 1.5 },
+  Fire:     { level: [0.7, 1], density: 3 },
+  Tongues:  { level: [0.6, 0.8], density: 3 },
+  Dance:    { level: [0.9, 1], density: 6 },
+  Amen:     { level: [0.6, 0.15], density: 2, on: bar => bar < 4 },
 }
 let cfg = null
 function section(name) { cfg = plan[name] }
@@ -18,7 +18,7 @@ function trigger(ev) {
   if (!cfg || ev.step % 16 !== 0) return
   if (cfg.on && !cfg.on(song.bar)) return
   const lerp = (a, b) => a + (b - a) * song.progress
-  const root = song.section === "Glory" ? 64 : 62
+  const root = song.section === "Dance" ? 64 : 62
   set({
     level: lerp(cfg.level[0], cfg.level[1]), density: cfg.density * shared.breathe(11, 0.6, 0.6), grainSize: 700, jitter: 0.9, window: 1, shape: 1, wave: 0, scan: 0,
     scale: "pentatonic", scaleRoot: root, stack: [0, 7, 12], stereoSpread: 1, spray: 0, pitchSeq: walk.take(32),
