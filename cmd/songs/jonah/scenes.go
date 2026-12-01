@@ -94,20 +94,34 @@ func names(n int, s string) []string {
 // the Jonah motif is a rising fourth and a fall by steps: 1 4 3 2 1 (D G F E D). Every scene bends it to its own mode, and the last asks it as a question.
 var scenes = []scene{
 	{
-		// JOPPA: the harbour, and a man who has decided to go the other way. D Phrygian dominant (D Eb F# G A Bb C), a plucked oud with the motif,
-		// a frame drum and a tambourine that keep a lilting walk, a drone that goes from D to the Eb above it (the flat second, the unease).
-		Name: "Joppa", Title: "Joppa: the harbour", BPM: 108, Bars: 8, Gain: 0.7,
-		Hall: map[string]float64{"mix": 0.3, "decay": 2.2, "size": 0.5, "damping": 0.5},
+		// JOPPA: the harbour, and a man who has decided to go the other way. It plays under the scene, so it is sparse and goes on for a minute: D Phrygian
+		// dominant (D Eb F# G A Bb C), a plucked oud that says the motif in a phrase every few bars with long rests between, a drone that goes from D to the Eb
+		// above it (the flat second, the unease), a soft frame drum that only marks some of the bars, and in the middle a bansuri (a bamboo flute) that answers
+		// the motif slowly. Three parts of eight bars: the phrases, the answer, the phrases again and then a breath of nothing before the loop.
+		Name: "Joppa", Title: "Joppa: the harbour", BPM: 96, Bars: 24, Gain: -2.0,
+		Hall: map[string]float64{"mix": 0.3, "decay": 2.4, "size": 0.55, "damping": 0.5},
 		Parts: []part{
-			{Name: "oud", Kind: "waveguide", Preset: "oud", Script: "player", Level: 0.55, Pan: -0.2, Send: 0.25, V: map[string]any{"mode": "line", "vel": 0.75, "lean": 0.05, "jitter": 0.1, "seed": 1,
-				"lines": bars("D4:3 . G4:2 F#4:2 Eb4:2 D4:2 .:4", ".:2 A4:2 Bb4:2 A4:2 G4:2 F#4:2 .:4", "D4:3 . G4:2 F#4:2 Eb4:2 D4:2 .:4", "F#4:2 G4:2 A4:2 . A4 Bb4:2 A4:2 G4:2 F#4:2",
-					"Eb4:2 D4:2 .:2 F#4:2 G4:2 A4:2 .:4", "Bb4:2 A4:2 G4:2 F#4:2 Eb4:2 D4:2 .:2 D4 .", "D4:2 F#4:2 A4:2 D5:2 .:2 C5:2 Bb4:2 A4:2", "G4:2 F#4:2 Eb4:2 D4:2 .:8")}},
-			{Name: "drone", Kind: "waveguide", Preset: "celloDrone", Script: "player", Level: 0.40, Pan: 0.1, Send: 0.2, V: map[string]any{"mode": "pad", "voicing": "bass", "bass": 38, "vel": 0.5, "legato": 0.98,
-				"chords": []string{"D", "D", "Eb", "Eb", "Gm", "Gm", "Eb", "D"}}},
-			{Name: "frame", Kind: "waveguide", Preset: "frameDrum", Script: "player", Level: 0.22, Pan: 0.15, Send: 0.15, V: map[string]any{"mode": "drum", "pitch": "D2", "vel": 0.6, "lean": 0.04, "jitter": 0.08, "seed": 2,
-				"lines": []string{"X . . o x . o . X . o . x . o ."}}},
-			{Name: "tambourine", Kind: "waveguide", Preset: "tambourine", Script: "player", Level: 0.34, Pan: 0.3, Send: 0.2, V: map[string]any{"mode": "drum", "pitch": "D4", "vel": 0.9, "jitter": 0.1, "seed": 3,
-				"lines": []string{". . o . . . o o . . o . . . o o"}}},
+			{Name: "oud", Kind: "waveguide", Preset: "oud", Script: "player", Level: 0.55, Pan: -0.2, Send: 0.25, V: map[string]any{"mode": "line", "vel": 0.65, "lean": 0.05, "jitter": 0.1, "seed": 1,
+				"lines": bars(
+					// the phrases
+					"D4:3 . G4:2 F#4:2 Eb4:2 D4:2 .:4", ".:2 A4:2 Bb4:2 A4:2 G4:2 F#4:2 .:4", rest, "Eb4:4 D4:12",
+					"F#4:4 G4:4 F#4:4 Eb4:4", "D4:8 .:8", rest, "A3:8 .:8",
+					// the answer: a few single notes under the flute
+					"D4:2 F#4:2 A4:2 .:10", rest, "G4:2 F#4:2 Eb4:2 D4:2 .:8", rest,
+					"Bb4:4 A4:4 G4:4 F#4:4", rest, "Eb4:4 D4:12", rest,
+					// the phrases again, and a breath
+					"D4:3 . G4:2 F#4:2 Eb4:2 D4:2 .:4", ".:2 A4:2 Bb4:2 A4:2 G4:2 F#4:2 .:4", rest, rest,
+					"G4:4 F#4:4 Eb4:4 D4:4", "D4:12 .:4", rest, rest)}},
+			{Name: "drone", Kind: "waveguide", Preset: "celloDrone", Script: "player", Level: 0.30, Pan: 0.1, Send: 0.2, V: map[string]any{"mode": "pad", "voicing": "bass", "bass": 38, "vel": 0.45, "legato": 0.98,
+				"chords": []string{"D", "D", "D", "D", "Eb", "Eb", "D", "D", "Gm", "Gm", "Eb", "Eb", "D", "D", "Eb", "D", "D", "D", "Gm", "Gm", "Eb", "D", "D", "D"}}},
+			{Name: "frame", Kind: "waveguide", Preset: "frameDrum", Script: "player", Level: 0.27, Pan: 0.15, Send: 0.15, V: map[string]any{"mode": "drum", "pitch": "D2", "vel": 0.5, "lean": 0.04, "jitter": 0.1, "seed": 2,
+				"lines": append(append(
+					bars("o . . . . . . . . . . . o . . .", rest, "o . . . . . . . . . . . o . . .", rest, "o . . . . . . . . . . . o . . .", rest, "o . . . . . . . . . . . o . . .", rest),
+					times(8, "x . . . . . o . . . . . x . . .")...),
+					bars("o . . . . . . . . . . . o . . .", rest, "o . . . . . . . . . . . o . . .", rest, "o . . . . . . . . . . . o . . .", rest, rest, rest)...)}},
+			{Name: "bansuri", Kind: "waveguide", Preset: "bansuri", Script: "player", Level: 0.81, Pan: 0.25, Send: 0.4, V: map[string]any{"mode": "line", "vel": 0.5, "legato": 0.97, "lean": 0.1, "jitter": 0.15, "seed": 18,
+				"lines": append(append(times(8, rest),
+					bars("D5:8 G5:4 F#5:4", "Eb5:8 D5:8", rest, rest, "Bb4:8 A4:8", "G4:8 F#4:8", "Eb4:12 .:4", rest)...), times(8, rest)...)}},
 		},
 	},
 	{
