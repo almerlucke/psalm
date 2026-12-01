@@ -9,7 +9,7 @@
 //
 //	go run ./cmd/songs/jonah -scene storm            play a scene round and round (the page on localhost:8087: double tap a script to change it)
 //	go run ./cmd/songs/jonah -list                   the scenes
-//	go run ./cmd/songs/jonah -scene vine -render vine.wav     render a loop to a WAV file, seamless (the second round of two, with the tails of the first in its beginning, and the seam blended)
+//	go run ./cmd/songs/jonah -scene vine -render vine.wav     render a loop to a WAV file that loops on its own (the second round of two, with the tails of the first in its beginning and the seam blended, and the loop points in the file)
 //	go run ./cmd/songs/jonah -all music/             render all the loops to a folder, joppa.wav, storm.wav, belly.wav, nineveh.wav, vine.wav
 package main
 

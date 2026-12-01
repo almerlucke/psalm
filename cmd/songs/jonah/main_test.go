@@ -92,7 +92,7 @@ func TestScenesPlay(t *testing.T) {
 
 // the loop that is cut out of two rounds: as long as asked, the second round in it, and the beginning the continuation of the end
 func TestCutLoop(t *testing.T) {
-	const n, over, ch = 100, 10, 2
+	const n, over, ch = 100, 10, 2 // frames of a loop, of the blend, channels
 	// a file of floats with a ramp that does not repeat: frame i has the value i
 	var data []byte
 	for i := 0; i < 2*n+over+20; i++ {
@@ -126,7 +126,17 @@ func TestCutLoop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := b[44:]
+	// the loop points are in the file: a smpl chunk, one loop, the first frame to the last, for ever
+	i := strings.Index(string(b), "smpl")
+	if i < 0 {
+		t.Fatal("no loop points in the file")
+	}
+	loop := b[i+8+36:]
+	if loops := binary.LittleEndian.Uint32(b[i+8+28:]); loops != 1 || binary.LittleEndian.Uint32(loop[8:]) != 0 || binary.LittleEndian.Uint32(loop[12:]) != n-1 || binary.LittleEndian.Uint32(loop[20:]) != 0 {
+		t.Fatalf("the loop of the file: %d loops, from %d to %d, %d plays", loops, binary.LittleEndian.Uint32(loop[8:]), binary.LittleEndian.Uint32(loop[12:]), binary.LittleEndian.Uint32(loop[20:]))
+	}
+	d := strings.Index(string(b), "data")
+	out := b[d+8:]
 	if len(out) != n*ch*4 {
 		t.Fatalf("the loop is %d bytes, %d frames asked", len(out), n)
 	}

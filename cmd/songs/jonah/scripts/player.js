@@ -8,7 +8,10 @@
 //   mode "arp"   the tones of the chord of the bar (between lo and hi) in the order of arp (indexes), one every `every` steps
 // vel is how hard, dyn a list of factors by bar, active a list of 0 and 1 by bar (a bar that is 0 is silent); lean and jitter are a late start and its
 // spread, in steps (a note is not exactly on the beat). set is what the synth gets before the first note.
-const rand = (() => { let a = (V.seed || 1) * 2654435761 >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } })()
+// the random numbers (the little lateness of a note) begin again with every round of the loop, so every round is the same music and a file of one round loops as it is
+const seed0 = (V.seed || 1) * 2654435761 >>> 0
+let seed = seed0
+const rand = () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 const cache = {}
 let started = false
 function parse(text) {
@@ -35,6 +38,7 @@ const delay = () => Math.max(0, (V.lean || 0) + (rand() - 0.5) * (V.jitter || 0)
 function trigger(ev) {
   const step = ev.step % 16, bar = song.bar
   if (!started) { started = true; if (V.set) set(V.set) }
+  if (bar === 0 && step === 0) seed = seed0
   if (!at(V.active, bar, 1)) return
   const dyn = at(V.dyn, bar, 1)
   const vel = Math.min(1, (V.vel || 0.7) * dyn)
