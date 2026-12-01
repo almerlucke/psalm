@@ -16,16 +16,12 @@
 const high = ROLE === "high"
 const plan = {
   Hovering: { low: { sound: "procedamus", level: [0.3, 0.6], vel: 0.5, on: bar => bar >= 2 } },
-  Wind:     { low: { sound: "factus", level: [0.5, 0.7], vel: 0.5 },
-              high: { sound: "factus", level: [0, 0.4], vel: 0.5, on: bar => bar >= 4 } },
-  Fire:     { low: { sound: "johannes", level: [0.6, 0.8], vel: 0.55 },
-              high: { sound: "factus", level: [0.4, 0.6], vel: 0.55 } },
+  Wind:     { low: { sound: "factus", level: [0.5, 0.7], vel: 0.5 } },
+  Fire:     { low: { sound: "johannes", level: [0.5, 0.7], vel: 0.55 } },
   Tongues:  { low: { sound: "procedamus", level: [0.6, 0.7], vel: 0.55 },
-              high: { sound: "johannes", level: [0.5, 0.7], vel: 0.55 } },
-  Dance:    { low: { sound: "procedamus", level: [0.7, 0.7], vel: 0.6 },
-              high: { sound: "factus", level: [0.6, 0.7], vel: 0.55 } },
-  Amen:     { low: { sound: "procedamus", level: [0.5, 0.2], vel: 0.5 },
-              high: { sound: "johannes", level: [0.4, 0], vel: 0.45, on: bar => bar < 4 } },
+              high: { sound: "johannes", level: [0.4, 0.6], vel: 0.55 } },
+  Dance:    { low: { sound: "procedamus", level: [0.6, 0.6], vel: 0.55 } },
+  Amen:     { low: { sound: "procedamus", level: [0.5, 0.2], vel: 0.5 } },
 }
 // how long each chant is, in seconds, and how long a bar is (the tempo of the song is 60)
 const lengths = { procedamus: 132.5, factus: 10, johannes: 41, crux: 43.9 }

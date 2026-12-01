@@ -4,10 +4,7 @@
 // Fire, flies up in the Tongues and the Dance (a whole step up with the key), and comes down again in the Amen.
 const plan = {
   Hovering: { level: [0, 0.6], on: bar => bar >= 3, time: 2.2 },
-  Wind:     { level: [0.6, 0.5], time: 1.8 },
-  Fire:     { level: [0.5, 0.6], time: 1.4 },
-  Tongues:  { level: [0.6, 0.8], time: 1.2 },
-  Dance:    { level: [0.8, 0.9], time: 1 },
+  Tongues:  { level: [0.4, 0.6], time: 1.2 },
   Amen:     { level: [0.7, 0], time: 2, on: bar => bar < 6 },
 }
 let cfg = null, started = false

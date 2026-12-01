@@ -7,10 +7,8 @@
 const length = 43.9, home = 60.27, glide = 0.0457
 const barSeconds = () => 240 / bpm() // a bar, in seconds
 const plan = {
-  Fire:    { level: [0, 0.5], on: bar => bar >= 8 },
-  Tongues: { level: [0.5, 0.8] },
-  Dance:   { level: [0.8, 1] },
-  Amen:    { level: [0.8, 0], on: bar => bar < 4 },
+  Tongues: { level: [0.4, 0.7] },
+  Dance:   { level: [0.7, 0.9] },
 }
 let cfg = null, started = false
 function section(name) { cfg = plan[name]; started = false }

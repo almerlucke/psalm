@@ -35,6 +35,8 @@ func Describe(cfg Config) params.Set {
 			params.Hint("Bounce: how much of its speed the ball keeps at every bounce (near 1 it bounces for a long time). Systems: from steady (a point or a plain loop) to wild (chaos), the setting of the equations; the pendulum: from friction to none; the three bodies: how far from the figure eight; the string: how stiff; kuramoto: how strongly they pull; billiards: how many balls (2 to 8); hawkes: how many events an event makes; levy: how heavy the tail is; automaton: which rule; life: how thickly it is sown; logistic: the r of the map, from steady through doublings to chaos; circle: the push")),
 		params.K("Model", "modelB", 0, 1, cfg.ModelB, params.Label("b"),
 			params.Hint("Bounce: how fast the ball goes sideways between the two walls (the source model x). Systems: how far the path moves between two grains: a fine line, or a coarse jump. Billiards: the size of the balls. Levy: the size of the small steps. Circle: the step")),
+		params.K("Model", "modelFloor", 0.004, 0.5, cfg.ModelFloor, params.Exp(), params.Unit("s"), params.Label("floor"),
+			params.Hint("The shortest time between two grains of the model: a ball that keeps bouncing runs into a buzz at 4 ms (a hiss of grains), at 80 ms it stops as a quick roll")),
 		params.K("Model", "modelSpread", 0, 1, cfg.ModelSpread, params.Label("spread"),
 			params.Hint("0: the voices of a chord run the same model, in step. More: every note makes a model that is a little different (the time, the setting, the start): a flock of balls, a swarm of paths")),
 		params.K("Model", "modelRhythm", 0, 1, cfg.ModelRhythm, params.Label("rhythm"),

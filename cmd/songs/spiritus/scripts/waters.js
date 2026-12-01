@@ -5,10 +5,7 @@
 // and comes back when the song is over (Amen): the Spirit above it, the choirs and the light.
 const plan = {
   Hovering: { level: [0.5, 1] },
-  Wind:     { level: [1, 0.7] },
-  Fire:     { level: [0.5, 0.4] },
-  Tongues:  { level: [0.4, 0.4] },
-  Dance:    { level: [0.4, 0.3] },
+  Wind:     { level: [1, 0.6] },
   Amen:     { level: [0.8, 0] },
 }
 let cfg = null, started = false

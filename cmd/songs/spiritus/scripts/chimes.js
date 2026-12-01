@@ -6,11 +6,7 @@
 const walk = genny.rwalk(6, 0, 12, 3)
 const plan = {
   Hovering: { level: [0, 0.4], density: 0.5, on: bar => bar >= 4 },
-  Wind:     { level: [0.3, 0.7], density: 1.5 },
-  Fire:     { level: [0.7, 1], density: 3 },
-  Tongues:  { level: [0.6, 0.8], density: 3 },
-  Dance:    { level: [0.9, 1], density: 6 },
-  Amen:     { level: [0.6, 0.15], density: 2, on: bar => bar < 4 },
+  Dance:    { level: [0.6, 0.8], density: 4 },
 }
 let cfg = null
 function section(name) { cfg = plan[name] }

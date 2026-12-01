@@ -3,9 +3,8 @@
 // grains come closer when they are in step). The phase of the first one against the others moves the pitch up and down the scale, how much they are
 // in step opens the filter and sets the level.
 const plan = {
-  Tongues: { level: [0.3, 0.6], a: [0.1, 0.5] },
-  Dance:   { level: [0.6, 0.8], a: [0.5, 1] },
-  Amen:    { level: [0.5, 0], a: [1, 0.6], on: bar => bar < 4 },
+  Tongues: { level: [0.25, 0.5], a: [0.1, 0.5] },
+  Dance:   { level: [0.5, 0.6], a: [0.5, 1] },
 }
 let cfg = null, started = false
 function section(name) { cfg = plan[name]; started = false }

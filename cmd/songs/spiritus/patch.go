@@ -52,9 +52,6 @@ var sparksScript string
 //go:embed scripts/fireflies.js
 var firefliesScript string
 
-//go:embed scripts/play.js
-var playScript string
-
 // tempo is the bpm of the piece (the test plays it faster)
 var tempo = 96.0
 
@@ -165,7 +162,6 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 		{name: "feet", code: feetScript, kind: "grains", preset: "stutter"},
 		{name: "sparks", code: sparksScript, kind: "grains", preset: "glassKeys"},
 		{name: "fireflies", code: firefliesScript, kind: "grains", preset: "glassKeys"},
-		{name: "play", code: playScript, kind: "grains", preset: "stutter"},
 		{name: "piano", code: pianoScript, kind: "piano", preset: "bright", buffer: "piano"},
 		{name: "keys", code: keysScript, kind: "grains", preset: "glassKeys"},
 	}
@@ -203,11 +199,11 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 		ids.synths[s.name] = s.mod
 	}
 	// every part to a channel of the mixer, in the order of the list; the piano is heard through its grain buffer (the buffer passes the sound on)
-	for i, name := range []string{"waters", "gusts", "low", "high", "crux", "heaven", "chimes", "dove", "feet", "sparks", "fireflies", "play"} {
+	for i, name := range []string{"waters", "gusts", "low", "high", "crux", "heaven", "chimes", "dove", "feet", "sparks", "fireflies"} {
 		connect(patcher.Cable{From: ids.synths[name], To: mixer, In: i})
 	}
-	connect(patcher.Cable{From: bufs[0], To: mixer, In: 12})
-	connect(patcher.Cable{From: ids.synths["keys"], To: mixer, In: 13})
+	connect(patcher.Cable{From: bufs[0], To: mixer, In: 11})
+	connect(patcher.Cable{From: ids.synths["keys"], To: mixer, In: 12})
 	connect(patcher.Cable{From: mixer, Out: 1, To: hall})
 	connect(patcher.Cable{From: hall, To: mixer, In: 16}) // the return of the first bus follows the 16 channels
 	connect(patcher.Cable{From: mixer, Out: 2, To: echo}) // send B: a ping pong echo of two seconds, for heaven, the chimes and the sparks
@@ -218,12 +214,11 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	}
 	// the sounds of the parts: what each plays (source: 0 a recording, 1 a wave, 2 a grain buffer) and the shape of a note
 	text(ids.synths["waters"], "sounds", "sea assets/sounds/various/mixkit-gentle-sea-wave-1204.wav 60")
-	text(ids.synths["gusts"], "sounds", "cymbal assets/sounds/various/cymbal-big2-83942.wav 60")
+	text(ids.synths["gusts"], "sounds", "sea assets/sounds/various/mixkit-gentle-sea-wave-1204.wav 60")
 	text(ids.synths["low"], "sounds", chantSounds)
 	text(ids.synths["high"], "sounds", chantSounds)
 	text(ids.synths["crux"], "sounds", chantSounds)
-	text(ids.synths["feet"], "sounds", "tubes assets/sounds/various/wooden-tubes-32138.wav 60\nconga assets/sounds/various/conga-drums-100-bpm-99620.wav 60\ntabla assets/sounds/various/tabla_loop_4bars_90bpm-86005.wav 60\nbells assets/sounds/various/mixkit-sleigh-bells-584.wav 60")
-	text(ids.synths["play"], "sounds", "conga assets/sounds/various/conga-drums-100-bpm-99620.wav 60\ntabla assets/sounds/various/tabla_loop_4bars_90bpm-86005.wav 60")
+	text(ids.synths["feet"], "sounds", "tubes assets/sounds/various/wooden-tubes-32138.wav 60\nconga assets/sounds/various/conga-drums-100-bpm-99620.wav 60\ntabla assets/sounds/various/tabla_loop_4bars_90bpm-86005.wav 60")
 	text(ids.synths["keys"], "buffer", "piano")
 	set := func(name string, m map[string]float64) { pt.SettingsOf(ids.synths[name]).Apply(m) }
 	slow := map[string]float64{"ampDecay": 300, "ampSustain": 1}
@@ -245,24 +240,22 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	set("feet", with(map[string]float64{"source": 0, "ampAttack": 5, "ampRelease": 600}))
 	set("sparks", with(map[string]float64{"source": 1, "wave": 0, "ampAttack": 3, "ampRelease": 800}))
 	set("fireflies", with(map[string]float64{"source": 1, "wave": 0, "ampAttack": 5, "ampRelease": 800}))
-	set("play", with(map[string]float64{"source": 0, "ampAttack": 5, "ampRelease": 600}))
 	set("keys", with(map[string]float64{"source": 2, "ampAttack": 20, "ampRelease": 1500, "window": 1}))
 	// the mix: a channel for each part (the sends: A the hall, B the echo of two seconds)
 	pt.SettingsOf(mixer).Apply(map[string]float64{
 		"level1": 2.0, "pan1": -0.25, "sendA1": 0.4, // waters
 		"level2": 2.0, "pan2": 0.25, "sendA2": 0.4, // gusts
-		"level3": 1.25, "pan3": -0.15, "sendA3": 0.3, // low choir
+		"level3": 0.8, "pan3": -0.15, "sendA3": 0.3, // low choir
 		"level4": 1.25, "pan4": 0.15, "sendA4": 0.3, // high choir
 		"level5": 2.0, "pan5": 0, "sendA5": 0.3, // crux
 		"level6": 0.63, "pan6": 0.1, "sendA6": 0.5, "sendB6": 0.6, // heaven
 		"level7": 0.5, "pan7": -0.1, "sendA7": 0.5, "sendB7": 0.4, // chimes
-		"level8": 1.0, "pan8": 0, "sendA8": 0.4, // dove
-		"level9": 0.28, "pan9": 0, "sendA9": 0.25, // feet
+		"level8": 1.4, "pan8": 0, "sendA8": 0.4, // dove
+		"level9": 0.45, "pan9": 0, "sendA9": 0.25, // feet
 		"level10": 0.4, "pan10": 0.1, "sendA10": 0.4, "sendB10": 0.3, // sparks
 		"level11": 0.4, "pan11": -0.1, "sendA11": 0.4, // fireflies
-		"level12": 0.32, "pan12": 0, "sendA12": 0.2, // play
-		"level13": 0.4, "pan13": -0.15, "sendA13": 0.35, // piano
-		"level14": 0.25, "pan14": 0.15, "sendA14": 0.4, // keys
+		"level12": 0.8, "pan12": -0.15, "sendA12": 0.35, // piano
+		"level13": 0.35, "pan13": 0.15, "sendA13": 0.4, // keys
 		"returnA": 1, "returnB": 1,
 	})
 	// the hall: a big room, mostly wet

@@ -124,6 +124,7 @@ func (b *bounce) vary(time, set float64) { b.tmul, b.aadd = time, set }
 func (b *bounce) step(cfg *Config, r rng) {
 	t := max(0.02, cfg.ModelTime*b.tmul)
 	e := max(0.2, min(cfg.ModelA+b.aadd, 0.99))
+	floor := max(minBounceGap, cfg.ModelFloor) // the time between impacts at which the ball is at rest
 	if !b.started || b.restart {
 		energy := 0.7 + 0.3*r.Float64()
 		if !b.started {
@@ -149,10 +150,10 @@ func (b *bounce) step(cfg *Config, r rng) {
 	}
 	b.ox = 2*b.x - 1
 	b.oy = max(0, min(b.flight/t, 1))
-	total := math.Log(minBounceGap/t) / math.Log(e) // the number of bounces to a rest
+	total := math.Log(floor/t) / math.Log(e) // the number of bounces to a rest
 	b.oz = max(0, min(float64(b.k)/max(1, total), 1))
 	b.g = b.flight
-	if b.flight*e < minBounceGap {
+	if b.flight*e < floor {
 		// the last impact of this throw: a pause, and then it is thrown again
 		b.g = t * (0.4 + 0.4*r.Float64())
 		b.restart = true

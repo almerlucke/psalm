@@ -329,3 +329,26 @@ func TestModelSpreadMakesAFlock(t *testing.T) {
 		t.Fatalf("with a spread every ball is its own: %v", flock)
 	}
 }
+
+// the floor ends the roll of a ball before it is a buzz: no grain comes sooner after another than that
+func TestBounceFloor(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.ModelTime, cfg.ModelA = 1, 0.7
+	gaps, _, _, _ := modelRun(ModelBounce, cfg, 1, 80)
+	n1 := 0
+	for _, g := range gaps[:40] {
+		if g < 0.05 {
+			n1++
+		}
+	}
+	cfg.ModelFloor = 0.08
+	gaps, _, _, _ = modelRun(ModelBounce, cfg, 1, 80)
+	for i, g := range gaps {
+		if g < 0.08-1e-9 {
+			t.Fatalf("gap %d is %v s, under the floor of 0.08", i, g)
+		}
+	}
+	if n1 < 5 {
+		t.Fatalf("without a floor the roll runs into a buzz: %d gaps under 50 ms", n1)
+	}
+}

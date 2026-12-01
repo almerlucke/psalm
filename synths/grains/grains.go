@@ -72,6 +72,7 @@ type Config struct {
 	ModelTime   float64 // seconds: the time scale of the model (bounce: the flight of the first bounce)
 	ModelA      float64 // the first setting of the model (bounce: how much of its speed the ball keeps in a bounce, 0.2 to 0.99)
 	ModelB      float64 // the second setting of the model (bounce: how fast the ball goes sideways, 0 to 1)
+	ModelFloor  float64 // seconds: the shortest time between two grains of a model (0.004: a ball rolls into a buzz; 0.08: it stops at a quick roll)
 	ModelSpread float64 // 0-1: every voice makes a model that is a little different (the time scale, the setting, the start): a flock, not a chorus of the same
 	ModelRhythm float64 // 1: the model says when the next grain comes (instead of the density), 0: only its outputs are used
 
@@ -103,6 +104,7 @@ func DefaultConfig() Config {
 		ModelA:       0.8,
 		ModelB:       0.3,
 		ModelRhythm:  1,
+		ModelFloor:   minBounceGap,
 		Mods:         [numMods]Mod{{Rate: 1}, {Rate: 1}, {Rate: 1}, {Rate: 1}},
 		AmpEnv:       *adsr.NewSetting(1.0, 50.0, 0.9, 200.0, 1.0, 500.0),
 	}
@@ -429,6 +431,7 @@ func (v *Voice) ReceiveMessage(msg psalm.Message) {
 	msg.IfFltVal("modelTime", func(f float64) { cfg.ModelTime = max(0.02, min(f, 20)) })
 	msg.IfFltVal("modelA", func(f float64) { cfg.ModelA = max(0, min(f, 1)) })
 	msg.IfFltVal("modelB", func(f float64) { cfg.ModelB = max(0, min(f, 1)) })
+	msg.IfFltVal("modelFloor", func(f float64) { cfg.ModelFloor = max(minBounceGap, min(f, 0.5)) })
 	msg.IfFltVal("modelSpread", func(f float64) { cfg.ModelSpread = max(0, min(f, 1)) })
 	msg.IfFltVal("modelRhythm", func(f float64) { cfg.ModelRhythm = max(0, min(f, 1)) })
 	msg.IfFltVal("slices", func(f float64) { cfg.Slices = max(0, min(int(math.Round(f)), len(SliceChoices)-1)) })
@@ -726,7 +729,7 @@ func (v *Voice) interval(sr, density float64) float64 {
 		return max(1, v.st.interval.Next()*sr)
 	case v.mdl != nil && cfg.ModelRhythm >= 0.5:
 		// the model says: the time to the next impact, a step of the orbit
-		iv = v.mdl.gap() * sr
+		iv = max(v.mdl.gap(), cfg.ModelFloor) * sr
 		if v.modOn {
 			iv *= math.Exp2(-2 * v.modValue(ModDensity))
 		}

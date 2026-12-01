@@ -3,10 +3,9 @@
 // ratio (never the same note twice in a row, and evenly), how loud it is follows how much is burning. At every change of chord the fire flares:
 // the sparks catch more easily for a moment, and are louder.
 const plan = {
-  Fire:    { level: [0.4, 0.8], a: 0.7 },
-  Tongues: { level: [0.7, 0.9], a: 0.8 },
-  Dance:   { level: [0.9, 1], a: 0.88 },
-  Amen:    { level: [0.5, 0], a: 0.6, on: bar => bar < 4 },
+  Fire:    { level: [0.3, 0.5], a: 0.55 },
+  Tongues: { level: [0.45, 0.6], a: 0.65 },
+  Dance:   { level: [0.6, 0.8], a: 0.75 },
 }
 let cfg = null, started = false, lastChord = null, flare = 0
 function section(name) { cfg = plan[name]; started = false; lastChord = null; flare = 0 }
