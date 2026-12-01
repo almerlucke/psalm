@@ -49,6 +49,9 @@ var feetScript string
 //go:embed scripts/sparks.js
 var sparksScript string
 
+//go:embed scripts/flute.js
+var fluteScript string
+
 //go:embed scripts/fireflies.js
 var firefliesScript string
 
@@ -162,8 +165,9 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 		{name: "feet", code: feetScript, kind: "grains", preset: "stutter"},
 		{name: "sparks", code: sparksScript, kind: "grains", preset: "glassKeys"},
 		{name: "fireflies", code: firefliesScript, kind: "grains", preset: "glassKeys"},
-		{name: "piano", code: pianoScript, kind: "piano", preset: "bright", buffer: "piano"},
+		{name: "piano", code: pianoScript, kind: "piano", preset: "grand", buffer: "piano"},
 		{name: "keys", code: keysScript, kind: "grains", preset: "glassKeys"},
+		{name: "flute", code: fluteScript, kind: "waveguide", preset: "flute"},
 	}
 	var bufs []string
 	for i, s := range parts {
@@ -204,6 +208,7 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	}
 	connect(patcher.Cable{From: bufs[0], To: mixer, In: 11})
 	connect(patcher.Cable{From: ids.synths["keys"], To: mixer, In: 12})
+	connect(patcher.Cable{From: ids.synths["flute"], To: mixer, In: 13})
 	connect(patcher.Cable{From: mixer, Out: 1, To: hall})
 	connect(patcher.Cable{From: hall, To: mixer, In: 16}) // the return of the first bus follows the 16 channels
 	connect(patcher.Cable{From: mixer, Out: 2, To: echo}) // send B: a ping pong echo of two seconds, for heaven, the chimes and the sparks
@@ -255,6 +260,7 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 		"level11": 0.4, "pan11": -0.1, "sendA11": 0.4, // fireflies
 		"level12": 0.8, "pan12": -0.15, "sendA12": 0.35, // piano
 		"level13": 0.35, "pan13": 0.15, "sendA13": 0.4, // keys
+		"level14": 0.15, "pan14": 0.2, "sendA14": 0.5, // flute
 		"returnA": 1, "returnB": 1,
 	})
 	// the hall: a big room, mostly wet

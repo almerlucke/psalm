@@ -6,7 +6,7 @@
 // **dove** (a Lorenz attractor flying through the scale on a wave that morphs), **feet** (balls that are thrown and bounce on wooden tubes, conga
 // drums, a tabla and sleigh bells: a skipping roll that climbs the scale), **sparks** (the tongues of fire: bursts of plucks that flare at every
 // change of chord), **fireflies** (oscillators that fall into step), **play** (a groove that a cellular automaton makes), **heaven** (a rain of
-// plucks on the notes of the chords, after examples/granular/heavenly), **chimes**, a light **piano** and the **keys** (grains of the piano that follow
+// plucks on the notes of the chords, after examples/granular/heavenly), **chimes**, a **piano** that has the tune (loose, not on the beat, with rolled chords that ring), a **flute** (a modelled one) that accompanies it, and the **keys** (grains of the piano that follow
 // its notes). D major at 96 bpm, six sections, about three and a half minutes: Hovering (the Spirit over the waters), Wind (a sound from heaven),
 // Fire (a tongue of fire on each of them), Tongues (every one in his own language: the chants of many places), Dance (the lift, a whole step to E major: from
 // glory to glory) and Amen.
