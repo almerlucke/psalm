@@ -196,11 +196,15 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	}
 	var bufs []string
 	for i, s := range parts {
-		y := 20 + float64(i)*120
-		s.script = add("script", "", 260, y)
-		s.mod = add(s.kind, s.preset, 520, y)
+		// two columns of ten, the second to the right of the mixer and the hall
+		x, y := 0.0, 20+float64(i%10)*120
+		if i >= 10 {
+			x = 1560
+		}
+		s.script = add("script", "", 260+x, y)
+		s.mod = add(s.kind, s.preset, 520+x, y)
 		if s.buffer != "" {
-			b := add("grainbuffer", "", 760, y)
+			b := add("grainbuffer", "", 760+x, y)
 			text(b, "name", s.buffer)
 			bufs = append(bufs, b)
 			connect(patcher.Cable{From: s.mod, To: b})
