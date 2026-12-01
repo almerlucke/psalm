@@ -5,9 +5,10 @@
 // is half a pass. What is heard is not the words but what the singers do with breath and vowel, a colour that changes as the voice
 // moves through its chant. A chant that is longer than the section goes on in the next section where it stopped.
 //
-// The low choir sings on the tonic of the key (D, in the Glory E), the high one a fifth above it (A, B); each chant is moved by a few
-// semitones at most to that note (a chant played faster than it was sung turns into a duck), so the speed of the grains is always
-// within about a fourth of the recording.
+// The choirs sing the chords of the song: every note of a chord is a cloud of its own (the low choir the root, the fifth and a third,
+// the high one the colour tones), and at a change of chord the clouds begin again on the new notes from the place the glide has got to.
+// Each chant is moved by a few semitones at most to its notes (a chant played faster than it was sung turns into a duck), so the speed of
+// the grains is always within about a fourth of the recording.
 // A chant for every part of the song, in the order of the story: the Procedamus (let us go forth in peace) for the stillness, the Factus
 // est repente (suddenly there came a sound from heaven, the Holy Spirit on Pentecost) for the wind and the fire, the Hymnus of St John and
 // the Crux fidelis (the likeness of Christ) for the indwelling and the glory, and the Procedamus again at the end.
@@ -33,17 +34,17 @@ const sprays = { procedamus: 1.5, factus: 0.4, johannes: 0.6, crux: 0.6 }
 // how far into each chant the last section got (0 to 1)
 shared.chantAt = shared.chantAt || {}
 const barSeconds = 4
-let cfg = null, started = false
-function section(name) { cfg = (plan[name] || {})[ROLE] || null; started = false }
+let cfg = null, last = null, from = 0, since = 0, scan = 0
+function section(name) { cfg = (plan[name] || {})[ROLE] || null; last = null }
 
-// the note a chant is sung on: the note of the key (a pitch class) in the octave nearest to its own home note, never more than a
-// fourth above it and mostly below
-function sungOn(home, pc) {
-  let best = null
-  for (let n = Math.ceil(home - 9); n <= Math.floor(home + 4); n++) {
-    if (((n % 12) + 12) % 12 === pc && (best === null || Math.abs(n - home) < Math.abs(best - home))) best = n
-  }
-  return best
+// the notes of the chord for a chant: the chord in the octave that is nearest to the home note of the chant, never more than a fourth
+// above it (a chant played faster than it was sung turns into a duck) and mostly below. The low choir sings the root, the fifth and
+// a third or a second, the high one the colour tones of the chord (a ninth, a seventh) or, if it has none, the fifth and the third.
+function chordFor(c, home) {
+  const v = shared.voices(c, home - 9)
+  if (!high) return v
+  const col = shared.colours(c, home - 9)
+  return col.length > 0 ? col.slice(0, 2) : v.slice(1)
 }
 
 function trigger(ev) {
@@ -52,22 +53,27 @@ function trigger(ev) {
   if (cfg.on && !cfg.on(bar)) return
   const lerp = (a, b) => a + (b - a) * song.progress
   // the level moves through the section, a bar at a time
-  set({ level: lerp(cfg.level[0], cfg.level[1]) * 1.1 })
-  if (started) return
-  started = true
+  set({ level: lerp(cfg.level[0], cfg.level[1]) * 0.6 })
+  const c = shared.chordFor(song.section, bar)
+  if (c === last) return
   const chant = shared.chants[cfg.sound]
   const left = song.bars - bar
-  // half a pass through the chant in the rest of the section, from where the last section stopped
-  const scan = 0.5 * lengths[cfg.sound] / (left * barSeconds)
-  const from = shared.chantAt[cfg.sound] || 0
-  shared.chantAt[cfg.sound] = (from + 0.5) % 1
-  const glory = song.section === "Glory"
-  const on = sungOn(chant.root, high ? (glory ? 11 : 9) : (glory ? 4 : 2))
+  if (last === null) {
+    // the beginning of the choir in this section: half a pass through the chant in the rest of the section, from where the last
+    // section stopped
+    scan = 0.5 * lengths[cfg.sound] / (left * barSeconds)
+    from = shared.chantAt[cfg.sound] || 0
+    since = bar
+    shared.chantAt[cfg.sound] = (from + 0.5) % 1
+  }
+  last = c
+  // a new chord: the clouds begin again where the glide has got to (a new note starts its cloud from the position)
+  const position = (from + (bar - since) * barSeconds * scan / lengths[cfg.sound]) % 1
   set({
-    sound: cfg.sound, position: from, scan, stretch: 0, sync: 0, jitter: 0.5, overlap: high ? 30 : 40, grainSize: 370, spray: sprays[cfg.sound],
+    sound: cfg.sound, position, scan, stretch: 0, sync: 0, jitter: 0.5, overlap: high ? 14 : 16, grainSize: 370, spray: sprays[cfg.sound],
     window: 0, reverse: 0.5, stereoSpread: 1, filter: 0, octave: 0, pitchSpread: 0.1, positionSeq: [], pitchSeq: [], feedback: 0,
     // every grain a different length and a different loudness (the loopup grains are 20 to 700 ms and between 0.05 and 0.35)
     mod1Source: 2, mod1Dest: 2, mod1Amount: 0.5, mod2Source: 2, mod2Dest: 4, mod2Amount: 0.6,
   })
-  note([on], cfg.vel, left * 16 - 0.5)
+  note(chordFor(c, chant.root), cfg.vel, shared.lasts(song.section, bar, song.bars) * 16 - 0.5)
 }

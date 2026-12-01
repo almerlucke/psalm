@@ -64,6 +64,9 @@ var cathedralScript string
 //go:embed scripts/breath.js
 var breathScript string
 
+//go:embed scripts/waters.js
+var watersScript string
+
 // tempo is the bpm of the piece (the test plays it faster)
 var tempo = 60.0
 
@@ -179,6 +182,7 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 		{name: "veil", code: veilScript, kind: "grains", preset: "frozenDrone"},
 		{name: "cathedral", code: cathedralScript, kind: "grains", preset: "choirPad"},
 		{name: "breath", code: breathScript, kind: "grains", preset: "frozenDrone"},
+		{name: "waters", code: watersScript, kind: "grains", preset: "frozenDrone"},
 		{name: "pad", code: padScript, kind: "shaper", preset: "airPad", buffer: "pad"},
 		{name: "bells", code: bellsScript, kind: "shaper", preset: "churchBell", buffer: "bells"},
 	}
@@ -215,6 +219,7 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	for i, name := range []string{"low", "high", "drone", "halo", "cloud", "sparkle", "pulse", "breath"} {
 		connect(patcher.Cable{From: ids.synths[name], To: mixer, In: i})
 	}
+	connect(patcher.Cable{From: ids.synths["waters"], To: mixer, In: 7}) // the waters and the breath of the cymbal share a channel
 	connect(patcher.Cable{From: ids.synths["chimes"], To: mixer, In: 10})
 	connect(patcher.Cable{From: ids.synths["hands"], To: mixer, In: 11})
 	// the piano is heard through its grain buffer (the buffer passes the sound on), and the granular parts after it
@@ -241,6 +246,7 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	text(ids.synths["cathedral"], "sounds", "church bloom \"assets/sounds/chants/Gregorian_chant_-_Procedamus_in_pace_-_Cum_angelis_-_Psalm_24_(23)_(German-Polish_accent).wav\" \"assets/IR44100/St Nicolaes Church.wav\" 59.9")
 	text(ids.synths["keys"], "buffer", "piano")
 	text(ids.synths["strikes"], "buffer", "bells")
+	text(ids.synths["waters"], "sounds", "sea assets/sounds/various/mixkit-gentle-sea-wave-1204.wav 60")
 	text(ids.synths["breath"], "sounds", "cymbal assets/sounds/various/cymbal-big2-83942.wav 60")
 	text(ids.synths["cloud"], "buffer", "pad")
 	text(ids.synths["sparkle"], "buffer", "bells")
@@ -263,6 +269,7 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	pt.SettingsOf(ids.synths["strikes"]).Apply(map[string]float64{"source": 2, "ampAttack": 20, "ampDecay": 300, "ampSustain": 1, "ampRelease": 1500, "level": 0})
 	pt.SettingsOf(ids.synths["veil"]).Apply(map[string]float64{"ampAttack": 3500, "ampDecay": 300, "ampSustain": 1, "ampRelease": 5000, "level": 0})
 	pt.SettingsOf(ids.synths["cathedral"]).Apply(map[string]float64{"ampAttack": 4000, "ampDecay": 300, "ampSustain": 1, "ampRelease": 6000, "level": 0})
+	pt.SettingsOf(ids.synths["waters"]).Apply(map[string]float64{"source": 0, "ampAttack": 3000, "ampDecay": 300, "ampSustain": 1, "ampRelease": 5000, "level": 0})
 	pt.SettingsOf(ids.synths["breath"]).Apply(map[string]float64{"source": 0, "ampAttack": 2500, "ampDecay": 300, "ampSustain": 1, "ampRelease": 4000, "level": 0})
 	// the mix: low, high, drone, halo, cloud, sparkle, then the two buffers (not heard); the send is the hall
 	pt.SettingsOf(mixer).Apply(map[string]float64{
