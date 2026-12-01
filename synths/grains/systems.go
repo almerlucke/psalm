@@ -162,7 +162,7 @@ var systems = []system{
 	// stretched (the setting, the beta of the Fermi, Pasta and Ulam chain), so the energy runs between the modes and comes back. State: the
 	// positions, then the velocities. The outputs are the first, the third and the fifth mass
 	{
-		name: "string", dim: 12, lap: 3, floor: [3]float64{0.6, 0.6, 0.6},
+		name: "string", dim: 12, lap: 3, floor: [3]float64{0.3, 0.3, 0.3},
 		chaos: func(a float64) float64 { return 0.05 + 3*a },
 		start: func(e, _ float64) []float64 {
 			s := make([]float64, 12)

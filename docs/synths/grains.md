@@ -53,7 +53,7 @@ Use mipmapped sound files, so grains that play faster don't alias.
 | `Stretch` | 0 | Time stretch: the recording moves this many times slower (4 is four times as long; negative goes backwards) at the same pitch. 0 is off, `Scan` is used |
 | `Overlap` | 0 | The number of grains that sound at once; the density follows the grain size (0 is off) |
 | `Slices`, `Slice` | off, 0 | Markers in a recording or in the live sound: `SliceChoices` (off, onsets, 4, 8, 16, 32 equal parts); which one the grains play (in a live sound 0 is the newest) |
-| `Model`, `ModelTime`, `ModelA`, `ModelB`, `ModelRhythm`, `ModelSpread` | off, 1, 0.8, 0.3, 1, 0 | A [model](#models): a system that moves from grain to grain (`ModelNames`: off, bounce, lorenz, rossler, thomas, aizawa, halvorsen); `ModelTime` the time scale in seconds, `ModelA` and `ModelB` its two settings; with `ModelRhythm` 1 the model says when the next grain comes; `ModelSpread` (0 to 1) makes every voice a model of its own, a little different (time scale up to a third, setting up to 0.1, the start), so the notes of a chord are a flock |
+| `Model`, `ModelTime`, `ModelA`, `ModelB`, `ModelRhythm`, `ModelSpread` | off, 1, 0.8, 0.3, 1, 0 | A [model](#models): a system that moves from grain to grain (`ModelNames`: off, bounce, lorenz, rossler, thomas, aizawa, halvorsen, pendulum, threebody, string, kuramoto, lotka, billiards, hawkes, levy, automaton, life, logistic, circle); `ModelTime` the time scale in seconds, `ModelA` and `ModelB` its two settings; with `ModelRhythm` 1 the model says when the next grain comes; `Follow` names a grain buffer the sources `follow level` and `follow bright` measure; `ModelSpread` (0 to 1) makes every voice a model of its own, a little different (time scale up to a third, setting up to 0.1, the start), so the notes of a chord are a flock |
 | `Tune` | 0 | 0-1, how far every grain is pulled to the nearest note (or tone of `Scale`) from the pitch the source has where the grain starts |
 | `LoopBPM` | 0 | The tempo of a recording that is a loop: the position then goes at the tempo of the patch, the pitch stays (0 is off) |
 | `Normalize` | true | Play every recording at the same loudness (measured over the parts that sound) |
@@ -135,7 +135,7 @@ over at every note. From a script of the patcher the same lists are sent with `s
 - **Filter**: every grain has its own state variable filter (low, high or band pass), its cutoff from the setting, a `Cutoff` stream, the
   modulation, and the pitch of the grain (`KeyTrack`). A cutoff that changes per grain makes a cloud that is bright and dark at once.
 - **Modulation**: four slots. A *source* (`lfo` of `Rate` Hz, `random` for each grain, `rise` from 0 to 1 over the first `1/Rate` seconds of the note,
-  `velocity`, `envelope` of the note volume, `gauss` a bell of chance for each grain, `walk` a random walk that moves a little with every grain, `count` how many grains sound now (0 to 32), `alternate`, `model x`, `model y`, `model z` (the outputs of the model) -1, 1, -1, 1) times the *amount* (-1 to 1) moves a *destination* of every grain that starts: the
+  `velocity`, `envelope` of the note volume, `gauss` a bell of chance for each grain, `walk` a random walk that moves a little with every grain, `count` how many grains sound now (0 to 32), `alternate`, `model x`, `model y`, `model z` (the outputs of the model), `golden` (a number for each grain that never comes twice and fills the range evenly: the golden ratio), `noise` (smooth noise that moves `Rate` times a second to a new value) and `follow level` and `follow bright` (0 to 1: how loud and how bright the grain buffer named by `Follow` is now) -1, 1, -1, 1) times the *amount* (-1 to 1) moves a *destination* of every grain that starts: the
   `position` (by the amount), the `pitch` (12 semitones), the `size` (2 octaves), the `pan`, the `level` (1 + value), the `cutoff` (4 octaves), the `density`
   (2 octaves faster) or the `spray` (half a second more). Slots that go to the same destination add up.
 - **Feedback**: the voice keeps the last seconds of what it played. With `Feedback` a share of the grains plays that instead of the source,
@@ -170,6 +170,35 @@ is deterministic for a seed (the random numbers of the voice).
   With `ModelRhythm` the time to the next grain is shorter when the path goes fast (the sharp turns) and longer when it is slow (0.3 to 1.7 of the usual one).
   Every note starts the path at a place of its own (its velocity), six turns before the first grain so it is on the attractor, and the same note
   is always the same path.
+
+- **pendulum**: a double pendulum, two unit rods with unit masses. The setting is the friction: at the bottom the swings die away, at the top they never do, and the pendulum
+  flips over and is chaotic. The outputs are the two angles and the speed of the first; the grains are quick at the fast swings.
+- **threebody**: three bodies of the same mass that pull each other, softened and in a weak bowl, begun on the figure eight; the setting is how far from it they begin (0: the dance, 1: a tangle).
+  The outputs are the three distances between them.
+- **string**: six masses on springs between two walls, plucked at a place that depends on the velocity of the note, with springs that get stiffer when they are stretched (the setting): the energy
+  runs from mode to mode and back. The outputs are the first, the third and the fifth mass.
+- **kuramoto**: eight oscillators with speeds of their own that pull each other (the setting is the pull): weak, they go their own ways, strong, they fall into step. The outputs are the mean phase,
+  how much they are in step and where the first one is; the grains come close together when they are in step.
+- **lotka**: prey and predators, round and round in a loop (the setting is the growth of the prey, the loop is as large as where it began). The outputs are the logarithms of both and the one against the other.
+- **billiards**: balls in a box, hard and without loss, that go straight until they hit a wall or each other: every hit is a grain, and where it is and how hard it is are the outputs
+  (`model x` is the place along the box, `model y` across it, `model z` how hard). The setting is the number of balls (2 to 8), `ModelB` their size, `ModelTime` the seconds to cross the box.
+  Several balls are a polyrhythm that changes as they collide.
+- **hawkes**: events that make events, a Hawkes process: every event raises the chance of the next ones and the rise dies away, so they come alone or in bursts. The setting is how many events an event
+  makes (0 to 0.95: the nearer to 1 the longer the bursts), `ModelTime` the mean time between the events of the background. The outputs are the chance now, how long the burst is, and a place
+  from the golden sequence.
+- **levy**: a flight in a square of mostly small steps and now and then a very long one; the setting is how heavy the tail is, `ModelB` the size of the small steps. After a long step it is quiet for longer.
+- **automaton**: a row of sixteen cells in a ring that follows a rule in every grain; the setting picks the rule (90, 150, 22, 110, 54, 73, 45, 30: from orderly to chaotic). The outputs are the numbers
+  of the two halves of the row and how many cells are on; a full row is quick, an empty one slow. A row that dies or goes into a loop is lit again at a place.
+- **life**: the game of life on a torus of eight by eight, sown thickly or thinly by the setting, sown again when it has died or stands still. The outputs are how the living are divided over the left and
+  the right, how many there are and how many are born.
+- **logistic**: the map x -> r x (1 - x), `ModelA` the r (2.9 to 4): a steady beat at the bottom, a limping one, a gallop at four values and a tumble in chaos, with windows of order. The time to the
+  next grain follows the number, so the rhythm of the map is what is heard.
+- **circle**: the circle map, a place on a circle that moves by a step (`ModelB`) and is pushed by a sine of itself (the setting, 0 to 1.6): without a push the steps are the same, with a push the beat locks
+  to a rhythm that repeats after a few steps (the tongues of Arnold), at 1 it is critical.
+
+Every model is made new by a note, and with `ModelSpread` by every voice of a chord. The sources `golden`, `noise` and `follow level` and `follow bright` of the modulation matrix are
+independent of them; the first scatter and drift the position and the pitch better than chance does, the others let another sound move the grains: a grain buffer that is named in `Follow` (a drum that
+comes in makes the grains denser, a chord opens a filter) and a voice can be fed by the sound of another that way and the other way round.
 
 ## Presets
 

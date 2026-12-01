@@ -78,6 +78,8 @@ type section struct {
 	notes  []note
 	params map[string][]float64
 	patch  func(p *psalm.Psalm, synth psalm.Modular)
+	// wrap puts the synth in something (a grain buffer that is listened to: it passes the sound on), and what comes out is what is heard
+	wrap func(p *psalm.Psalm, synth psalm.Modular) psalm.Modular
 }
 
 // build plays the notes of the section in its slot of the looping tour
@@ -123,6 +125,9 @@ func (s *section) build(p *psalm.Psalm, index int, numSections int) psalm.Modula
 		s.patch(p, synth)
 	}
 
+	if s.wrap != nil {
+		return s.wrap(p, synth)
+	}
 	return synth
 }
 
@@ -183,6 +188,11 @@ func main() {
 		cfg.SourceKind, cfg.Wave, cfg.RootNote = grains.SourceWave, kind, 60
 		cfg.Scale, cfg.ScaleRoot = grains.ScaleNamed("pentatonic"), 0
 		cfg.StereoSpread, cfg.Spray, cfg.Scan, cfg.Normalize = 0, 0, 0, false
+		return cfg
+	}
+	// model sets the model of a section (the kind of grains.ModelNames), a time scale in seconds, the setting 0 to 1, and the second setting 0 to 1
+	model := func(cfg grains.Config, kind int, time, a, b float64) grains.Config {
+		cfg.Model, cfg.ModelTime, cfg.ModelA, cfg.ModelB, cfg.ModelRhythm = kind, time, a, b, 1
 		return cfg
 	}
 	// route sends an output of the ball (a source of the modulation matrix) to a destination
@@ -393,6 +403,128 @@ func main() {
 			),
 			params: map[string][]float64{"velocity": {1, 0.7}},
 		},
+		{
+			name:   "Billiards on percussion: five balls in a box, every hit of a wall or of each other plays another hit of the recording; where the hit is moves the pan (model x) and the pitch up the scale (model y), how hard it is opens the filter (model z)",
+			cfg:    route(route(route(route(quick(model(knocks(perc, 170, 1, 5, 2, 8, 3, 13, 4, 21, 6, 9, 7, 11), grains.ModelBilliards, 1.6, 0.5, 0.35)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelY, 1, 0.5), 2, grains.ModModelZ, 5, 0.8), 3, grains.ModModelZ, 4, 0.6),
+			voices: 4, amp: 0.27, legato: 1.0,
+			notes:  notes(8, C4, C4),
+			params: map[string][]float64{"velocity": {1, 0.7}},
+		},
+		{
+			name: "A double pendulum on the morphing wave: the swings of the first rod move the pitch from note to note of the scale, the second the morph of the wave, the speed the filter; it flips over and is not the same twice",
+			cfg: rich(quick(model(func() grains.Config {
+				cfg := wave(4)
+				cfg.GrainSize, cfg.Shape, cfg.Position = 380, 0.2, 0.5
+				return cfg
+			}(), grains.ModelPendulum, 1, 0.9, 0.25)), 0.7, 1, 0.5),
+			voices: 4, amp: 0.5, legato: 1.0,
+			notes:  notes(8, A3, E4),
+			params: map[string][]float64{"velocity": {1, 0.7}},
+		},
+		{
+			name: "Oscillators that fall into step (Kuramoto) on sines: the pull rises from nothing to strong over four notes, and the grains, a scatter at first, come together into a pulse (the speed of the clusters is their order)",
+			cfg: route(route(route(route(quick(model(func() grains.Config {
+				cfg := wave(0)
+				cfg.GrainSize, cfg.Shape = 140, 0.8
+				cfg.Scale, cfg.ScaleRoot = grains.ScaleNamed("pentatonic"), 0
+				cfg.Filter, cfg.Cutoff, cfg.Resonance = grains.FilterLowpass, 1200, 0.25
+				return cfg
+			}(), grains.ModelKuramoto, 0.9, 0.2, 0.25)), 0, grains.ModModelX, 1, 1), 1, grains.ModModelY, 5, 1), 2, grains.ModModelY, 4, 0.8), 3, grains.ModModelZ, 3, 1),
+			voices: 4, amp: 0.25, legato: 1.0,
+			notes:  notes(4, C4, C4, C4, C4),
+			params: map[string][]float64{"modelA": {0, 0.3, 0.55, 1}},
+		},
+		{
+			name: "A plucked chain of springs on sines: the masses move the pitch, the stiffer the springs the more the energy runs between the modes; four plucks, from soft to stiff",
+			cfg: rich(quick(model(func() grains.Config {
+				cfg := wave(0)
+				cfg.GrainSize, cfg.Shape = 150, 0.85
+				return cfg
+			}(), grains.ModelString, 1.2, 0.4, 0.3)), 1, 0, 0.5),
+			voices: 4, amp: 0.45, legato: 1.0,
+			notes:  notes(4, G3, G3, G3, G3),
+			params: map[string][]float64{"modelA": {0.05, 0.3, 0.6, 1}, "velocity": {0.3, 0.55, 0.8, 1}},
+		},
+		{
+			name: "Three bodies on the choir: they pull each other in a bowl, and the three distances between them move the pitch, the place in the recording and the filter; the figure eight at first, a tangle after",
+			cfg: rich(quick(model(func() grains.Config {
+				cfg := grains.ChoirPad(choir, 60)
+				cfg.GrainSize, cfg.Spray, cfg.StereoSpread, cfg.Scan = 320, 0.02, 0, 0
+				return cfg
+			}(), grains.ModelThreeBody, 1.5, 0.3, 0.25)), 0.6, 1, 0.5),
+			voices: 4, amp: 0.7, legato: 1.0,
+			notes:  notes(8, A3, E4),
+			params: map[string][]float64{"modelA": {0, 0.9}},
+		},
+		{
+			name: "Predators and prey on the chant: round and round in a loop, the one rising when the other falls, the logarithms of both move the pitch, the place in the chant and the filter",
+			cfg: rich(quick(model(func() grains.Config {
+				cfg := grains.FrozenDrone(chant, 60)
+				cfg.GrainSize, cfg.Spray, cfg.Scan, cfg.StereoSpread = 420, 0.1, 0, 0
+				return cfg
+			}(), grains.ModelLotka, 1.2, 0.6, 0.3)), 0.6, 0.8, 0.5),
+			voices: 4, amp: 0.7, legato: 1.0,
+			notes:  notes(8, G3, D4),
+			params: map[string][]float64{"velocity": {0.4, 1}},
+		},
+		{
+			name:   "Events that make events (Hawkes) on sleigh bells: bursts that begin by themselves and die away, more and longer as the setting rises (0, 0.5, 0.8, 0.95 of the events an event makes); the place of each is the golden sequence",
+			cfg:    route(route(route(quick(model(knocks(bells, 140, 1, 3, 2, 5, 4, 7, 6, 9, 8, 11, 10, 13), grains.ModelHawkes, 0.7, 0.5, 0.3)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelY, 4, 0.8), 2, grains.ModModelZ, 1, 0.4),
+			voices: 4, amp: 0.17, legato: 1.0,
+			notes:  notes(4, C4, C4, C4, C4),
+			params: map[string][]float64{"modelA": {0, 0.5, 0.8, 1}},
+		},
+		{
+			name:   "A Levy flight on percussion: mostly small steps in the box and now and then a jump (the heavier the tail, the longer the jumps), the place moves the pan and the pitch, the length of the step the level; each jump is followed by a pause",
+			cfg:    route(route(route(quick(model(knocks(perc, 150, 3, 7, 1, 11, 5, 17, 9, 13, 2, 19, 6, 15), grains.ModelLevy, 0.5, 0.9, 0.3)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelY, 1, 0.5), 2, grains.ModModelZ, 4, 0.8),
+			voices: 4, amp: 0.4, legato: 1.0,
+			notes:  notes(8, C4, C4),
+			params: map[string][]float64{"modelA": {0.2, 1}},
+		},
+		{
+			name:   "A cellular automaton on conga drums: four rules in a row, 90 (a pattern of triangles), 110, 54 and 30 (chaos), the halves of the row choose the pitch and the pan, the cells that are on the level",
+			cfg:    route(route(route(quick(model(knocks(conga, 220, 1, 4, 2, 7, 3, 9, 5, 12, 6, 10, 8, 14), grains.ModelAutomaton, 0.7, 0, 0.3)), 0, grains.ModModelX, 1, 0.7), 1, grains.ModModelY, 3, 1), 2, grains.ModModelZ, 4, 0.7),
+			voices: 4, amp: 0.2, legato: 1.0,
+			notes:  notes(4, C4, C4, C4, C4),
+			params: map[string][]float64{"modelA": {0.05, 0.4, 0.8, 1}},
+		},
+		{
+			name: "The game of life on a saw wave: the living cells of a torus of eight by eight, born and dying, move the pitch and the pan; when it dies or stands still it is sown again",
+			cfg: rich(quick(model(func() grains.Config {
+				cfg := wave(2)
+				cfg.GrainSize, cfg.Shape = 300, 0.5
+				return cfg
+			}(), grains.ModelLife, 0.8, 0.6, 0.3)), 0.7, 0, 0.6),
+			voices: 4, amp: 1.0, legato: 1.0,
+			notes:  notes(8, A3, E4),
+			params: map[string][]float64{"velocity": {1, 0.6}},
+		},
+		{
+			name:   "The logistic map on conga drums: r rises through four notes, a steady beat, a limp (two values), a gallop (four) and chaos; the beat is the map",
+			cfg:    route(route(quick(model(knocks(conga, 200, 2, 5, 1, 8, 4, 11, 3, 14, 6, 9, 7, 13), grains.ModelLogistic, 1.2, 0, 0.3)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelY, 1, 0.4),
+			voices: 4, amp: 0.4, legato: 1.0,
+			notes:  notes(4, C4, C4, C4, C4),
+			params: map[string][]float64{"modelA": {0, 0.27, 0.55, 0.95}},
+		},
+		{
+			name:   "The circle map on the tabla: a beat that locks to another, the push rises (0, 0.3, 0.5, 0.9) and the steps fall into a rhythm that repeats",
+			cfg:    route(route(quick(model(knocks(tabla, 260, 2, 5, 1, 8, 4, 11, 3, 14, 6, 9, 7, 13), grains.ModelCircle, 1.5, 0, 0.5)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelY, 1, 0.4),
+			voices: 4, amp: 0.45, legato: 1.0,
+			notes:  notes(4, C4, C4, C4, C4),
+			params: map[string][]float64{"modelA": {0, 0.3, 0.5, 0.9}},
+		},
+		{
+			name: "No model, only the sources of the matrix: the golden ratio scatters the position and the pitch of a choir (evenly, never twice), smooth noise moves the pan and the filter",
+			cfg: route(route(route(route(quick(func() grains.Config {
+				cfg := grains.ChoirPad(choir, 60)
+				cfg.GrainSize, cfg.Spray, cfg.StereoSpread, cfg.Scan, cfg.Density = 260, 0.02, 0, 0, 14
+				cfg.Scale, cfg.ScaleRoot = grains.ScaleNamed("pentatonic"), 0
+				cfg.Filter, cfg.Cutoff, cfg.Resonance = grains.FilterLowpass, 2500, 0.25
+				return cfg
+			}()), 0, grains.ModGolden, 0, 1), 1, grains.ModGolden, 1, 0.5), 2, grains.ModNoise, 3, 1), 3, grains.ModNoise, 5, 0.8),
+			voices: 4, amp: 0.6, legato: 1.0,
+			notes: notes(8, A3, E4),
+		},
 	}
 
 	// the last section: all four balls together, each thrown at another moment (a rest first, then the two throws, the second one shorter)
@@ -419,6 +551,35 @@ func main() {
 	for _, s := range sections {
 		parts = append(parts, part{s.name, []*section{s}})
 	}
+	// the drum and the choir that follows it, together
+	follower := []*section{
+		{
+			name:   "The follower: a ball bounces on the conga drums and the choir answers it, denser with every hit (follow level on the density), brighter when the hit is bright (follow bright on the filter)",
+			cfg:    route(route(route(quick(bounce(knocks(conga, 240, 1, 4, 2, 7, 3, 9, 5, 12, 6, 10, 8, 14), 2, 0.8, 0.3)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelZ, 1, 0.3), 2, grains.ModModelY, 5, 0.5),
+			voices: 4, amp: 0.25, legato: 1.0,
+			notes:  notes(8, C4, C4),
+			params: map[string][]float64{"velocity": {1, 0.7}},
+			wrap: func(p *psalm.Psalm, synth psalm.Modular) psalm.Modular {
+				rec := grains.NewRecorder(2) // the drum is heard through a grain buffer called "drum", which passes the sound on
+				rec.SetName("drum")
+				rec.AddTo(p)
+				rec.In(synth)
+				return rec
+			},
+		},
+		{
+			name: "The follower: the choir that listens to the drum: its density follows how loud the drum is, its filter how bright",
+			cfg: route(route(route(quick(func() grains.Config {
+				cfg := grains.ChoirPad(choir, 60)
+				cfg.GrainSize, cfg.Spray, cfg.StereoSpread, cfg.Scan, cfg.Density = 300, 0.02, 0.6, 0, 5
+				cfg.Follow = "drum"
+				cfg.Filter, cfg.Cutoff, cfg.Resonance = grains.FilterLowpass, 1500, 0.2
+				return cfg
+			}()), 0, grains.ModFollowLevel, 6, 1), 1, grains.ModFollowBright, 5, 0.8), 2, grains.ModFollowLevel, 4, 0.8),
+			voices: 4, amp: 0.5, legato: 1.0,
+			notes: notes(16, A3),
+		},
+	}
 	// one of each attractor at the same time, every one on a sound of its own and a note of its own (the notes make an open chord)
 	five := []*section{
 		{name: "lorenz", cfg: rich(quick(attractor(grains.ChoirPad(choir, 60), grains.ModelLorenz, 0.9, 0.8, 0.25)), 0.6, 0.8, 0.5), voices: 2, amp: 0.4, legato: 1.0, notes: []note{single(A3, 12), single(0, 4)}, params: map[string][]float64{"velocity": {1}}},
@@ -428,6 +589,7 @@ func main() {
 		{name: "halvorsen", cfg: rich(quick(attractor(wave(2), grains.ModelHalvorsen, 1.0, 0.8, 0.25)), 0.6, 0.8, 0.5), voices: 2, amp: 0.16, legato: 1.0, notes: []note{single(0, 8), single(G3, 8)}, params: map[string][]float64{"velocity": {1}}},
 	}
 	five[4].cfg.Filter, five[4].cfg.Cutoff, five[4].cfg.GrainSize = grains.FilterLowpass, 1800, 300
+	parts = append(parts, part{"The follower: a ball bounces on the conga drums and the choir listens to the drum: its density follows how loud the drum is (follow level), its filter how bright (follow bright)", follower})
 	parts = append(parts, part{"All five attractors, one after another every two beats: the Lorenz on the choir, then the Rossler on the glass keys, the Aizawa on the chant, the Thomas on the sea and the Halvorsen on a saw wave, a chord that builds up, each on a note of its own, and goes away in the same order", five})
 	parts = append(parts, part{"All together: the four balls and the Lorenz attractor, each started at another moment", together})
 
