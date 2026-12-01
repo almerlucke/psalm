@@ -1,15 +1,14 @@
-// Spiritus: a piece for the Holy Spirit, light on its feet and playful, who hovered over the waters, came as a rushing wind and as tongues of fire, and
-// makes us dance. Everything that sounds is granular (the piano is the only instrument that is not, and its notes are followed by grains of it),
-// and the grains are driven by the models of the granular synth (a ball that bounces, an attractor, a process of bursts, oscillators that fall into
-// step, a cellular automaton): the **waters** (rain: a simulation of drops, after examples/granular/drops, sine blips that rise as they sound), the **gusts** (a cymbal in bursts that
-// make bursts: the wind), two **choirs** and the **crux** (the chants, clouds of short grains at the speed they were sung, that sing the chords), a
-// **dove** (a Lorenz attractor flying through the scale on a wave that morphs), **feet** (balls that are thrown and bounce on wooden tubes, conga
-// drums, a tabla and sleigh bells: a skipping roll that climbs the scale), **sparks** (the tongues of fire: bursts of plucks that flare at every
-// change of chord), **fireflies** (oscillators that fall into step), **play** (a groove that a cellular automaton makes), **heaven** (a rain of
-// plucks on the notes of the chords, after examples/granular/heavenly), **chimes**, a **piano** that has the tune (loose, not on the beat, with rolled chords that ring), a **flute** (a modelled one) that accompanies it, and the **keys** (grains of the piano that follow
-// its notes). D major at 96 bpm, six sections, about three and a half minutes: Hovering (the Spirit over the waters), Wind (a sound from heaven),
-// Fire (a tongue of fire on each of them), Tongues (every one in his own language: the chants of many places), Dance (the lift, a whole step to E major: from
-// glory to glory) and Amen.
+// Spiritus: a piece for the Holy Spirit, light on its feet and delicate, who hovered over the waters, came as a rushing wind and as tongues of fire, and
+// makes us dance. The sounds are all soft and clear, and tonal: no voices and nothing that is struck or rasps. Everything that sounds is granular (the piano and the
+// flute are the instruments that are not, and the piano's notes are followed by grains of it), and the grains are driven by the models of the granular
+// synth (a ball that bounces, an attractor, a process of bursts, oscillators that fall into step): the **waters** (rain: a simulation of drops, after
+// examples/granular/drops, sine blips that rise as they sound), a **dove** (a Lorenz attractor flying through the scale on a wave that morphs), **feet** (balls that
+// are thrown and bounce as soft plinks that climb the scale and stop before they are a buzz), **sparks** (the tongues of fire: bursts of plucks that flare at
+// every change of chord), **fireflies** (oscillators that fall into step), **heaven** (a rain of plucks on the notes of the chords, after
+// examples/granular/heavenly), **chimes**, a **piano** that has the tune (loose, not on the beat, with rolled chords that ring), a **flute** (a modelled one) that
+// accompanies it, and the **keys** (grains of the piano that follow its notes). D major at 96 bpm, six sections, about three and a half minutes: Hovering (the
+// Spirit over the waters), Wind, Fire (a tongue of fire on each of them), Tongues (the tune over other chords, and the road to E: an A and a B), Dance (the
+// lift, a whole step to E major: from glory to glory) and Amen.
 //
 // The scripts are in scripts/ (embedded); in the page double tap a script to read it and change it while
 // it plays (Ctrl+Enter takes it), the song's tiles play a section next.

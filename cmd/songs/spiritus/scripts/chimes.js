@@ -14,7 +14,7 @@ function trigger(ev) {
   if (!cfg || ev.step % 16 !== 0) return
   if (cfg.on && !cfg.on(song.bar)) return
   const lerp = (a, b) => a + (b - a) * song.progress
-  const root = song.section === "Dance" ? 64 : 62
+  const root = shared.keyNote()
   set({
     level: lerp(cfg.level[0], cfg.level[1]), density: cfg.density * shared.breathe(11, 0.6, 0.6), grainSize: 700, jitter: 0.9, window: 1, shape: 1, wave: 0, scan: 0,
     scale: "pentatonic", scaleRoot: root, stack: [0, 7, 12], stereoSpread: 1, spray: 0, pitchSeq: walk.take(32),

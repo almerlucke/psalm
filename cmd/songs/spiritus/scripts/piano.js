@@ -34,7 +34,7 @@ const queue = new Map() // tick -> notes [{ p, v, len }]
 shared.pianoLine = queue
 const put = (k, e) => queue.set(k, [...(queue.get(k) || []), e])
 function section(name) { cfg = plan[name]; last = null; set({ level: cfg ? cfg.gain : 12 }) }
-const keyTones = (lo, hi) => { const r = song.section === "Dance" ? 4 : 2, pcs = [0, 2, 4, 7, 9].map(x => (x + r) % 12), out = []; for (let p = lo; p <= hi; p++) if (pcs.includes(p % 12)) out.push(p); return out }
+const keyTones = (lo, hi) => { const r = shared.keyNote() % 12, pcs = [0, 2, 4, 7, 9].map(x => (x + r) % 12), out = []; for (let p = lo; p <= hi; p++) if (pcs.includes(p % 12)) out.push(p); return out }
 // the bar of the tune that is played in this bar of the song
 function barOfTune() {
   if (song.section === "Dance" && song.bar >= 16) return song.bar - 16 // the last eight bars begin the tune again

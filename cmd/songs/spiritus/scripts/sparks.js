@@ -16,15 +16,15 @@ function trigger(ev) {
   const c = shared.chordFor(song.section, song.bar)
   flare = lastChord !== null && c !== lastChord ? 1 : flare * 0.5
   lastChord = c
-  set({ level: lerp(cfg.level[0], cfg.level[1]) * (1 + 0.5 * flare), modelA: Math.min(0.95, cfg.a + 0.1 * flare) })
+  set({ level: lerp(cfg.level[0], cfg.level[1]) * (1 + 0.5 * flare), modelA: Math.min(0.95, cfg.a + 0.1 * flare), scaleRoot: shared.keyNote() })
   if (started) return
   started = true
-  const key = song.section === "Dance" ? 64 : 62
+  const key = shared.keyNote()
   set({
     source: 1, wave: 0, grainSize: 240, shape: 0.9, window: 0, scan: 0, spray: 0, stereoSpread: 0, octave: 0, filter: 0,
     scale: "pentatonic", scaleRoot: key,
     // events that make events (13): the time of the background and how many an event makes; the pitch from the golden sequence (13)
-    model: 13, modelTime: 0.9, modelA: cfg.a, modelB: 0.3, modelRhythm: 1, modelSpread: 0,
+    modelFloor: 0.05, model: 13, modelTime: 0.9, modelA: cfg.a, modelB: 0.3, modelRhythm: 1, modelSpread: 0,
     mod1Source: 13, mod1Dest: 1, mod1Amount: 1, mod2Source: 11, mod2Dest: 4, mod2Amount: 0.8, mod3Source: 10, mod3Dest: 3, mod3Amount: 1,
   })
   note(69, 0.8, (song.bars - song.bar) * 16 - 0.5)

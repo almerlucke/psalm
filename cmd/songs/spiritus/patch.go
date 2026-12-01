@@ -13,12 +13,6 @@ import (
 //go:embed scripts/harmony.js
 var harmonyScript string
 
-//go:embed scripts/chants.js
-var chantsScript string
-
-//go:embed scripts/choir.js
-var choirScript string
-
 //go:embed scripts/chimes.js
 var chimesScript string
 
@@ -33,12 +27,6 @@ var watersScript string
 
 //go:embed scripts/heaven.js
 var heavenScript string
-
-//go:embed scripts/crux.js
-var cruxScript string
-
-//go:embed scripts/gusts.js
-var gustsScript string
 
 //go:embed scripts/dove.js
 var doveScript string
@@ -102,12 +90,6 @@ func songText() string {
 	return strings.Join(parts, ", ")
 }
 
-// the chants, each with the pitch of its home note (shared.chants has the places where it rests on it)
-const chantSounds = `procedamus assets/sounds/chants/Gregorian_chant_-_Procedamus_in_pace_-_Cum_angelis_-_Psalm_24_(23)_(German-Polish_accent).wav 59.9
-factus assets/sounds/chants/Factus.est.repente.VII.Ton.wav 57.66
-johannes assets/sounds/chants/Johannes.Hymnus.wav 50.6
-crux assets/sounds/chants/Crux_fidelis_(Graduale_1974).wav 60.27`
-
 // patchIDs are the modules of the patch to look at: the scripts, and the parts that sound by name
 type patchIDs struct {
 	mixer   string
@@ -115,7 +97,7 @@ type patchIDs struct {
 	synths  map[string]string
 }
 
-// buildPatch makes the patch: the song, two scripts that hold the score and the chants, a clock of sixteenths into
+// buildPatch makes the patch: the song, a script that holds the score, a clock of sixteenths into
 // a script for each part, each a granular synth (or the piano, that plays into a grain buffer the keys listen to). The mixer
 // has a hall and an echo. Rendering turns the loop of the song off so it ends with the last
 // section. It returns the scripts, to look at what they say
@@ -144,7 +126,6 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	pt.Tempo().Set(tempo)
 	song := add("song", "", 20, 20)
 	score := add("script", "", 20, 140) // the score and the chants first, so they have put their lists in `shared` before the others ask
-	chants := add("script", "", 20, 260)
 	clock := add("clock", "", 20, 380)
 	type part struct {
 		name, code   string
@@ -155,10 +136,6 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	// the parts: granular synths (a script each), and the piano, which is not granular and plays into a grain buffer for the keys
 	parts := []*part{
 		{name: "waters", code: watersScript, kind: "grains", preset: "frozenDrone"},
-		{name: "gusts", code: gustsScript, kind: "grains", preset: "frozenDrone"},
-		{name: "low", code: "const ROLE = \"low\"\n" + choirScript, kind: "grains", preset: "choirPad"},
-		{name: "high", code: "const ROLE = \"high\"\n" + choirScript, kind: "grains", preset: "choirPad"},
-		{name: "crux", code: cruxScript, kind: "grains", preset: "choirPad"},
 		{name: "heaven", code: heavenScript, kind: "grains", preset: "glassKeys"},
 		{name: "chimes", code: chimesScript, kind: "grains", preset: "glassKeys"},
 		{name: "dove", code: doveScript, kind: "grains", preset: "glassKeys"},
@@ -193,8 +170,7 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 	}
 	text(song, "sections", songText())
 	text(score, "code", harmonyScript)
-	text(chants, "code", chantsScript)
-	ids = patchIDs{mixer: mixer, scripts: []string{score, chants}, synths: map[string]string{}}
+	ids = patchIDs{mixer: mixer, scripts: []string{score}, synths: map[string]string{}}
 	for _, s := range parts {
 		text(s.script, "code", s.code)
 		connect(patcher.Cable{From: clock, To: s.script})
@@ -203,8 +179,8 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 		ids.synths[s.name] = s.mod
 	}
 	// every part to a channel of the mixer, in the order of the list; the piano is heard through its grain buffer (the buffer passes the sound on)
-	for i, name := range []string{"waters", "gusts", "low", "high", "crux", "heaven", "chimes", "dove", "feet", "sparks", "fireflies"} {
-		connect(patcher.Cable{From: ids.synths[name], To: mixer, In: i})
+	for name, in := range map[string]int{"waters": 0, "heaven": 5, "chimes": 6, "dove": 7, "feet": 8, "sparks": 9, "fireflies": 10} {
+		connect(patcher.Cable{From: ids.synths[name], To: mixer, In: in})
 	}
 	connect(patcher.Cable{From: bufs[0], To: mixer, In: 11})
 	connect(patcher.Cable{From: ids.synths["keys"], To: mixer, In: 12})
@@ -218,11 +194,6 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 		return patchIDs{}, err
 	}
 	// the sounds of the parts: what each plays (source: 0 a recording, 1 a wave, 2 a grain buffer) and the shape of a note
-	text(ids.synths["gusts"], "sounds", "sea assets/sounds/various/mixkit-gentle-sea-wave-1204.wav 60")
-	text(ids.synths["low"], "sounds", chantSounds)
-	text(ids.synths["high"], "sounds", chantSounds)
-	text(ids.synths["crux"], "sounds", chantSounds)
-	text(ids.synths["feet"], "sounds", "tubes assets/sounds/various/wooden-tubes-32138.wav 60\nconga assets/sounds/various/conga-drums-100-bpm-99620.wav 60\ntabla assets/sounds/various/tabla_loop_4bars_90bpm-86005.wav 60")
 	text(ids.synths["keys"], "buffer", "piano")
 	set := func(name string, m map[string]float64) { pt.SettingsOf(ids.synths[name]).Apply(m) }
 	slow := map[string]float64{"ampDecay": 300, "ampSustain": 1}
@@ -234,24 +205,16 @@ func buildPatch(pt *patcher.Patcher, once bool) (ids patchIDs, err error) {
 		return m
 	}
 	set("waters", with(map[string]float64{"source": 1, "wave": 0, "ampAttack": 4, "ampRelease": 600}))
-	set("gusts", with(map[string]float64{"source": 0, "ampAttack": 400, "ampRelease": 3000}))
-	set("low", with(map[string]float64{"source": 0, "ampAttack": 800, "ampRelease": 3000, "jitter": 0.5, "stereoSpread": 0.9, "window": 0, "reverse": 0}))
-	set("high", with(map[string]float64{"source": 0, "ampAttack": 1000, "ampRelease": 3000, "jitter": 0.5, "stereoSpread": 1, "window": 0, "reverse": 0}))
-	set("crux", with(map[string]float64{"source": 0, "ampAttack": 1500, "ampRelease": 3000}))
 	set("heaven", with(map[string]float64{"source": 1, "wave": 0, "ampAttack": 3, "ampRelease": 1200}))
 	set("chimes", with(map[string]float64{"source": 1, "wave": 0, "ampAttack": 3, "ampRelease": 1200}))
 	set("dove", with(map[string]float64{"source": 1, "wave": 4, "ampAttack": 30, "ampRelease": 1500}))
-	set("feet", with(map[string]float64{"source": 0, "ampAttack": 5, "ampRelease": 600}))
+	set("feet", with(map[string]float64{"source": 1, "wave": 0, "ampAttack": 3, "ampRelease": 900}))
 	set("sparks", with(map[string]float64{"source": 1, "wave": 0, "ampAttack": 3, "ampRelease": 800}))
 	set("fireflies", with(map[string]float64{"source": 1, "wave": 0, "ampAttack": 5, "ampRelease": 800}))
 	set("keys", with(map[string]float64{"source": 2, "ampAttack": 20, "ampRelease": 1500, "window": 1}))
 	// the mix: a channel for each part (the sends: A the hall, B the echo of two seconds)
 	pt.SettingsOf(mixer).Apply(map[string]float64{
 		"level1": 0.8, "pan1": -0.25, "sendA1": 0.4, // waters
-		"level2": 2.0, "pan2": 0.25, "sendA2": 0.4, // gusts
-		"level3": 0.8, "pan3": -0.15, "sendA3": 0.3, // low choir
-		"level4": 1.25, "pan4": 0.15, "sendA4": 0.3, // high choir
-		"level5": 2.0, "pan5": 0, "sendA5": 0.3, // crux
 		"level6": 0.63, "pan6": 0.1, "sendA6": 0.5, "sendB6": 0.6, // heaven
 		"level7": 0.5, "pan7": -0.1, "sendA7": 0.5, "sendB7": 0.4, // chimes
 		"level8": 1.4, "pan8": 0, "sendA8": 0.4, // dove

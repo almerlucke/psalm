@@ -6,10 +6,13 @@ const progs = {
   Hovering: [["Dsus2", 4], ["Gmaj7/D", 2], ["Dsus2", 2]],
   Wind:     [["Dsus2", 3], ["Gmaj9", 3], ["Asus4", 3], ["A", 3]],
   Fire:     [["D", 4], ["A", 4], ["Bm7", 4], ["G", 4]],
-  Tongues:  [["G", 2], ["D/F#", 2], ["Em7", 2], ["Asus4", 1], ["A", 1]],
+  // the second half of the Tongues leads to E: the A is the IV of E, the B the V, so the lift of the Dance is a step on a road and not a jump
+  Tongues:  [["G", 2], ["D/F#", 2], ["Em7", 2], ["Asus4", 1], ["A", 1], ["G", 2], ["D/F#", 2], ["A", 2], ["Bsus4", 1], ["B", 1]],
   Dance:    [["E", 4], ["B", 4], ["C#m7", 4], ["A", 4], ["E", 4], ["Bsus4", 2], ["B", 2]],
   Amen:     [["A", 2], ["D", 4], ["Dadd9", 2]],
 }
+// the key: D, and E from the last two bars of the Tongues on (where the chord is the B, the V of E) and in the Dance: the scripts ask for it
+shared.keyNote = () => (song.section === "Dance" || (song.section === "Tongues" && song.bar >= 14)) ? 64 : 62
 const perBar = {}
 for (const [name, list] of Object.entries(progs)) {
   perBar[name] = list.flatMap(([symbol, bars]) => Array(bars).fill(symbol)).map(chord)
