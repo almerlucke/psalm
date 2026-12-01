@@ -193,6 +193,16 @@ func main() {
 		cfg = route(cfg, 2, grains.ModModelZ, 5, cutoff)
 		return route(cfg, 3, grains.ModModelX, 3, 1)
 	}
+	// thrown sends the outputs of a ball to the sound the way the attractors do: z (how far the throw is) climbs the pitch up the pentatonic scale, y (how hard
+	// it hits) opens a lowpass and sets the level, x (where it is) the pan
+	thrown := func(cfg grains.Config, pitch, bright, level float64) grains.Config {
+		cfg.Scale, cfg.ScaleRoot = grains.ScaleNamed("pentatonic"), 0
+		cfg.Filter, cfg.Cutoff, cfg.Resonance = grains.FilterLowpass, 2500, 0.2
+		cfg = route(cfg, 0, grains.ModModelZ, 1, pitch)
+		cfg = route(cfg, 1, grains.ModModelY, 5, bright)
+		cfg = route(cfg, 2, grains.ModModelY, 4, level)
+		return route(cfg, 3, grains.ModModelX, 3, 0.9)
+	}
 	// a quick amp envelope: an impact has no attack
 	quick := func(cfg grains.Config) grains.Config {
 		cfg.AmpEnv.AttackDuration = 5
@@ -206,47 +216,47 @@ func main() {
 	sections := []*section{
 		{
 			name: "A ball on wooden tubes: thrown twice, the knocks speed up to a roll, and the ball goes from one side to the other (model x on the pan)",
-			cfg: route(quick(bounce(func() grains.Config {
+			cfg: thrown(quick(bounce(func() grains.Config {
 				cfg := grains.Stutter(tubes, 60)
 				// every impact plays another knock of the recording (cut at its onsets), one after the other round and round
 				cfg.Slices, cfg.Position, cfg.GrainSize, cfg.Spray, cfg.Scan, cfg.StereoSpread = 1, 0, 160, 0, 0, 0
 				cfg.Streams.Slice = func() grains.Stream { return grains.Seq(1, 3, 2, 5, 4, 6, 3, 7) }
 				return cfg
-			}(), 2, 0.75, 0.45)), 0, grains.ModModelX, 3, 1),
-			voices: 4, amp: 0.5, legato: 1.0,
+			}(), 2, 0.75, 0.45)), 0.5, 1, 0.5),
+			voices: 4, amp: 0.6, legato: 1.0,
 			notes:  notes(8, C4, C4),
 			params: map[string][]float64{"velocity": {1, 0.6}},
 		},
 		{
 			name: "A ball on glass keys: every impact a little higher as the ball settles (model z on the pitch), and the soft ones softer (model y on the level)",
-			cfg: route(route(route(quick(bounce(func() grains.Config {
+			cfg: thrown(quick(bounce(func() grains.Config {
 				cfg := grains.GlassKeys(keys, 60)
 				cfg.Position, cfg.Scan, cfg.GrainSize, cfg.Spray, cfg.StereoSpread = 0.03, 0, 120, 0.02, 0 // the swirl sounds in its first part: no scan
 				return cfg
-			}(), 2, 0.78, 0.3)), 0, grains.ModModelZ, 1, 0.75), 1, grains.ModModelY, 4, 0.9), 2, grains.ModModelX, 3, 0.8),
+			}(), 2, 0.78, 0.3)), 0.75, 1, 0.9),
 			voices: 4, amp: 0.5, legato: 1.0,
 			notes:  notes(8, A3, E4),
 			params: map[string][]float64{"velocity": {1, 0.8}},
 		},
 		{
 			name: "A heavy ball on the chant: a long slow bounce, each impact a piece of the voice, the hard ones loud (model y on the level)",
-			cfg: route(route(quick(bounce(func() grains.Config {
+			cfg: thrown(quick(bounce(func() grains.Config {
 				cfg := grains.FrozenDrone(chant, 60)
 				cfg.GrainSize, cfg.Spray, cfg.Scan, cfg.StereoSpread = 450, 0.4, 0.4, 0
 				return cfg
-			}(), 3, 0.85, 0.25)), 0, grains.ModModelY, 4, 0.9), 1, grains.ModModelX, 3, 0.7),
+			}(), 3, 0.85, 0.25)), 0.4, 1, 0.9),
 			voices: 4, amp: 0.45, legato: 1.0,
 			notes:  notes(8, G3, G3),
 			params: map[string][]float64{"velocity": {1, 0.5}},
 		},
 		{
 			name: "A light ball on the sea: drops, a fast bounce that goes on and on, and the grains get shorter and rise towards the rest (model z on the pitch)",
-			cfg: route(route(quick(bounce(func() grains.Config {
+			cfg: thrown(quick(bounce(func() grains.Config {
 				cfg := grains.Texture(sea, 60)
 				cfg.GrainSize, cfg.Spray, cfg.StereoSpread = 35, 0.4, 0
 				return cfg
-			}(), 1.2, 0.9, 0.7)), 0, grains.ModModelZ, 1, 0.5), 1, grains.ModModelX, 3, 1),
-			voices: 4, amp: 0.35, legato: 1.0,
+			}(), 1.2, 0.9, 0.7)), 0.5, 1, 0.3),
+			voices: 4, amp: 0.3, legato: 1.0,
 			notes:  notes(8, C4, C4),
 			params: map[string][]float64{"velocity": {1, 0.7}},
 		},
@@ -285,6 +295,43 @@ func main() {
 			params: map[string][]float64{"velocity": {1, 0.7}},
 		},
 		{
+			name: "The ball on a wave that morphs: the hard hits are saw and square, the soft ones sine (model y on the position in the morph), and every impact is higher in the scale as it settles",
+			cfg: route(route(route(route(quick(bounce(func() grains.Config {
+				cfg := wave(4)
+				cfg.GrainSize, cfg.Shape, cfg.Position = 260, 0.6, 0
+				cfg.Filter, cfg.Cutoff, cfg.Resonance = grains.FilterLowpass, 3500, 0.25
+				return cfg
+			}(), 2.4, 0.8, 0.5)), 0, grains.ModModelZ, 1, 1), 1, grains.ModModelY, 0, 1), 2, grains.ModModelY, 4, 0.7), 3, grains.ModModelX, 3, 0.9),
+			voices: 4, amp: 0.7, legato: 1.0,
+			notes:  notes(8, C4, G3),
+			params: map[string][]float64{"velocity": {1, 0.7}},
+		},
+		{
+			name: "A flock of balls on sines: six notes at once, each ball its own (modelSpread), bells that climb the scale at their own times",
+			cfg: thrown(quick(bounce(func() grains.Config {
+				cfg := wave(0)
+				cfg.GrainSize, cfg.Shape = 300, 0.9
+				cfg.ModelSpread = 0.8
+				return cfg
+			}(), 2.2, 0.8, 0.45)), 0.5, 1, 0.8),
+			voices: 8, amp: 0.24, legato: 1.0,
+			notes: chordNotes(8,
+				[]float64{A3, C4, D4, E4, G4, A4}, []float64{G3, A3, C4, D4, E4, G4},
+			),
+			params: map[string][]float64{"velocity": {1, 0.8}},
+		},
+		{
+			name: "The four waves, a throw for each, four seconds: sine, triangle, saw and square, the ball speeding up to a buzz on each",
+			cfg: thrown(quick(bounce(func() grains.Config {
+				cfg := wave(0)
+				cfg.GrainSize, cfg.Shape = 220, 0.7
+				return cfg
+			}(), 1.1, 0.7, 0.5)), 0.7, 1, 0.6),
+			voices: 4, amp: 0.5, legato: 1.0,
+			notes:  notes(4, A3, E4, A3, E4),
+			params: map[string][]float64{"wave": {0, 1, 2, 3}},
+		},
+		{
 			name: "The Lorenz attractor on a wave that morphs: the pitch wanders from note to note of the scale (model x), the wave goes from a sine to a saw and a square and back (model y: the position in the morph), the filter opens as the path rises (model z)",
 			cfg: route(route(route(quick(attractor(func() grains.Config {
 				cfg := wave(4)
@@ -309,12 +356,12 @@ func main() {
 		},
 		{
 			name: "A flock of balls on the glass keys: six notes at once, every one a ball of its own (modelSpread: a little different in time, bounce and start), flying from side to side",
-			cfg: route(route(quick(bounce(func() grains.Config {
+			cfg: thrown(quick(bounce(func() grains.Config {
 				cfg := grains.GlassKeys(keys, 60)
 				cfg.Position, cfg.Scan, cfg.GrainSize, cfg.Spray, cfg.StereoSpread = 0.03, 0, 110, 0.02, 0
 				cfg.ModelSpread = 0.8
 				return cfg
-			}(), 2, 0.8, 0.45)), 0, grains.ModModelX, 3, 1), 1, grains.ModModelY, 4, 0.8),
+			}(), 2, 0.8, 0.45)), 0.4, 1, 0.8),
 			voices: 8, amp: 0.14, legato: 1.0,
 			notes: chordNotes(8,
 				[]float64{A3, C4, D4, E4, G4, A4}, []float64{G3, A3, C4, D4, E4, G4},
