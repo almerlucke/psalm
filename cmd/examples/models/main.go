@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/almerlucke/genny/sequence"
 	"github.com/almerlucke/genny/template"
@@ -27,6 +28,8 @@ import (
 //	go run ./cmd/examples/models
 //	go run ./cmd/examples/models -section 5              play only one section (the numbers are printed at the start), round and round
 //	go run ./cmd/examples/models -render models.wav      render the tour once to a file
+//
+// While it plays, every section that begins is printed with its time in the tour.
 
 const sectionBeats = 16.0 // 4 bars
 
@@ -432,11 +435,14 @@ func main() {
 	for i, pt := range parts {
 		fmt.Printf("%3d  %6.1fs  %s\n", i+1, float64(i)*sectionSec, pt.name)
 	}
+	listed := len(parts)
+	first := 1 // the number of the first part that plays (of the list above)
 	if *only != 0 {
 		if *only < 1 || *only > len(parts) {
 			log.Fatalf("-section %d: a number from 1 to %d", *only, len(parts))
 		}
 		parts = parts[*only-1 : *only]
+		first = *only
 		fmt.Printf("playing only section %d, round and round\n", *only)
 	}
 	total := len(parts)
@@ -462,5 +468,23 @@ func main() {
 		fmt.Printf("rendered %.0f s to %s: peak %.1f dB, rms %.1f dB\n", stats.Seconds, *renderTo, stats.Peak, stats.RMS)
 		return
 	}
+	// where we are: the section that begins is printed (the tour is a loop of sections of the same length; the time is that of the clock of the
+	// program, the sound is a little after it, by the buffer of the sound card)
+	clock := func(sec float64) string { return fmt.Sprintf("%d:%02d", int(sec)/60, int(sec)%60) } // the time in the tour
+	go func() {
+		start := time.Now()
+		last := -1
+		for range time.Tick(50 * time.Millisecond) {
+			el := time.Since(start).Seconds()
+			n := int(el / sectionSec)
+			if n == last {
+				continue
+			}
+			last = n
+			round := n / len(parts)
+			i := n % len(parts)
+			fmt.Printf("%s  >> section %d of %d, %s%s\n", clock(float64(i)*sectionSec), first+i, listed, parts[i].name, map[bool]string{true: fmt.Sprintf("  (round %d)", round+1), false: ""}[round > 0])
+		}
+	}()
 	_ = p.Listen()
 }
