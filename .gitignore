@@ -57,6 +57,9 @@ setlist-midi.json
 # the assets (sounds, impulse responses, wavetables, midi, dx7 banks, sample libraries) live in the private repository psalm-assets, next to this one; assets here is a link to it (ln -s ../psalm-assets assets)
 assets
 
+# the songs and sounds of the games (Faith Bound) live in the repository psalm-songs, next to this one; songs here is a link to it (ln -s ../psalm-songs songs), and its code builds as part of this module (go run ./songs/faithbound)
+/songs
+
 # renders in the root of the repository
 /*.wav
 
