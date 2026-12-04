@@ -120,3 +120,23 @@ fmt.Println(m) // peak -3.1 dB  rms -18.0 dB  integrated -16.2 LUFS  short-term 
 
 `meter.NewLoudness(sampleRate)` is the loudness meter on its own, fed with `Add(left, right)`. The
 mixer master has one too: `mix.Master().Loudness()`, and `mix.Meters()` reports it.
+
+## Mastering a render
+
+`cmd/master` masters a finished WAV file offline: a multiband compressor (four bands over Linkwitz-Riley crossovers, each with its own compression, saturation and
+width), a bus compressor over the sum, a tone stage in front, and a limiter that looks ahead for the true peak. It aims at a loudness (BS.1770-4, found by trying: a
+few passes until the file measures what the preset asks), and the thresholds are relative to the average level of each band, measured first, so a preset does the same to
+a quiet file and a loud one.
+
+```
+go run ./cmd/master -list                                    the presets
+go run ./cmd/master -analyze song.wav                        loudness, range, true peak, the level of the bands
+go run ./cmd/master -preset streaming song.wav               writes song-streaming.wav next to it
+go run ./cmd/master -all -dir mastered -match -14 song.wav   every preset, all at -14 LUFS, to compare
+go run ./cmd/master -preset loud -target -10 -ceiling -0.5 song.wav
+```
+
+The presets are for where it will be heard (`streaming`, `streaming-quiet`, `loud`, `club`, `cd`, `broadcast`, `broadcast-us`, `podcast`, `voice`, `game-music`, `game-sfx`,
+`game-ambience`, `underscore`, `dynamic`, `small-speakers`, `vinyl-safe`) and for the character it is given at the loudness of the input (`glue`, `warm`, `open`, `punch`,
+`tight-bass`, `tame`, `wide`, `mono`, `safe`). `-amount` scales the compression of a preset (0 none, 1.5 half again). A file that loops (its `smpl` chunk has a loop that
+spans it) is mastered as a ring, so the seam stays whole, and the loop points are written back.

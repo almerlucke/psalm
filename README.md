@@ -59,7 +59,8 @@ file (`p.ToSoundFile`, or `render.ToFile` for a whole arrangement, with reverb t
   web page, and a visual patcher.
 - **Hosting** CLAP and VST3 plugins (a prototype).
 - **Rendering**: offline, faster than real time, repeatable (`psalm.Seed`), with a profile per
-  module and a meter for peak, RMS and LUFS.
+  module and a meter for peak, RMS and LUFS. `cmd/master` masters a finished render (a multiband
+  compressor, a loudness target and a true peak limiter, with presets).
 
 The songs in `cmd/songs` are complete pieces made with it; `cmd/examples` has a small program for
 almost every module. Both play live and render to a file:
