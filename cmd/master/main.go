@@ -16,6 +16,7 @@
 //	go run ./cmd/master -preset glue -dir mastered a.wav b.wav     several files into a folder
 //	go run ./cmd/master -all -dir mastered song.wav                every preset of the list, to compare (-match -14 brings them all to one loudness)
 //	go run ./cmd/master -preset loud -target -10 -ceiling -0.5 song.wav       what a preset says, said otherwise
+//	go run ./cmd/master -preset safe -peak -1 sfx.wav              a peak normalize: one gain, the true peak at -1 dBTP, nothing else touched (any preset can be peak normalized: it replaces the loudness target and the limiter)
 package main
 
 import (
@@ -38,6 +39,7 @@ func main() {
 	targetFlag := flag.Float64("target", 0, "LUFS to go for, instead of the preset's (the loudest 300 ms for the presets that measure so)")
 	match := flag.Float64("match", 0, "with -all: LUFS every preset goes for (to hear them at the same loudness)")
 	ceilingFlag := flag.Float64("ceiling", -1, "dBTP the true peak is kept under, instead of the preset's")
+	peakFlag := flag.Float64("peak", -1, "peak normalize: one gain that brings the true peak to this many dBTP; no loudness target and no limiter (with the safe preset nothing else is touched)")
 	amount := flag.Float64("amount", 1, "how much of the compression: 1 is the preset, 0 none, 1.5 half again")
 	loop := flag.String("loop", "auto", "a file that loops is mastered as a ring: auto (when its smpl chunk has a loop that spans it), on, off")
 	bits := flag.Int("bits", 0, "bits of the file written: 16 (dithered), 24, 32 (float); 0 is the preset's")
@@ -68,6 +70,9 @@ func main() {
 	flag.Visit(func(f *flag.Flag) { set[f.Name] = true })
 	if set["target"] {
 		opts.Target = targetFlag
+	}
+	if set["peak"] {
+		opts.Peak = peakFlag
 	}
 	if set["ceiling"] {
 		opts.Ceiling = ceilingFlag
@@ -166,6 +171,12 @@ func printAnalysis(path string, a *Audio) {
 }
 
 func printReport(in, out string, p Preset, r Report) {
+	if r.Peaked {
+		fmt.Printf("%s -> %s   [%s%s, peak normalized to %.1f dBTP]\n", in, out, p.Name, map[bool]string{true: ", as a loop", false: ""}[r.Loop], r.Target)
+		fmt.Printf("  loudness %6.1f -> %6.1f LUFS   range %.1f -> %.1f LU   true peak %5.1f -> %5.1f dBTP   gain %+.1f dB   %d bit\n",
+			r.In.Integrated, r.Out.Integrated, r.In.Range, r.Out.Range, r.In.TruePeak, r.Out.TruePeak, r.Gain, r.Bits)
+		return
+	}
 	unit := "LUFS"
 	if r.Measure == "short" {
 		unit = "LUFS (loudest 300 ms)"

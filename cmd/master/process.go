@@ -9,6 +9,7 @@ import (
 type Options struct {
 	Target  *float64 // LUFS, instead of the preset's
 	Ceiling *float64 // dBTP, instead of the preset's
+	Peak    *float64 // dBTP: a peak normalize, one gain that brings the true peak to this (no loudness target, no limiter: it replaces them)
 	Amount  float64  // how much of the compression: 1 is the preset, 0 none, 1.5 half again (the ratios are scaled)
 	Loop    string   // "auto", "on" or "off": a sound that loops is mastered as a ring, so the seam stays whole
 	Bits    int      // of the file written, 0 is the preset's
@@ -57,6 +58,7 @@ type Report struct {
 	Measure string
 	Reached bool // the loudness is on the target (within 0.2 LU): when it is not, the ceiling does not let it go any louder
 	Passes  int
+	Peaked  bool // normalized to a peak, not to a loudness
 	Loop    bool
 	Bits    int
 }
@@ -228,25 +230,40 @@ func Master(a *Audio, p Preset, opt Options) (*Audio, Report, error) {
 		reduction := limit(ch, ceiling, p.Lookahead, p.LimRelease, sr)
 		return ch, measure(ch), reduction
 	}
-	g := rep.Target - measure([][]float64{l, r})
 	var out [][]float64
-	var got, lim float64
-	prevG, prevGot := math.NaN(), math.NaN()
-	for rep.Passes = 1; rep.Passes <= 8; rep.Passes++ {
-		out, got, lim = try(g)
-		err := rep.Target - got
-		if math.Abs(err) < 0.05 {
-			break
+	var g, got, lim float64
+	if opt.Peak != nil {
+		// a peak normalize: one gain, found by measuring the true peak of the sound (the middle of it, for a loop), and no limiter: nothing is over the peak by construction
+		rep.Peaked, rep.Target, rep.Passes = true, *opt.Peak, 1
+		if tp := maxOf(truePeaks(middle([][]float64{l, r}))); tp > 0 {
+			g = *opt.Peak - db(tp)
 		}
-		// the limiter holds the loudness: when more gain does not make it louder, this is as loud as it goes
-		if !math.IsNaN(prevG) && g > prevG && got-prevGot < 0.25*(g-prevG) && err > 0 {
-			break
+		k := math.Pow(10, g/20)
+		out = [][]float64{make([]float64, n), make([]float64, n)}
+		for t := range n {
+			out[0][t], out[1][t] = l[t]*k, r[t]*k
 		}
-		prevG, prevGot = g, got
-		g += err
+		rep.Gain, rep.Reached = g, true
+	} else {
+		g = rep.Target - measure([][]float64{l, r})
+		prevG, prevGot := math.NaN(), math.NaN()
+		for rep.Passes = 1; rep.Passes <= 8; rep.Passes++ {
+			out, got, lim = try(g)
+			err := rep.Target - got
+			if math.Abs(err) < 0.05 {
+				break
+			}
+			// the limiter holds the loudness: when more gain does not make it louder, this is as loud as it goes
+			if !math.IsNaN(prevG) && g > prevG && got-prevGot < 0.25*(g-prevG) && err > 0 {
+				break
+			}
+			prevG, prevGot = g, got
+			g += err
+		}
+		rep.Gain, rep.Limiter = g, lim
+		rep.Reached = math.Abs(rep.Target-got) < 0.2
+
 	}
-	rep.Gain, rep.Limiter = g, lim
-	rep.Reached = math.Abs(rep.Target-got) < 0.2
 
 	res := &Audio{Rate: a.Rate, Smpl: a.Smpl}
 	chs := 2

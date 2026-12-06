@@ -324,3 +324,38 @@ func TestAutoIsAPreset(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// a peak normalize brings the true peak to the level asked, with one gain and nothing over it; with the safe preset the shape of the sound is untouched
+func TestPeakNormalize(t *testing.T) {
+	a := music(32000, 8)
+	for _, peak := range []float64{-1, -3, -0.2} {
+		p, _ := find("safe")
+		res, rep, err := Master(a, p, Options{Amount: 1, Peak: &peak})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tp := db(maxOf(truePeaks(res.Ch))); math.Abs(tp-peak) > 0.01 {
+			t.Errorf("peak %.1f: the true peak is %.3f", peak, tp)
+		}
+		if !rep.Peaked || rep.Limiter != 0 {
+			t.Errorf("peak %.1f: peaked %v, limiter %.1f", peak, rep.Peaked, rep.Limiter)
+		}
+		// one gain: every sample is the input times the same number
+		k := res.Ch[0][1000] / a.Ch[0][1000]
+		for i := 0; i < a.Frames(); i += 211 {
+			if a.Ch[0][i] != 0 && math.Abs(res.Ch[0][i]/a.Ch[0][i]-k) > 1e-9 {
+				t.Fatalf("peak %.1f: the gain at sample %d is %v, it was %v", peak, i, res.Ch[0][i]/a.Ch[0][i], k)
+			}
+		}
+	}
+	// a preset that compresses is normalized as well, and it does not reach for its loudness
+	peak := -1.0
+	p, _ := find("loud")
+	res, rep, err := Master(a, p, Options{Amount: 1, Peak: &peak})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tp := db(maxOf(truePeaks(res.Ch))); math.Abs(tp+1) > 0.01 || math.Abs(rep.Out.Integrated-p.Target) < 0.5 {
+		t.Errorf("loud with a peak: true peak %.3f, loudness %.1f (the target is %.1f)", tp, rep.Out.Integrated, p.Target)
+	}
+}

@@ -136,6 +136,7 @@ go run ./cmd/master -preset auto song.wav                    masters it with the
 go run ./cmd/master -preset streaming song.wav               writes song-streaming.wav next to it
 go run ./cmd/master -all -dir mastered -match -14 song.wav   every preset, all at -14 LUFS, to compare
 go run ./cmd/master -preset loud -target -10 -ceiling -0.5 song.wav
+go run ./cmd/master -preset safe -peak -1 effect.wav              a peak normalize: one gain, the true peak at -1 dBTP, nothing else touched
 ```
 
 `-suggest` measures a file (its length and whether it loops, the loudness, the range and the crest, where the energy is in seven bands, how wide the stereo image is and
@@ -145,5 +146,7 @@ what a file is, so it can take a loop that has no loop chunk for a piece (`-loop
 
 The presets are for where it will be heard (`streaming`, `streaming-quiet`, `loud`, `club`, `cd`, `broadcast`, `broadcast-us`, `podcast`, `voice`, `game-music`, `game-sfx`,
 `game-ambience`, `underscore`, `dynamic`, `small-speakers`, `vinyl-safe`) and for the character it is given at the loudness of the input (`glue`, `warm`, `open`, `punch`,
-`tight-bass`, `tame`, `wide`, `mono`, `safe`). `-amount` scales the compression of a preset (0 none, 1.5 half again). A file that loops (its `smpl` chunk has a loop that
+`tight-bass`, `tame`, `wide`, `mono`, `safe`). `-peak` is a peak normalize instead of a loudness: one gain that brings the true peak (not the sample peak) to the level asked, no loudness target and no limiter, with any preset (with `safe`
+nothing else is touched). It suits assets that are mixed later (sound effects, samples, stems), not a way to set how loud something is: one stray transient decides the gain, and two files at the
+same peak can differ by 10 dB in loudness. `-amount` scales the compression of a preset (0 none, 1.5 half again). A file that loops (its `smpl` chunk has a loop that
 spans it) is mastered as a ring, so the seam stays whole, and the loop points are written back.
