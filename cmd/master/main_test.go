@@ -230,3 +230,97 @@ func TestPresetsAreWhole(t *testing.T) {
 		}
 	}
 }
+
+// a sound of a length and a character, for the suggestions
+func tone(rate int, seconds float64, f func(t float64) (l, r float64)) *Audio {
+	n := int(seconds * float64(rate))
+	l, r := make([]float64, n), make([]float64, n)
+	for i := range n {
+		l[i], r[i] = f(float64(i) / float64(rate))
+	}
+	return &Audio{Rate: rate, Ch: [][]float64{l, r}, Float: true, Bits: 32}
+}
+
+func topOf(t *testing.T, a *Audio) (string, []Suggestion, []Suggestion) {
+	t.Helper()
+	p, c := Suggest(Analyze(a))
+	return p[0].Preset, p, c
+}
+
+func has(list []Suggestion, preset string) bool {
+	for _, s := range list {
+		if s.Preset == preset {
+			return true
+		}
+	}
+	return false
+}
+
+// the suggestions: what a file is by its length, its loop and its sound decides which preset comes first
+func TestSuggestions(t *testing.T) {
+	const rate = 32000
+	// a short knock
+	knock := tone(rate, 0.2, func(t float64) (float64, float64) {
+		v := 0.5 * math.Exp(-t*40) * math.Sin(2*math.Pi*900*t)
+		return v, v
+	})
+	if top, _, _ := topOf(t, knock); top != "game-sfx" {
+		t.Errorf("a knock of 0.2 s: %s", top)
+	}
+	// a piece of music that loops (a loop in the smpl chunk that spans it)
+	loop := music(rate, 20)
+	loop.Smpl = make([]byte, 60)
+	loop.Smpl[28] = 1
+	end := loop.Frames() - 1
+	loop.Smpl[36+12], loop.Smpl[36+13], loop.Smpl[36+14] = byte(end), byte(end>>8), byte(end>>16)
+	if top, _, _ := topOf(t, loop); top != "game-music" && top != "game-ambience" {
+		t.Errorf("a loop: %s", top)
+	}
+	// a piece of music of some length
+	if top, _, _ := topOf(t, music(rate, 30)); top != "streaming" && top != "dynamic" {
+		t.Errorf("a piece of music: %s", top)
+	}
+	// a voice: one image, the energy of the voice's range, words with pauses between
+	voice := tone(rate, 20, func(t float64) (float64, float64) {
+		gate := 0.0
+		if math.Mod(t, 2) < 1.4 {
+			gate = 1
+		}
+		v := gate * 0.3 * (0.6 + 0.4*math.Sin(2*math.Pi*4*t)) * (math.Sin(2*math.Pi*180*t) + 0.5*math.Sin(2*math.Pi*360*t) + 0.3*math.Sin(2*math.Pi*540*t))
+		return v, v
+	})
+	if _, p, _ := topOf(t, voice); !has(p[:2], "podcast") && !has(p[:2], "voice") {
+		t.Errorf("a voice: %v", p[0])
+	}
+	// a master that is loud already and clipped
+	hot := tone(rate, 20, func(t float64) (float64, float64) {
+		v := math.Max(-0.97, math.Min(0.97, 4*math.Sin(2*math.Pi*220*t)*math.Sin(2*math.Pi*3*t+1)+2*math.Sin(2*math.Pi*1700*t)))
+		return v, 0.9 * v
+	})
+	if top, _, _ := topOf(t, hot); top != "safe" {
+		t.Errorf("a loud master: %s", top)
+	}
+	// rumble: a lot of energy under 40 Hz is named in what the sound needs
+	rumble := tone(rate, 20, func(t float64) (float64, float64) {
+		v := 0.5*math.Sin(2*math.Pi*30*t) + 0.05*math.Sin(2*math.Pi*500*t)
+		return v, v
+	})
+	if _, _, c := topOf(t, rumble); !has(c, "tight-bass") {
+		t.Errorf("rumble: %v", c)
+	}
+	// channels that cancel in mono are named
+	phase := tone(rate, 10, func(t float64) (float64, float64) {
+		v := 0.3 * math.Sin(2*math.Pi*500*t)
+		return v, -v
+	})
+	if _, _, c := topOf(t, phase); !has(c, "mono") {
+		t.Errorf("channels in opposite phase: %v", c)
+	}
+}
+
+// -preset auto takes a preset that exists
+func TestAutoIsAPreset(t *testing.T) {
+	if _, err := find(Auto(Analyze(music(32000, 12)))); err != nil {
+		t.Error(err)
+	}
+}

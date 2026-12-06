@@ -9,6 +9,8 @@
 //
 //	go run ./cmd/master -list                                      the presets
 //	go run ./cmd/master -analyze song.wav                          loudness, range, true peak, the level of the bands
+//	go run ./cmd/master -suggest song.wav                          which presets fit it, and why (what it is, how loud, where the energy is, how wide)
+//	go run ./cmd/master -preset auto song.wav                      the first of those
 //	go run ./cmd/master -preset streaming song.wav                 song-streaming.wav next to it
 //	go run ./cmd/master -preset game-music -o out/music.wav in.wav one file, named
 //	go run ./cmd/master -preset glue -dir mastered a.wav b.wav     several files into a folder
@@ -28,7 +30,8 @@ import (
 func main() {
 	list := flag.Bool("list", false, "list the presets")
 	analyze := flag.Bool("analyze", false, "print what the meters say of the files and stop")
-	presetName := flag.String("preset", "streaming", "the preset (see -list)")
+	suggest := flag.Bool("suggest", false, "measure the files and say which presets fit them, and why, and stop")
+	presetName := flag.String("preset", "streaming", "the preset (see -list); auto takes the first of what -suggest says")
 	all := flag.Bool("all", false, "every preset, one file each")
 	out := flag.String("o", "", "the file to write (for one input)")
 	dir := flag.String("dir", "", "the folder to write to (the file is named name-preset.wav; the folder of the input by default)")
@@ -81,6 +84,10 @@ func main() {
 			printAnalysis(in, a)
 			continue
 		}
+		if *suggest {
+			printSuggestions(in, a)
+			continue
+		}
 		names := []string{*presetName}
 		if *all {
 			names = names[:0]
@@ -89,6 +96,10 @@ func main() {
 			}
 		}
 		for _, name := range names {
+			if name == "auto" {
+				name = Auto(Analyze(a))
+				fmt.Printf("%s: auto takes %s\n", in, name)
+			}
 			p, err := find(name)
 			if err != nil {
 				log.Fatal(err)

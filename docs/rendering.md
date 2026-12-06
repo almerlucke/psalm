@@ -131,10 +131,17 @@ a quiet file and a loud one.
 ```
 go run ./cmd/master -list                                    the presets
 go run ./cmd/master -analyze song.wav                        loudness, range, true peak, the level of the bands
+go run ./cmd/master -suggest song.wav                        which presets fit it, and why
+go run ./cmd/master -preset auto song.wav                    masters it with the first of those
 go run ./cmd/master -preset streaming song.wav               writes song-streaming.wav next to it
 go run ./cmd/master -all -dir mastered -match -14 song.wav   every preset, all at -14 LUFS, to compare
 go run ./cmd/master -preset loud -target -10 -ceiling -0.5 song.wav
 ```
+
+`-suggest` measures a file (its length and whether it loops, the loudness, the range and the crest, where the energy is in seven bands, how wide the stereo image is and
+whether the channels agree, the pauses, whether it is one sound that dies away) and ranks the presets that fit where it will be heard, and names what the sound itself
+needs (rumble, a boomy low end, a harsh 2.5 to 5 kHz range, a dull top, channels that cancel in mono), each with its reason. It is a guess from the numbers: it cannot hear
+what a file is, so it can take a loop that has no loop chunk for a piece (`-loop on` says it is one).
 
 The presets are for where it will be heard (`streaming`, `streaming-quiet`, `loud`, `club`, `cd`, `broadcast`, `broadcast-us`, `podcast`, `voice`, `game-music`, `game-sfx`,
 `game-ambience`, `underscore`, `dynamic`, `small-speakers`, `vinyl-safe`) and for the character it is given at the loudness of the input (`glue`, `warm`, `open`, `punch`,
