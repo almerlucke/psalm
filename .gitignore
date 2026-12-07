@@ -57,7 +57,7 @@ setlist-midi.json
 # the assets (sounds, impulse responses, wavetables, midi, dx7 banks, sample libraries) live in the private repository psalm-assets, next to this one; assets here is a link to it (ln -s ../psalm-assets assets)
 assets
 
-# the songs and sounds of the games (Faith Bound) live in the repository psalm-songs, next to this one; songs here is a link to it (ln -s ../psalm-songs songs), and its code builds as part of this module (go run ./songs/faithbound)
+# the songs and the sounds of the games (a dozen songs, Faith Bound) live in the repository psalm-songs, next to this one; songs here is a link to it (ln -s ../psalm-songs songs), and its code builds as part of this module (go run ./songs/uno)
 /songs
 
 # renders in the root of the repository
@@ -66,10 +66,7 @@ assets
 # Recordings made in the patcher (the recorder module)
 recordings/
 
-# binaries built inside a command's folder
-/cmd/songs/psalm139/psalm139
-
-# everything made or kept locally that does not belong in the repository (large or generated files, like the tuned voice of psalm139): one folder
+# everything made or kept locally that does not belong in the repository (large or generated files): one folder
 local/
 
 # CLAP plugins built from cmd/plugins

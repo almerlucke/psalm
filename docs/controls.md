@@ -884,7 +884,7 @@ sound: `36 assets/sounds/various/tabla_loop.wav hits 9 0.08` (the first key, the
 for a sung line, `pauses` depth, least pause and longest piece for speech, `even n`, `chops rise gap from to longest` (the pieces at the hits, tuned to the key they are played on: each piece has the pitch found in it (a sung syllable) as its root, one is chosen at random for a note; a piece with no pitch plays as it is on every key; the longest piece in seconds, 0 for all), `notes from to pitch ...` (the played notes of a recording, in seconds and MIDI pitch, five keys apart), `whole hiKey root`, or `sfz` for an SFZ instrument; `vol=`, `pan=` and `name=` after it, and `loop=1.5` to make a sound go round while its key is down, the end fading into the start over 1.5 seconds: the sea, an ambience); the pieces of a sound are on the
 keys from the first, and a script plays them with `note(key, velocity, steps)` (see [Synths](synths/sampler.md#slices)). A text that can't be read
 (a missing file, a mode it doesn't know) leaves the sounds as they were. The grains synth's text has a line for each sound: `name file pitch`;
-the first plays, and a script picks another with `set({sound: "name"})`. `cmd/songs/mercy` plays both from scripts.
+the first plays, and a script picks another with `set({sound: "name"})`. the song `mercy` (in the psalm-songs repository, see [the examples](examples.md)) plays both from scripts.
 
 The **vocoder** is an effect with two inputs, `voice` and `carrier`: connect a sampler (or any strip) to the first and a synth to the second, and the synth says what the voice says. It sounds a
 frame late, which the mixer makes up for on the other strips, so the voice can also go to the mixer as it is and the two are mixed dry and wet by their levels.

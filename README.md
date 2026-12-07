@@ -62,13 +62,15 @@ file (`p.ToSoundFile`, or `render.ToFile` for a whole arrangement, with reverb t
   module and a meter for peak, RMS and LUFS. `cmd/master` masters a finished render (a multiband
   compressor, a loudness target and a true peak limiter, with presets).
 
-The songs in `cmd/songs` are complete pieces made with it; `cmd/examples` has a small program for
-almost every module. Both play live and render to a file:
+`cmd/examples` has a small program for almost every module. They play live and render to a file:
 
 ```
-go run ./cmd/songs/uno                      play live
-go run ./cmd/songs/uno -render uno.wav      render to a file
+go run ./cmd/examples/presets --synth shaper               play live
+go run ./cmd/examples/presets --synth shaper -render a.wav render to a file
 ```
+
+The complete pieces made with it (a dozen songs, the music of a game) live in the repository psalm-songs, next to this one, as a link in the root (`ln -s ../psalm-songs songs`, then
+`go run ./songs/uno`); its README lists them.
 
 ## Documentation
 
