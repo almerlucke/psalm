@@ -20,7 +20,7 @@ rain.NoteOn(0.8, psalm.Message{"pitch": 36.0}, psalm.CtrlTick{}, p.Config()) // 
 The sounds are a text, a line each: a key, a file, and anything of `loop` (round while the
 key is down, between `loopstart=` and `loopend=` in seconds), `hold` (a note off fades the
 sound out; a sound that is not held plays to its end, like a drum), `speed=2` (an octave up),
-`start=` and `end=` (the part of the file to play, seconds), `release=` (seconds), `vol=` (dB),
+`start=` and `end=` (the part of the file to play, seconds), `release=` (seconds), `attack=` (seconds to fade in, 2 ms without), `vol=` (dB),
 `pan=` and `name=`. A single line plays on every key. `streamer.Open(path, key)` makes an
 instrument of one file, `streamer.NewInstrument(&streamer.Entry{...})` one of entries.
 

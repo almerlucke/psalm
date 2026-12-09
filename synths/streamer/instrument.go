@@ -33,6 +33,7 @@ type Entry struct {
 	Start, End         float64 // the part of the file to play, seconds (End 0: to the end)
 	LoopStart, LoopEnd float64 // seconds
 	Release            float64 // seconds a note off takes to fade the sound out (0.1)
+	Attack             float64 // seconds the sound takes to fade in when a note starts it (0.002: no click); a long one lets a recording come in softly
 	Volume             float64 // dB
 	Pan                float64 // -1 to 1
 
@@ -91,6 +92,9 @@ func (e *Entry) open() error {
 	}
 	if e.Release <= 0 {
 		e.Release = 0.1
+	}
+	if e.Attack <= 0 {
+		e.Attack = fadeIn
 	}
 	if e.Name == "" {
 		e.Name = strings.TrimSuffix(filepath.Base(e.Path), filepath.Ext(e.Path))
@@ -161,7 +165,7 @@ func appendStereo(dst, src []float32, frames, channels int) []float32 {
 
 // ParseInstrument makes an instrument from a text of one line for each sound:
 //
-//	# the key, the file, and anything of: loop hold  speed=1 start=sec end=sec loopstart=sec loopend=sec release=sec vol=dB pan=-1..1 name=rain
+//	# the key, the file, and anything of: loop hold  speed=1 start=sec end=sec loopstart=sec loopend=sec release=sec attack=sec vol=dB pan=-1..1 name=rain
 //	36 assets/sounds/various/rain-sound-188158.wav loop
 //
 // A file name with spaces is in double quotes.
@@ -218,12 +222,14 @@ func ParseInstrument(text string) (*Instrument, []string, error) {
 				e.LoopEnd = x
 			case "release":
 				e.Release = x
+			case "attack":
+				e.Attack = x
 			case "vol":
 				e.Volume = x
 			case "pan":
 				e.Pan = max(-1, min(1, x))
 			default:
-				return nil, nil, fail("%q: speed, start, end, loopstart, loopend, release, vol, pan or name", name)
+				return nil, nil, fail("%q: speed, start, end, loopstart, loopend, release, attack, vol, pan or name", name)
 			}
 		}
 		if err := e.open(); err != nil {

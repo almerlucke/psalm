@@ -19,6 +19,7 @@ A key, a file (a path as seen from where psalm runs) and any of these:
 | `speed=2` | plays faster: 2 is an octave up, 0.5 an octave down. It plays forwards only. |
 | `start=` `end=` | the part of the file to play, in seconds. |
 | `release=0.5` | how many seconds the fade after a note off takes. |
+| `attack=4` | how many seconds the sound takes to fade in when a note starts it (the default is 2 ms, against clicks): a recording that comes in softly. |
 | `vol=-6` `pan=-1..1` `name=rain` | level in dB, place, a name. |
 
 A `#` starts a comment. A single line plays on every key.

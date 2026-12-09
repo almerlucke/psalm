@@ -251,3 +251,35 @@ func TestParseInstrument(t *testing.T) {
 		}
 	}
 }
+
+// attack= lets a sound fade in over seconds: a constant sound rises in a straight line, and without it comes in at once (the 2 ms against clicks)
+func TestAttackFadesIn(t *testing.T) {
+	src := make([]float32, sr()*2)
+	for i := range src {
+		src[i] = 0.5
+	}
+	path := filepath.Join(t.TempDir(), "flat.wav")
+	writeWAV(t, path, sr(), src)
+	for _, c := range []struct {
+		line   string
+		at     float64 // seconds into the sound
+		want   float64 // the level there
+		margin float64
+	}{
+		{"60 " + path + " attack=1", 0.25, 0.125, 0.01},
+		{"60 " + path + " attack=1", 0.5, 0.25, 0.01},
+		{"60 " + path + " attack=1", 1.5, 0.5, 0.001},
+		{"60 " + path, 0.05, 0.5, 0.001},
+	} {
+		inst, _, err := ParseInstrument(c.line)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v := New(DefaultConfig(inst))
+		v.NoteOn(1, psalm.Message{"pitch": 60.0}, psalm.CtrlTick{}, v.Config())
+		out := run(t, v, 2*sr())
+		if got := float64(out[int(c.at*float64(sr()))]); math.Abs(got-c.want) > c.margin {
+			t.Errorf("%q at %.2f s: level %.4f, want %.4f", c.line, c.at, got, c.want)
+		}
+	}
+}
