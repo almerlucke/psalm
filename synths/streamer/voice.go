@@ -144,7 +144,7 @@ func (v *Voice) note(duration, amplitude float64, message psalm.Message, tick ps
 	if e.Loop {
 		v.total = -1
 	}
-	v.fade, v.fadeStep = 0, 1/max(1, fadeIn*sr)
+	v.fade, v.fadeStep = 0, 1/max(1, max(e.Attack, fadeIn)*sr)
 	v.relGain, v.relStep = 1, 0
 	v.released = false
 	v.wait = tick.SampleOffset
