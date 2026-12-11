@@ -1,6 +1,7 @@
 // Package envelope lets messages change an envelope while a synth plays, the same way on every
 // synth: "<prefix>Attack", "<prefix>Decay" and "<prefix>Release" in milliseconds, and
-// "<prefix>Sustain", the level held while the key is down (0-1). The amplitude envelope of a synth
+// "<prefix>Sustain", the level held while the key is down (0-1). "<prefix>Curve" is the shape of
+// the stages: 0 lines, 1 RC curves (adsr.Curve). The amplitude envelope of a synth
 // is "amp" ("ampAttack", "ampRelease", ...), its other envelopes have names of their own ("filter",
 // "position", "formant"). A change takes effect from the next note.
 package envelope
@@ -15,6 +16,7 @@ const shortest = 0.1
 
 // Receive changes an envelope setting (durations in milliseconds) from a message
 func Receive(msg psalm.Message, prefix string, s *adsr.Setting) {
+	msg.IfIntVal(prefix+"Curve", func(c int) { s.Curve = adsr.Curve(max(0, min(c, int(adsr.Exponential)))) })
 	msg.IfFltVal(prefix+"Attack", func(f float64) { s.AttackDuration = max(shortest, f) })
 	msg.IfFltVal(prefix+"Decay", func(f float64) { s.DecayDuration = max(shortest, f) })
 	msg.IfFltVal(prefix+"Sustain", func(f float64) { s.DecayLevel = max(0, min(f, 1)) * level(s) })
