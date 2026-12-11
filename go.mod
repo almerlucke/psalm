@@ -3,7 +3,7 @@ module github.com/almerlucke/psalm
 go 1.27
 
 require (
-	github.com/almerlucke/genny v0.1.0
+	github.com/almerlucke/genny v0.1.1
 	github.com/almerlucke/go-jack v0.0.0-20260928121326-3451e862d67e
 	github.com/almerlucke/sndfile v0.1.2
 	github.com/dop251/goja v0.0.0-20261013122152-245c54f48cfc

@@ -2,6 +2,8 @@ github.com/Masterminds/semver/v3 v3.5.0 h1:kQceYJfbupGfZOKZQg0kou0DgAKhzDg2NZPAw
 github.com/Masterminds/semver/v3 v3.5.0/go.mod h1:4V+yj/TJE1HU9XfppCwVMZq3I84lprf4nC11bSS5beM=
 github.com/almerlucke/genny v0.1.0 h1:dTU1tHU5tSxwBZ5JWV1oJGqmuuTEjFQQiAXwo3jevD0=
 github.com/almerlucke/genny v0.1.0/go.mod h1:INftEQjbHJnz9uxDe0su0HBX3uITGkhT1GM8vWXBiBk=
+github.com/almerlucke/genny v0.1.1 h1:LsBnGVPttqlHlbFAigS1Q/tKxiSgGYIATgBcCUoWwO8=
+github.com/almerlucke/genny v0.1.1/go.mod h1:INftEQjbHJnz9uxDe0su0HBX3uITGkhT1GM8vWXBiBk=
 github.com/almerlucke/go-jack v0.0.0-20260928121326-3451e862d67e h1:o1z9touuz/VSx9rNr7kzMJVsF6E3p19Q/JrcOj6zTqo=
 github.com/almerlucke/go-jack v0.0.0-20260928121326-3451e862d67e/go.mod h1:YG4N4/vbPTKiqZGFHq7+pjm6mI/Y8IS5eHyAoLev1CY=
 github.com/almerlucke/sndfile v0.1.0 h1:qLe+n7m0LrDdVKR8ub2RV+mwC1SeR1moCWfbvjcwZOQ=

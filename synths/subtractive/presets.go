@@ -26,6 +26,7 @@ var Presets = map[string]func() Config{
 	"lead":      LeadPreset,
 	"chipLead":  ChipLeadPreset,
 	"pluck":     PluckPreset,
+	"pluckRC":   PluckRCPreset,
 	"pad":       PadPreset,
 	"strings":   StringsPreset,
 	"brass":     BrassPreset,
@@ -245,6 +246,16 @@ func PluckPreset() Config {
 	cfg.FilterEnv = *adsr.NewSetting(1.0, 1.0, 0.0, 250.0, 1.0, 150.0)
 	cfg.AmpEnv = *adsr.NewSetting(1.0, 1.0, 0.0, 400.0, 1.0, 200.0)
 	cfg.Level = 0.8696 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
+	return cfg
+}
+
+// PluckRCPreset is the pluck with envelopes that follow an RC curve, as analog ones do: the tone and the filter fall away
+// fast and then linger, so the same times make a shorter, rounder pluck
+func PluckRCPreset() Config {
+	cfg := PluckPreset()
+	cfg.AmpEnv.Curve = adsr.Exponential
+	cfg.FilterEnv.Curve = adsr.Exponential
+	cfg.Level = 1.012 // calibrated: a -1 dB peak at amplitude 1
 	return cfg
 }
 
