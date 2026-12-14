@@ -32,6 +32,9 @@ type Env struct {
 	keyed atomic.Bool   // streams follow from the module's number (Psalm.Parallel), set on the host's
 	host  *Env          // the environment of the patch this one plays within, itself for a patch of its own
 	taken bool          // a keyed stream was handed out
+	// the frames of the run, set on the host's (Psalm.SetFrames), 0 for the buffer size. Written
+	// between runs only
+	frames int
 }
 
 // randomStream separates psalm's random numbers from other PCG streams with the same seed

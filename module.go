@@ -66,6 +66,7 @@ type Module struct {
 	valueOutputs map[int][]*Connection
 	valueInputs  []valueLink // who sends values to the module, to disconnect it
 	config       Config
+	frames       int           // the length of the sockets now (fit)
 	env          *Env          // the environment of the patch the module belongs to
 	rng          *rand.Rand    // the module's own random stream, taken on first use
 	cpu          time.Duration // time spent in Synthesize while profiling
@@ -167,6 +168,7 @@ func NewModule(ins []int, outs []int) *Module {
 		outputs:      make([]*Socket, len(outs)),
 		valueOutputs: make(map[int][]*Connection),
 		config:       config,
+		frames:       config.BufferSize,
 		ordinal:      env.made.Add(1),
 	}
 
@@ -227,10 +229,12 @@ func (m *Module) SetHasRun(hasRun bool) {
 
 func (m *Module) Run() {
 	if m.hasRun {
+		m.fit() // one that is not reset with the patch (never added to it) still follows its length
 		return
 	}
 
 	m.hasRun = true
+	m.fit() // before the inputs: on a feedback loop one of them reads this module now
 
 	for _, input := range m.inputs {
 		for _, conn := range input.Connections {
@@ -250,7 +254,7 @@ func (m *Module) Run() {
 			}
 		}
 		if channelsSilent(inputs) {
-			m.quietIn += m.config.BufferSize
+			m.quietIn += m.frames
 		} else {
 			m.quietIn = 0
 		}
@@ -357,7 +361,7 @@ func (m *Module) applyFade() {
 		}
 		return
 	}
-	n := int64(m.config.BufferSize)
+	n := int64(m.frames)
 	for _, out := range m.outputs {
 		for _, ch := range out.Channels {
 			for i := range ch {

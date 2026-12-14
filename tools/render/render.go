@@ -94,6 +94,7 @@ func Run(p *psalm.Psalm, opts Options, each func(out psalm.Channels)) Stats {
 		quietCount = 0
 		took       []time.Duration // every buffer
 	)
+	p.SetFrames(bs) // whole buffers, whatever was set before
 	if silence == 0 {
 		silence = -80
 	}

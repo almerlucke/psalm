@@ -148,10 +148,12 @@ func (p *Patch) SetID(id string) Modular {
 
 func (p *Patch) Run() {
 	if p.hasRun {
+		p.fit()
 		return
 	}
 
 	p.hasRun = true
+	p.fit()
 
 	if !p.skipInputs {
 		// request runs from outer connected modules
@@ -164,6 +166,7 @@ func (p *Patch) Run() {
 
 		// copy external input to internal input modules's output
 		for i, input := range p.inputs {
+			p.inputModules[i].fit()
 			p.inputModules[i].Output(0).Copy(input)
 		}
 	}

@@ -13,6 +13,21 @@ import (
 // are whole blocks: no delay
 const maxBlock = 256
 
+// blockSize returns the block for a buffer size of the server: one that goes into it a whole number
+// of times, so that there is no delay (480 is two blocks of 240). maxBlock where there is none of
+// a fair size
+func blockSize(server int) int {
+	if server <= maxBlock {
+		return server
+	}
+	for n := maxBlock; n >= maxBlock/4; n-- {
+		if server%n == 0 {
+			return n
+		}
+	}
+	return maxBlock
+}
+
 type Engine struct {
 	client     *jack.Client
 	portsIn    []*jack.Port
@@ -62,7 +77,7 @@ func (e *Engine) GetSampleRate() float64 {
 // delivers
 func (e *Engine) GetBufferSize() int {
 	if e.size == 0 {
-		e.size = min(int(e.client.GetBufferSize()), maxBlock)
+		e.size = blockSize(int(e.client.GetBufferSize()))
 	}
 	return e.size
 }
@@ -148,6 +163,13 @@ func (e *Engine) Init() error {
 }
 
 func (e *Engine) Start() error {
+	if e.blocks != nil { // nothing left from before a stop
+		e.blocks.Reset()
+	}
+	for _, m := range e.midiIns {
+		clear(m.pending)
+		m.pending, m.stale = m.pending[:0], 0
+	}
 	status := e.client.Activate()
 	if status != 0 {
 		return jack.StrError(status)

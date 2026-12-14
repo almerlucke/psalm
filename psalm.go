@@ -268,6 +268,7 @@ func (p *Psalm) updateCtrlTick() {
 
 func (p *Psalm) ToSoundFile(filePath string, fileFormat writer.FileFormat, numSeconds float64, sampleRate float64, normalize bool) error {
 	config := p.config
+	p.SetFrames(config.BufferSize) // the buffers taken below are whole ones
 	inputSampleRate := config.SampleRate
 	numChannels := 2
 	writeBuffers := make([][]float32, numChannels)
@@ -349,7 +350,8 @@ func (p *Psalm) AudioStop() error {
 	}
 	p.running.Store(false)
 	p.letGo.Store(true)
-	p.doPending() // the changes still waiting for a buffer are made now
+	p.SetFrames(p.config.BufferSize) // the device's last buffer may have been a short one
+	p.doPending()                    // the changes still waiting for a buffer are made now
 	return nil
 }
 
@@ -405,23 +407,22 @@ type inputWithDevices struct {
 	audio.InputSelector
 }
 
+// audioCallback renders the frames of a device's buffer, in runs of at most the buffer size
 func (p *Psalm) audioCallback(in, out [][]float32) {
-	inputPipe := p.inputModules[0].Output(0).Channels
+	for from := 0; from < len(out[0]); from += p.config.BufferSize {
+		p.SetFrames(len(out[0]) - from)
 
-	for i := 0; i < p.config.BufferSize; i++ {
-		for j := 0; j < 2; j++ {
-			inputPipe[j][i] = in[j][i]
+		inputPipe := p.inputModules[0].Output(0).Channels
+		for j := range 2 {
+			copy(inputPipe[j], in[j][from:])
 		}
-	}
 
-	p.ResetRun()
-	p.Run()
+		p.ResetRun()
+		p.Run()
 
-	channels := p.outputs[0].Channels
-
-	for i := 0; i < p.config.BufferSize; i++ {
-		for j := 0; j < 2; j++ {
-			out[j][i] = channels[j][i]
+		channels := p.outputs[0].Channels
+		for j := range 2 {
+			copy(out[j][from:], channels[j])
 		}
 	}
 }
@@ -447,7 +448,7 @@ func (p *Psalm) Run() {
 		p.runPatch()
 		return
 	}
-	for n := range p.config.BufferSize {
+	for n := range p.Frames() {
 		p.sampleTimestamp++
 		p.sampleCnt += 1.0
 		for p.sampleCnt >= p.SamplesPerTick() { // read every time: a tick can change the tempo (a tempo lane)

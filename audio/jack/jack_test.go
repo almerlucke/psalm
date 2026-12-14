@@ -48,3 +48,12 @@ func TestGatherMIDI(t *testing.T) {
 		}
 	}
 }
+
+// the block goes into the server's buffer a whole number of times where it can
+func TestBlockSize(t *testing.T) {
+	for server, want := range map[int]int{64: 64, 256: 256, 480: 240, 1024: 256, 2048: 256, 441: 147, 257: 256} {
+		if got := blockSize(server); got != want {
+			t.Errorf("a server of %d frames: blocks of %d, want %d", server, got, want)
+		}
+	}
+}

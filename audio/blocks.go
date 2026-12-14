@@ -23,6 +23,16 @@ func NewBlocks(size int, render func(in, out [][]float32), gather func(from, at,
 	return b
 }
 
+// Reset forgets the block being collected and the one rendered ahead, for a device that starts
+// again. Not while Process runs
+func (b *Blocks) Reset() {
+	for c := range 2 {
+		clear(b.in[c])
+		clear(b.out[c])
+	}
+	b.fill, b.delayed = 0, false
+}
+
 // Process takes a buffer of the device, of any length
 func (b *Blocks) Process(in, out [][]float32) {
 	frames := len(out[0])

@@ -70,3 +70,34 @@ func TestBlocksAllocatesNothing(t *testing.T) {
 		}
 	}
 }
+
+// after Reset nothing of before is heard or taken in
+func TestBlocksReset(t *testing.T) {
+	var got float32
+	b := NewBlocks(8, func(in, out [][]float32) {
+		for i := range out[0] {
+			got = max(got, in[0][i])
+			out[0][i] = 1
+		}
+	}, nil)
+	buf := func(v float32) [][]float32 {
+		x := [][]float32{make([]float32, 12), make([]float32, 12)}
+		for i := range x[0] {
+			x[0][i] = v
+		}
+		return x
+	}
+	b.Process(buf(5), buf(0))
+	b.Reset()
+	got = 0
+	out := buf(0)
+	b.Process(buf(1), out)
+	for i, v := range out[0][:8] {
+		if v != 0 {
+			t.Fatalf("frame %d: %g from before the reset", i, v)
+		}
+	}
+	if got != 1 {
+		t.Fatalf("input %g taken in after the reset", got)
+	}
+}
