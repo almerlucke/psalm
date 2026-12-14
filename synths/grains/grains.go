@@ -3,6 +3,7 @@ package grains
 import (
 	"math"
 	"strings"
+	"sync"
 
 	"github.com/almerlucke/genny/float/envelopes/adsr"
 	"github.com/almerlucke/psalm"
@@ -113,8 +114,8 @@ func DefaultConfig() Config {
 }
 
 // loudness caches the loudness of every sample used for normalizing, so switching samples per note
-// stays cheap (the audio thread is the only user)
-var loudness = map[sndfile.SoundFiler[float32]]float64{}
+// stays cheap (synths on several threads share it, psalm.Parallel)
+var loudness sync.Map // sndfile.SoundFiler[float32] -> float64
 
 // normalizedRMS is the loudness every sample is normalized to
 const normalizedRMS = 0.2
@@ -123,8 +124,8 @@ const normalizedRMS = 0.2
 // ignoring blocks more than 30 dB below the loudest one, so silence in a recording doesn't make
 // it count as quiet
 func sampleLoudness(s sndfile.SoundFiler[float32]) float64 {
-	if l, ok := loudness[s]; ok {
-		return l
+	if l, ok := loudness.Load(s); ok {
+		return l.(float64)
 	}
 
 	n := int(s.NumFrames())
@@ -157,7 +158,7 @@ func sampleLoudness(s sndfile.SoundFiler[float32]) float64 {
 	if count > 0 {
 		l = math.Sqrt(sum / float64(count))
 	}
-	loudness[s] = l
+	loudness.Store(s, l)
 	return l
 }
 

@@ -214,6 +214,10 @@ func newMain(d Descriptor) (*Plugin, error) {
 	return p, nil
 }
 
+// AudioThreadOnly keeps the plugin, and the branch it is in, on the audio thread of the patch
+// (psalm.Parallel): hosts and plugins expect processing there
+func (p *Plugin) AudioThreadOnly() {}
+
 // New makes the plugin: active, at the sample rate and buffer size of the patch
 func New(d Descriptor) (p *Plugin, err error) {
 	mainDo(func() { p, err = newMain(d) })

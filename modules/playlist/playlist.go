@@ -138,6 +138,10 @@ type Playlist struct {
 	stopped   chan struct{} // closed when the builder stopped
 }
 
+// AudioThreadOnly keeps the playlist on the audio thread of the patch (psalm.Parallel): its songs run
+// within it, plugins and all
+func (pl *Playlist) AudioThreadOnly() {}
+
 // New creates a playlist playing songs in a patch and adds it to the patch. The first song is built
 // at once. In a patch that plays through a sound card the next song is built in the background
 // while a song plays, in an environment of its own (the rest of the program can build its own

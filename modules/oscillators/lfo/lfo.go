@@ -55,7 +55,7 @@ type LFO struct {
 	shaper  *series.Series
 	ipol    *interp.Interpolator
 	sh      *shape.Shape
-	r       *rand.Rand
+	r       *random
 	wf      WaveForm
 	wt      lookup.Table
 	kr      bool
@@ -80,7 +80,7 @@ func New(kr bool, fc float64, minVal float64, maxVal float64, wf WaveForm, wts .
 	}
 
 	lin := linear.New(maxVal-minVal, minVal)
-	r := rand.New(minVal, maxVal)
+	r := &random{Rand: rand.New(minVal, maxVal), low: minVal, high: maxVal}
 	ipol := interp.New(float.ToFrame(r), interp.Cubic, (fc*randFcMult)/sr)
 
 	l := &LFO{
@@ -97,8 +97,37 @@ func New(kr bool, fc float64, minVal float64, maxVal float64, wf WaveForm, wts .
 	}
 
 	l.SetSelf(l)
+	if !kr { // at control rate it draws on the control ticks, one module at a time
+		r.module = l.Module
+	}
 
 	return l
+}
+
+// random is where the random waveform comes from: genny's stream, or at audio rate in a patch on
+// several threads the module's own, so the sound doesn't depend on which LFO draws first
+type random struct {
+	*rand.Rand
+	module    *psalm.Module
+	low, high float64
+}
+
+func (r *random) SetLow(low float64) {
+	r.low = low
+	r.Rand.SetLow(low)
+}
+
+func (r *random) SetHigh(high float64) {
+	r.high = high
+	r.Rand.SetHigh(high)
+}
+
+func (r *random) Generate() float64 {
+	if r.module == nil || !r.module.OnThreads() {
+		return r.Rand.Generate()
+	}
+	low, high := min(r.low, r.high), max(r.low, r.high)
+	return r.module.Rand().Float64()*(high-low) + low
 }
 
 func (lfo *LFO) SetCustomWaveTable(wt lookup.Table) {

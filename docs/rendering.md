@@ -72,6 +72,37 @@ go render.ToFile(a, "a.wav", render.Options{Seconds: 60})
 go render.ToFile(b, "b.wav", render.Options{Seconds: 60})
 ```
 
+## Several threads for one patch
+
+One thread renders a patch, unless its branches are named: parts that have nothing to do with each
+other and are pulled every buffer. A mixer's are its channel strips, each with its source:
+
+```go
+mix := mixer.New(p)
+// buses, groups, channels
+p.Parallel(4, mix)                  // 4 threads, the audio thread included
+p.Parallel(4, psalm.Each(a, b, c)) // or modules of your own
+```
+
+The branches render first, spread over the threads; the groups, buses and master follow on the
+audio thread. It works with every audio engine and offline, and the sound does not depend on the
+number of threads. `p.Close()` stops the workers.
+
+- Branches with a module in common (side chain, shared LFO), over audio or value connections, run
+  one after another on one thread. This is worked out again when the patch changes through `Do`.
+- Branches on a feedback loop, and CLAP and VST3 plugins and playlists (with their branch), stay on
+  the audio thread.
+- A patch within the patch (`NewSub`) is a branch as a whole (`psalm.Each(sub)`); the strips of its
+  own mixer are not split.
+- A module that reads another without a connection must be named with it: grains listening to a
+  recorder, `p.Together(recorder, synth)`.
+- Modules in branches must not draw from a shared random stream while running (`psalm.Rand`, the
+  genny generators); use `Module.Rand`. A module that first takes its stream after `Parallel` gets
+  one that follows from its creation order, so random sounds differ from those without `Parallel`.
+- The workers have normal priority.
+
+One busy track still takes one thread: the gain comes from having several.
+
 ## Profiling
 
 ```go

@@ -859,6 +859,10 @@ func PresetsOf(d Descriptor) (out []Preset) {
 	return
 }
 
+// AudioThreadOnly keeps the plugin, and the branch it is in, on the audio thread of the patch
+// (psalm.Parallel): hosts and plugins expect processing there
+func (p *Plugin) AudioThreadOnly() {}
+
 func New(d Descriptor) (p *Plugin, err error) {
 	mainDo(func() { p, err = newMain(d) })
 	return

@@ -26,6 +26,12 @@ type Env struct {
 	shared  *rand.Rand
 	onTempo []func()
 	live    atomic.Bool // the patch plays through an audio engine, in real time (not a render)
+
+	made  atomic.Uint64 // modules created
+	graph atomic.Uint64 // changes of connections (on the host's: also those between two patches)
+	keyed atomic.Bool   // streams follow from the module's number (Psalm.Parallel), set on the host's
+	host  *Env          // the environment of the patch this one plays within, itself for a patch of its own
+	taken bool          // a keyed stream was handed out
 }
 
 // randomStream separates psalm's random numbers from other PCG streams with the same seed
@@ -40,6 +46,7 @@ var (
 // NewEnv creates an environment with a config (not current, see psalm.New)
 func NewEnv(config Config) *Env {
 	e := &Env{config: config}
+	e.host = e
 	e.bpm.Store(math.Float64bits(config.BPM))
 	e.ppq.Store(int64(config.PPQ))
 	envMu.Lock()
@@ -104,6 +111,7 @@ func CurrentEnv() *Env {
 	defer envMu.Unlock()
 	if currentEnv == nil {
 		currentEnv = &Env{config: CurrentStackConfig()}
+		currentEnv.host = currentEnv
 		currentEnv.bpm.Store(math.Float64bits(currentEnv.config.BPM))
 		currentEnv.ppq.Store(int64(currentEnv.config.PPQ))
 		currentEnv.reseed(uint64(time.Now().UnixNano()))
@@ -183,6 +191,7 @@ func (e *Env) reseed(seed uint64) {
 	defer e.mu.Unlock()
 	e.seed = seed
 	e.streams = 0
+	e.taken = false
 	e.shared = rand.New(rand.NewPCG(seed, randomStream))
 }
 
@@ -193,6 +202,15 @@ func (e *Env) NewRand() *rand.Rand {
 	defer e.mu.Unlock()
 	e.streams++
 	return rand.New(rand.NewPCG(e.seed+e.streams*0x9e3779b97f4a7c15, randomStream^e.streams))
+}
+
+// keyedRand returns the stream of the module with a number, whoever asks first
+func (e *Env) keyedRand(n uint64) *rand.Rand {
+	e.mu.Lock()
+	seed := e.seed
+	e.taken = true
+	e.mu.Unlock()
+	return rand.New(rand.NewPCG(seed+n*0xbf58476d1ce4e5b9, randomStream^(n|1<<63)))
 }
 
 // Rand returns the shared random stream of the environment, for code outside modules running on
@@ -213,7 +231,7 @@ func Seed(seed uint64) {
 	genny.Seed(seed) // the generators (genny) too: scripts, sequences and walks repeat with it
 	e := CurrentEnv()
 	e.mu.Lock()
-	fresh := e.streams == 0
+	fresh := e.streams == 0 && !e.taken
 	e.mu.Unlock()
 	if fresh {
 		e.Seed(seed)

@@ -76,6 +76,9 @@ type Module struct {
 	fadeReq atomic.Pointer[fadeRequest] // a fade asked for (FadeOut, FadeIn)
 	fade    *fading                     // the fade going on, on the audio thread
 	silent  bool                        // faded out
+
+	ordinal uint64 // the number of the module in its environment, in the order of creation
+	job     *job   // the job of Parallel the module runs in, nil for the audio thread
 }
 
 // Tailer is a module that can skip its work while it is silent: when its input and output have
@@ -164,6 +167,7 @@ func NewModule(ins []int, outs []int) *Module {
 		outputs:      make([]*Socket, len(outs)),
 		valueOutputs: make(map[int][]*Connection),
 		config:       config,
+		ordinal:      env.made.Add(1),
 	}
 
 	for i, n := range ins {
@@ -365,9 +369,32 @@ func (m *Module) applyFade() {
 	if f.pos >= f.len {
 		m.fade, m.silent = nil, f.to == 0
 		if f.then != nil {
-			f.then()
+			m.onAudioThread(f.then)
 		}
 	}
+}
+
+// connectionChanged counts a change of the connections with another module, for Psalm.Parallel. One
+// between two patches (NewSub) counts for the host too: there the branches are grouped
+func (m *Module) connectionChanged(other Modular) {
+	m.env.graph.Add(1)
+	if o := moduleOf(other); o != nil && o.env != m.env {
+		m.env.host.graph.Add(1)
+		o.env.host.graph.Add(1)
+	}
+}
+
+// OnThreads says whether the patch may run modules on several threads at once (Psalm.Parallel). A
+// module that draws from a stream it shares with others while it runs takes its own (Rand) then
+func (m *Module) OnThreads() bool { return m.env.host.keyed.Load() }
+
+// onAudioThread calls f, which changes the patch: at once, or from a worker after all have run
+func (m *Module) onAudioThread(f func()) {
+	if j := m.job; j != nil && j.running {
+		j.later = append(j.later, f)
+		return
+	}
+	f()
 }
 
 func (m *Module) ResetRun() {
@@ -413,6 +440,7 @@ func (m *Module) Connect(outIndex int, to Modular, inIndex int) {
 }
 
 func (m *Module) AddInputConnection(index int, conn *Connection) {
+	m.connectionChanged(conn.Module)
 	m.inputs[index].AddConnection(conn)
 }
 
@@ -429,6 +457,7 @@ func (m *Module) In(args ...any) Modular {
 }
 
 func (m *Module) ValueConnect(outIndex int, to Modular, inIndex int) {
+	m.connectionChanged(to)
 	m.valueOutputs[outIndex] = append(m.valueOutputs[outIndex], &Connection{Index: inIndex, Module: to})
 	if b := moduleOf(to); b != nil {
 		b.valueInputs = append(b.valueInputs, valueLink{from: m.self, out: outIndex, in: inIndex})
@@ -442,6 +471,7 @@ func (m *Module) Disconnect(outIndex int, to Modular, inIndex int) bool {
 	if outIndex < 0 || outIndex >= len(m.outputs) || inIndex < 0 || inIndex >= to.NumInputs() {
 		return false
 	}
+	m.connectionChanged(to)
 	out := m.outputs[outIndex].RemoveConnection(to, inIndex)
 	in := to.Input(inIndex).RemoveConnection(m.self, outIndex)
 	return out || in
@@ -460,6 +490,7 @@ func (m *Module) ValueDisconnect(outIndex int, to Modular, inIndex int) bool {
 	if len(kept) == len(conns) {
 		return false
 	}
+	m.connectionChanged(to)
 	m.valueOutputs[outIndex] = kept // a new list: a Send going on keeps the one it has
 	if b := moduleOf(to); b != nil {
 		links := make([]valueLink, 0, len(b.valueInputs))
@@ -523,7 +554,11 @@ func (m *Module) BPM() float64 {
 // Rand returns the module's own random stream, from its environment's seed
 func (m *Module) Rand() *rand.Rand {
 	if m.rng == nil {
-		m.rng = m.env.NewRand()
+		if m.OnThreads() {
+			m.rng = m.env.keyedRand(m.ordinal)
+		} else {
+			m.rng = m.env.NewRand()
+		}
 	}
 	return m.rng
 }

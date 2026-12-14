@@ -106,6 +106,8 @@ func (p *Patch) Remove(m Modular) bool {
 	return true
 }
 
+func (p *Patch) patch() *Patch { return p }
+
 // Modules returns the modules added to the patch
 func (p *Patch) Modules() []Modular {
 	return p.modules
@@ -188,7 +190,7 @@ func (p *Patch) Run() {
 	// modules fading out to be removed that nothing heard this buffer: nothing to fade, gone now
 	for _, m := range p.leaving {
 		if !m.HasRun() {
-			p.Remove(m)
+			p.onAudioThread(func() { p.Remove(m) })
 		}
 	}
 }

@@ -34,6 +34,9 @@ type Psalm struct {
 	doMu  sync.Mutex
 	doing []func()
 
+	par     *parallel   // the threads of Parallel, on the audio thread
+	changed atomic.Bool // changes were made (Do): the branches are grouped again
+
 	host  *Psalm      // the patch this one plays within (NewSub), nil for a patch of its own
 	held  atomic.Bool // the clock stands still (HoldClock)
 	delay float64     // samples the clock waits before its next tick (DelayStart), after a restart
@@ -62,6 +65,7 @@ func (p *Psalm) Do(f func()) {
 	if !p.running.Load() {
 		p.doPending() // what was asked before it stopped first
 		f()
+		p.changed.Store(true)
 		return
 	}
 	p.doMu.Lock()
@@ -80,6 +84,9 @@ func (p *Psalm) doPending() {
 	p.doMu.Unlock()
 	for _, f := range fs {
 		f()
+	}
+	if len(fs) > 0 {
+		p.changed.Store(true)
 	}
 }
 
@@ -183,6 +190,7 @@ func (p *Psalm) NewSubWith(cfg Config) *Psalm {
 	sub := &Psalm{host: p}
 	env := NewEnv(cfg)
 	env.live.Store(p.Live())
+	env.host = p.Env().host
 	within(env, func() { sub.build(env) })
 	return sub
 }
@@ -227,6 +235,9 @@ func (p *Psalm) CtrlTick(CtrlTick) {}
 func (p *Psalm) init(cfg Config) *Psalm {
 	env := NewEnv(cfg)
 	env.live.Store(p.engine != nil)
+	if p.host != nil {
+		env.host = p.host.Env().host
+	}
 	SetCurrentEnv(env)
 	return p.build(env)
 }
@@ -363,11 +374,16 @@ func (p *Psalm) Listen() error {
 }
 
 func (p *Psalm) Close() {
+	p.audioMu.Lock()
+	defer p.audioMu.Unlock()
 	if p.engine != nil {
-		p.audioMu.Lock()
-		defer p.audioMu.Unlock()
 		_ = p.engine.Close()
 		p.running.Store(false)
+	}
+	p.doPending() // a Parallel still waiting for a buffer has workers to stop
+	if p.par != nil {
+		p.par.stop()
+		p.par = nil
 	}
 }
 
@@ -426,7 +442,7 @@ func (p *Psalm) Run() {
 		p.delay = 0
 	}
 	if p.held.Load() {
-		p.Patch.Run()
+		p.runPatch()
 		return
 	}
 	for n := range p.config.BufferSize {
@@ -443,5 +459,13 @@ func (p *Psalm) Run() {
 		}
 	}
 
+	p.runPatch()
+}
+
+// runPatch renders the buffer, the branches of Parallel first
+func (p *Psalm) runPatch() {
+	if p.par != nil {
+		p.runBranches()
+	}
 	p.Patch.Run()
 }
