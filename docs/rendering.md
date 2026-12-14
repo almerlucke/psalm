@@ -99,7 +99,17 @@ number of threads. `p.Close()` stops the workers.
 - Modules in branches must not draw from a shared random stream while running (`psalm.Rand`, the
   genny generators); use `Module.Rand`. A module that first takes its stream after `Parallel` gets
   one that follows from its creation order, so random sounds differ from those without `Parallel`.
-- The workers have normal priority.
+- The workers have normal priority: other programs can make them late. `Realtime` gives them
+  real-time priority (Linux, directly or through rtkit; 20 is what rtkit grants at most). Call it
+  after `Parallel`, not for rendering to a file:
+
+      p.Parallel(4, mix)
+      if err := p.Realtime(20); err != nil {
+          log.Println(err) // it plays all the same, at normal priority
+      }
+
+  rtkit asks for a limit on the whole process: a real-time thread that computes 200ms without a
+  pause gets it killed.
 
 One busy track still takes one thread: the gain comes from having several.
 

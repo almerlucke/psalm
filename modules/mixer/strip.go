@@ -207,10 +207,16 @@ func (s *Strip) SignalLatency() int {
 	return s.delay
 }
 
-func (s *Strip) Synthesize() {
+// Prepare lines up the mixer before its first buffer (see Mixer.Align). With psalm.Parallel it is
+// called before the split, so that no two strips do it at once
+func (s *Strip) Prepare() {
 	if !s.mixer.aligned {
 		s.mixer.Align()
 	}
+}
+
+func (s *Strip) Synthesize() {
+	s.Prepare()
 	if s.delay > 0 {
 		in := s.Input(0).Channels
 		for c := range in {

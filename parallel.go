@@ -1,7 +1,9 @@
 package psalm
 
 import (
+	"errors"
 	"runtime"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -30,6 +32,13 @@ func Each(modules ...Modular) Brancher { return each(modules) }
 // it there: the branches it is part of are not given to the workers
 type AudioThreadOnly interface {
 	AudioThreadOnly()
+}
+
+// Preparer is a module that sets something up that other branches use too, before its first buffer:
+// a mixer strip lines up all the strips of its mixer. Prepare is called on the audio thread before
+// the split, for every module that runs in a branch, again each time the patch changed
+type Preparer interface {
+	Prepare()
 }
 
 // Parallel renders branches of the patch on several threads, the audio thread included (at most
@@ -63,6 +72,7 @@ func (p *Psalm) Parallel(threads int, branches ...Brancher) {
 		par = newParallel(max(1, min(threads, runtime.GOMAXPROCS(0))))
 		par.branchers = branches
 	}
+	p.pool.Store(par)
 	p.Do(func() {
 		if old := p.par; old != nil {
 			old.stop()
@@ -72,6 +82,30 @@ func (p *Psalm) Parallel(threads int, branches ...Brancher) {
 		}
 		p.par = par
 	})
+}
+
+// Realtime gives the workers of Parallel real-time priority, so that other programs don't make them
+// late while the patch plays. Call it after Parallel (again after a new one), like Do: it takes a
+// few milliseconds. A priority of 1 to 99, at most that of the audio thread; rtkit, asked when the
+// process may not do it itself, grants 20 at most. The error says why a worker stays as it was.
+// Linux only.
+//
+// Not for rendering to a file: the workers would keep others off the processors. With rtkit the
+// process gets a limit (RLIMIT_RTTIME): a real-time thread that computes 200ms on end without a
+// pause, the audio thread too, gets the process killed
+func (p *Psalm) Realtime(priority int) error {
+	par := p.pool.Load()
+	if par == nil {
+		return nil
+	}
+	par.started.Wait()
+	var errs []error
+	for _, w := range par.workers {
+		if err := realtimeThread(w.tid, max(1, min(priority, 99))); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // Together keeps modules that depend on each other without a connection (a recorder and the grain
@@ -142,11 +176,13 @@ type parallel struct {
 	current   atomic.Pointer[plan]
 	workers   []*worker
 	quit      atomic.Bool
+	started   sync.WaitGroup // done when the workers know their threads
 }
 
 type worker struct {
 	asleep atomic.Bool
 	wake   chan struct{}
+	tid    int // of its thread
 }
 
 func newParallel(threads int) *parallel {
@@ -154,6 +190,7 @@ func newParallel(threads int) *parallel {
 	for i := range par.workers {
 		w := &worker{wake: make(chan struct{}, 1)}
 		par.workers[i] = w
+		par.started.Add(1)
 		go par.work(w)
 	}
 	return par
@@ -161,6 +198,8 @@ func newParallel(threads int) *parallel {
 
 func (par *parallel) work(w *worker) {
 	runtime.LockOSThread() // never unlocked: the thread ends with the worker
+	w.tid = threadID()
+	par.started.Done()
 	for !par.quit.Load() {
 		w.asleep.Store(true)
 		// look after saying asleep: a plan offered in between is seen here, or wakes us
@@ -295,6 +334,9 @@ func (p *Psalm) newPlan() *plan {
 			return
 		}
 		owner[b] = i
+		if pr, ok := m.(Preparer); ok { // nothing runs in a branch yet
+			pr.Prepare()
+		}
 		if _, ok := m.(AudioThreadOnly); ok {
 			onAudioThread = append(onAudioThread, i)
 		}

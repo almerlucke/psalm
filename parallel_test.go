@@ -207,6 +207,33 @@ func TestParallelAlign(t *testing.T) {
 	}, 60, 4, 8)
 }
 
+// however the strips are named, their mixer is lined up before the split (run with -race)
+func TestParallelAlignNamed(t *testing.T) {
+	runtime.GOMAXPROCS(max(8, runtime.GOMAXPROCS(0)))
+	build := func() *rig {
+		r := subtractiveRig(6)
+		insert := newLate()
+		insert.AddTo(r.p)
+		insert.In(subtractiveSynth().AddTo(r.p))
+		r.strips = append(r.strips, r.mix.Channel("late", insert, mixer.StripConfig{}))
+		return r
+	}
+	ref := build()
+	defer ref.p.Close()
+	want := ref.render(60, nil)
+
+	r := build()
+	defer r.p.Close()
+	var strips []psalm.Modular
+	for _, s := range r.strips {
+		strips = append(strips, s)
+	}
+	r.p.Parallel(8, psalm.Each(strips...))
+	if got := r.render(60, nil); !slices.Equal(got, want) {
+		t.Fatal("sounds different with the strips named one by one")
+	}
+}
+
 // branches with something in common share a job
 func TestParallelShared(t *testing.T) {
 	jobs := func(want int, link func(r *rig)) {

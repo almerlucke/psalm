@@ -63,9 +63,6 @@ func (m *Mixer) Strips() []*Strip {
 // Branches returns the channel strips: with their sources they may render at the same time
 // (psalm.Parallel). The groups, the buses and the master run after them, on the audio thread
 func (m *Mixer) Branches() []psalm.Modular {
-	if !m.aligned { // before the split: two strips must not do it at once
-		m.Align()
-	}
 	var branches []psalm.Modular
 	for _, s := range m.list() {
 		if s.kind == channelStrip {

@@ -34,8 +34,9 @@ type Psalm struct {
 	doMu  sync.Mutex
 	doing []func()
 
-	par     *parallel   // the threads of Parallel, on the audio thread
-	changed atomic.Bool // changes were made (Do): the branches are grouped again
+	par     *parallel                // the threads of Parallel, on the audio thread
+	pool    atomic.Pointer[parallel] // the same, as the last call of Parallel left it
+	changed atomic.Bool              // changes were made (Do): the branches are grouped again
 
 	host  *Psalm      // the patch this one plays within (NewSub), nil for a patch of its own
 	held  atomic.Bool // the clock stands still (HoldClock)
@@ -385,6 +386,7 @@ func (p *Psalm) Close() {
 		p.par.stop()
 		p.par = nil
 	}
+	p.pool.Store(nil)
 }
 
 // PatchInput is the sound input of the patch: what the audio engine listens to. When the engine can choose its input device (audio.InputSelector: the portaudio one can) so can the
