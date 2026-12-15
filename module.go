@@ -469,6 +469,9 @@ func (m *Module) Outputs() []*Socket {
 	return m.outputs
 }
 
+// Connect connects an output of the module to an input of another. A connection that closes a
+// loop reads what its module gave a buffer ago, and gets its ring here (not in a run). Change the
+// connections of a patch that plays on the audio thread: with Psalm.Do
 func (m *Module) Connect(outIndex int, to Modular, inIndex int) {
 	m.self.AddOutputConnection(outIndex, &Connection{
 		Index:  inIndex,
@@ -515,8 +518,12 @@ func (m *Module) Disconnect(outIndex int, to Modular, inIndex int) bool {
 		return false
 	}
 	m.connectionChanged(to)
+	loop := loopConnections(m.self, to) // the loop it is in, if any: it may be none after
 	out := m.outputs[outIndex].RemoveConnection(to, inIndex)
 	in := to.Input(inIndex).RemoveConnection(m.self, outIndex)
+	if out || in {
+		dropRings(loop)
+	}
 	return out || in
 }
 

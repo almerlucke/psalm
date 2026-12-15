@@ -256,6 +256,7 @@ func main() {
 	device := flag.String("device", "", "the raw MIDI device (empty is the first keyboard)")
 	useJack := flag.Bool("jack", false, "play through JACK, with a JACK MIDI input port")
 	noConnect := flag.Bool("no-connect", false, "with -jack: leave the outputs unconnected, to connect them yourself")
+	sinks := flag.String("sinks", "", "with -jack: the ports the outputs go to, separated by commas, left first (empty: the first physical outputs; not with -no-connect)")
 	demo := flag.Bool("demo", false, "play a phrase as MIDI instead of reading a keyboard")
 	synth := flag.String("synth", "piano", "the synth to start with: piano, subtractive, pulsar, wavetable, fm, dx, organ, waveguide, modal, vocal, supersaw, shaper, drumsynth or grains")
 	preset := flag.String("preset", "", "the preset to start with (empty: felt for the piano, else the first)")
@@ -322,10 +323,23 @@ func main() {
 		input    midi.Input
 		commands = midi.NewQueue() // what is typed in the terminal, as MIDI
 	)
+	if *sinks != "" && !*useJack {
+		log.Printf("-sinks is only used with -jack")
+	}
 	switch {
 	case *useJack:
 		engine := jackengine.New("psalm")
 		engine.NoAutoConnect = *noConnect
+		if *sinks != "" && *noConnect {
+			log.Printf("-sinks is not used with -no-connect")
+		}
+		if *sinks != "" {
+			for _, port := range strings.Split(*sinks, ",") {
+				if port = strings.TrimSpace(port); port != "" {
+					engine.SinkPorts = append(engine.SinkPorts, port)
+				}
+			}
+		}
 		in, err := engine.MidiIn("midi_in")
 		if err != nil {
 			log.Fatal(err)
