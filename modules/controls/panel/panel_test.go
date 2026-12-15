@@ -43,6 +43,7 @@ type ticker struct {
 func (t *ticker) tick(n int) {
 	for range n {
 		t.sample += 10
+		t.pn.StartRun(psalm.RunStart{SampleTimestamp: t.sample, TickTimestamp: t.sample / 10})
 		t.pn.CtrlTick(psalm.CtrlTick{SampleTimestamp: t.sample, TickTimestamp: t.sample / 10})
 	}
 }
@@ -272,5 +273,58 @@ func TestInputSelect(t *testing.T) {
 	}
 	if pn.InputSelect(struct{}{}) != nil || pn.InputSelect(&fakeInputs{devices: []string{"default"}}) != nil {
 		t.Error("a select where there is no choice")
+	}
+}
+
+// the controls are applied when the run starts, the defaults before anything plays; the steps of a
+// glide come with the ticks
+func TestStartRunAppliesTheControls(t *testing.T) {
+	pn, tk := newPanel()
+	rec, glide := newRecorder(), newRecorder()
+	cutoff := pn.Fader("Cutoff", 200, 12000, Exp, Message(rec, "cutoff"), Default(1000))
+	level := pn.Fader("Level", 0, 1, Linear, Message(glide, "cutoff"), Default(0), Smooth(1))
+	pressed := 0
+	bang := pn.Button("Bang", func() { pressed++ })
+
+	pn.StartRun(psalm.RunStart{})
+	if len(rec.got) != 1 || rec.last() != 1000 || len(glide.got) != 1 {
+		t.Fatalf("the defaults at the start: %v, %v", rec.got, glide.got)
+	}
+	cutoff.Set(2000)
+	bang.Press()
+	level.Set(1)
+	pn.StartRun(psalm.RunStart{})
+	if rec.last() != 2000 || len(rec.got) != 2 || pressed != 1 {
+		t.Errorf("a new value and a press at the start: %v, %d presses", rec.got, pressed)
+	}
+	if len(glide.got) != 1 {
+		t.Errorf("a glide takes no step at the start: %v", glide.got)
+	}
+	tk.tick(1)
+	if len(glide.got) != 2 || glide.last() <= 0 || glide.last() >= 1 {
+		t.Errorf("a glide takes its steps on the ticks: %v", glide.got)
+	}
+	if len(rec.got) != 2 || pressed != 1 {
+		t.Errorf("nothing twice: %v, %d presses", rec.got, pressed)
+	}
+}
+
+// the RMS of runs of a few frames is taken over at least meterWindow of them: one frame is full
+// scale and the next silent, so a run alone reads 0 dB or nothing, and together they read -3 dB
+func TestMeterInShortRuns(t *testing.T) {
+	pn, _ := newPanel()
+	src := newRecorder()
+	m := pn.Meter("Source", src)
+	for i := range 400 {
+		for c := range src.Output(0).Channels {
+			ch := src.Output(0).Channels[c][:1] // within the capacity: the buffer it was made with
+			src.Output(0).Channels[c] = ch
+			ch[0] = float32(i % 2)
+		}
+		pn.StartRun(psalm.RunStart{})
+		_, rms := m.Levels()
+		if i >= 2*meterWindow && math.Abs(rms-(-3.01)) > 0.05 {
+			t.Fatalf("after %d runs of a frame: rms %v, want -3 dB", i+1, rms)
+		}
 	}
 }

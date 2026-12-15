@@ -2,6 +2,7 @@ package psalm_test
 
 import (
 	"fmt"
+	"math"
 	"runtime"
 	"slices"
 	"testing"
@@ -55,10 +56,11 @@ type ticks struct {
 	*psalm.Module
 	at      []int64
 	outside bool // a tick beyond the buffer
+	tempo   bool // every tick tells the tempo and the PPQ
 }
 
 func newTicks() *ticks {
-	t := &ticks{Module: psalm.NewControl()}
+	t := &ticks{Module: psalm.NewControl(), tempo: true}
 	t.SetSelf(t)
 	return t
 }
@@ -66,6 +68,7 @@ func newTicks() *ticks {
 func (t *ticks) CtrlTick(tick psalm.CtrlTick) {
 	t.at = append(t.at, tick.SampleTimestamp)
 	t.outside = t.outside || tick.SampleOffset >= t.Frames()
+	t.tempo = t.tempo && tick.BPM == 60 && tick.PPQ == 96
 }
 
 func newFramesPatch() *psalm.Psalm {
@@ -161,6 +164,9 @@ func TestFramesTicks(t *testing.T) {
 		c := newTicks()
 		c.AddTo(p)
 		render(t, p, 48000, sizes, nil)
+		if !c.tempo {
+			t.Error("a tick without the tempo")
+		}
 		if c.outside {
 			t.Error("a tick beyond its buffer")
 		}
@@ -296,5 +302,81 @@ func TestFramesOfADevice(t *testing.T) {
 		if !slices.Equal(out[0], in[0]) || !slices.Equal(out[1], in[1]) {
 			t.Fatalf("a buffer of %d frames did not come through", frames)
 		}
+	}
+}
+
+// runs keeps the runs a module hears of, and its ticks
+type runs struct {
+	*psalm.Module
+	starts          []int64
+	ticks, tickless int
+	ticked          bool
+	bad             []psalm.CtrlTick // ticks that are not of the run started last
+	position        float64          // of the run started last, in ticks
+	positions       []float64        // of every run
+	drift           float64          // the most a tick was off the place its run gave it, in ticks
+}
+
+func newRuns() *runs {
+	r := &runs{Module: psalm.NewControl(), ticked: true}
+	r.SetSelf(r)
+	return r
+}
+
+func (r *runs) StartRun(run psalm.RunStart) {
+	if !r.ticked {
+		r.tickless++
+	}
+	r.ticked = false
+	r.starts = append(r.starts, run.SampleTimestamp)
+	r.position = run.TickPosition
+	r.positions = append(r.positions, run.TickPosition)
+}
+
+func (r *runs) CtrlTick(tick psalm.CtrlTick) {
+	r.ticks++
+	r.ticked = true
+	if len(r.starts) == 0 || tick.SampleTimestamp-int64(tick.SampleOffset) != r.starts[len(r.starts)-1] {
+		r.bad = append(r.bad, tick)
+	}
+	if r.position > 0 { // a tick is 500 samples
+		r.drift = max(r.drift, math.Abs(r.position+float64(tick.SampleOffset)/500-float64(tick.TickTimestamp)))
+	}
+}
+
+// every run reaches a module once, before its ticks, with a tick or without one, within a sub
+// patch too
+func TestFramesStartRun(t *testing.T) {
+	p := newFramesPatch() // a tick is 500 samples
+	defer p.Close()
+	r := newRuns()
+	r.AddTo(p)
+	group := psalm.NewPatch(nil, nil)
+	inner := newRuns()
+	group.Add(inner)
+	p.Add(group)
+	var want []int64
+	render(t, p, 4096, lengths, func(done int) { want = append(want, int64(done)) })
+	for name, got := range map[string]*runs{"the patch": r, "a patch in it": inner} {
+		if !slices.Equal(got.starts, want) || got.ticks == 0 || got.tickless == 0 || len(got.bad) != 0 || got.drift > 0.01 {
+			t.Errorf("%s: %d runs heard of %d, %d ticks, %d runs without one, %d ticks out of their run, %g ticks off",
+				name, len(got.starts), len(want), got.ticks, got.tickless, len(got.bad), got.drift)
+		}
+	}
+}
+
+// the position of a run is never behind the one before, when the clock is made to wait (DelayStart)
+func TestTickPositionNeverGoesBack(t *testing.T) {
+	p := newFramesPatch()
+	defer p.Close()
+	r := newRuns()
+	r.AddTo(p)
+	render(t, p, 8192, lengths, func(done int) {
+		if done%1700 < 256 { // in the middle of ticks, of all lengths
+			p.DelayStart(float64(100 + done%900))
+		}
+	})
+	if !slices.IsSorted(r.positions) || r.positions[len(r.positions)-1] < 5 {
+		t.Errorf("positions %v", r.positions)
 	}
 }

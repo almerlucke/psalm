@@ -210,12 +210,12 @@ type Plugin struct {
 	nOut       int           // audio output ports, each an output of the module
 	tempo      atomic.Uint64 // where the patch is (float64 bits)
 	beats      atomic.Uint64
+	running    atomic.Bool // the clock ran for this run
 	params     []param
 	keys       map[string]int // the key of a message to the index of the parameter
 	held       map[string]note
 	timed      []note
 	nextID     int32
-	frames     int
 	closed     atomic.Bool // asked to let go: the audio thread does it at its next block
 	presets    []Preset
 	syncFn     atomic.Pointer[func(map[string]float64)] // tells the editor the settings the plugin has now
@@ -246,7 +246,7 @@ func newMain(d Descriptor) (*Plugin, error) {
 	}
 	var in, out C.int
 	C.pi_ports(inst, &in, &out)
-	p := &Plugin{desc: d, inst: inst, inCh: int(in), held: map[string]note{}, keys: map[string]int{}, frames: cfg.BufferSize, presets: PresetsOf(d)}
+	p := &Plugin{desc: d, inst: inst, inCh: int(in), held: map[string]note{}, keys: map[string]int{}, presets: PresetsOf(d)}
 	var nin, nout C.int
 	C.pi_port_counts(inst, &nin, &nout)
 	p.nIn, p.nOut = int(nin), min(max(int(nout), 1), 16)
@@ -682,7 +682,7 @@ func (p *Plugin) ReceiveMessage(msg psalm.Message) {
 			return
 		}
 		tick := msg.MustTickVal("tick")
-		at := uint32(min(max(tick.SampleOffset, 0), p.frames-1))
+		at := uint32(min(max(tick.SampleOffset, 0), p.Frames()-1))
 		if id, ok := msg.StrVal("noteOff"); ok {
 			if n, ok := p.held[id]; ok {
 				C.pi_note(p.inst, 0, C.uint32_t(at), C.int(n.key), 0, C.int32_t(n.id), 0)
@@ -771,12 +771,14 @@ func (p *Plugin) latencyMain() int {
 	return int(C.pi_latency(p.inst))
 }
 
-// CtrlTick tells the plugin where the patch is: the tempo and the position in beats
-func (p *Plugin) CtrlTick(tick psalm.CtrlTick) {
-	p.tempo.Store(math.Float64bits(tick.BPM))
-	if tick.PPQ > 0 {
-		p.beats.Store(math.Float64bits(float64(tick.TickTimestamp) / float64(tick.PPQ)))
+// StartRun tells the plugin where the patch is: the tempo and the position in beats at the start
+// of the run. It comes while the clock runs, so a run without it is one of a held clock
+func (p *Plugin) StartRun(run psalm.RunStart) {
+	p.tempo.Store(math.Float64bits(run.BPM))
+	if run.PPQ > 0 {
+		p.beats.Store(math.Float64bits(run.TickPosition / float64(run.PPQ)))
 	}
+	p.running.Store(true)
 }
 
 // Synthesize runs the plugin over a block
@@ -802,8 +804,12 @@ func (p *Plugin) Synthesize() {
 		p.timed[i].samples -= n
 		i++
 	}
+	playing := C.int(0)
+	if p.running.Swap(false) {
+		playing = 1
+	}
 	if tempo := math.Float64frombits(p.tempo.Load()); tempo > 0 {
-		C.pi_transport(p.inst, C.double(tempo), C.double(math.Float64frombits(p.beats.Load())), 1)
+		C.pi_transport(p.inst, C.double(tempo), C.double(math.Float64frombits(p.beats.Load())), playing)
 	}
 	if C.pi_dead(p.inst) != 0 { // it crashed: silence
 		return

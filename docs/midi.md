@@ -161,8 +161,7 @@ kb.OnControl(midi.CCModWheel, func(v float64, tick psalm.CtrlTick) {            
 kb.OnProgram(func(program int, tick psalm.CtrlTick) { /* switch the sound */ })
 ```
 
-The keyboard reads its input on the first control tick of every buffer, so a tick has to be
-shorter than a buffer. It is with the default 240 PPQ. A note off takes effect at the start of the
+The keyboard reads its input once at the start of every buffer. A note off takes effect at the start of the
 buffer it falls in, because the synths release a note immediately.
 
 The keyboard also takes messages to change its settings: `channel`, `transpose`, `curve`,

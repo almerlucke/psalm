@@ -165,16 +165,18 @@ func PerSection(text string) (each map[string]string, rest string) {
 // next and those that are off (tiles), repeat, when a section asked for starts, loop
 type SongForm struct {
 	*psalm.Module
-	song  *Song
-	mu    sync.Mutex // building a form
-	text  string
-	loop  bool
-	harm  *Harmony           // the harmony inside a song made by the patcher (nil: none)
-	model *chordmodel.Module // the chord model inside it
-	tr    *arrange.Transport // the one it made
-	last  [2]int             // the section passing, the bar: sent once
-	lastB int
-	begun bool
+	song     *Song
+	mu       sync.Mutex // building a form
+	text     string
+	loop     bool
+	harm     *Harmony           // the harmony inside a song made by the patcher (nil: none)
+	model    *chordmodel.Module // the chord model inside it
+	tr       *arrange.Transport // the one it made
+	last     [2]int             // the section passing, the bar: sent once
+	lastB    int
+	begun    bool
+	early    int // the section sent at the start of the run, and not yet counted by a tick
+	hasEarly bool
 }
 
 // NewSongForm returns a song of an intro, a verse, a chorus and an outro, looping
@@ -246,6 +248,21 @@ func (s *SongForm) close() {
 	s.song.tr.CompareAndSwap(s.tr, nil)
 }
 
+// StartRun sends the section the song starts in, before anything plays: its triggers come with
+// the ticks
+func (s *SongForm) StartRun(run psalm.RunStart) {
+	s.mu.Lock()
+	tr := s.tr
+	s.mu.Unlock()
+	if s.begun || tr == nil || s.song.tr.Load() != tr {
+		return
+	}
+	if pos := tr.At(run.TickTimestamp, s.Config().PPQ); !pos.Ended && !s.hasEarly {
+		s.early, s.hasEarly = pos.Section.Index, true
+		s.Send(float64(pos.Section.Index), 2)
+	}
+}
+
 // CtrlTick moves the song on and sends its bars and sections
 func (s *SongForm) CtrlTick(tick psalm.CtrlTick) {
 	s.mu.Lock()
@@ -254,6 +271,8 @@ func (s *SongForm) CtrlTick(tick psalm.CtrlTick) {
 	if tr == nil || s.song.tr.Load() != tr { // another song module has the patch's song
 		return
 	}
+	early, had := s.early, s.hasEarly // the section sent at the start of the run, if one was
+	s.hasEarly = false
 	ppq := s.Config().PPQ
 	pos := tr.At(tick.TickTimestamp, ppq)
 	sec := pos.Section
@@ -276,7 +295,9 @@ func (s *SongForm) CtrlTick(tick psalm.CtrlTick) {
 	key := sectionKey(pos)
 	if !s.begun || key != s.last {
 		s.begun, s.last, s.lastB = true, key, pos.Bar
-		s.Send(float64(sec.Index), 2)
+		if !had || early != sec.Index { // else it went out already, at the start of the run
+			s.Send(float64(sec.Index), 2)
+		}
 		s.Send(Event{Tick: tick, Step: int64(sec.Index), Seconds: barSeconds}, 1)
 		s.Send(Event{Tick: tick, Step: int64(pos.SectionBar()), Seconds: barSeconds}, 0)
 		return
@@ -288,7 +309,7 @@ func (s *SongForm) CtrlTick(tick psalm.CtrlTick) {
 }
 
 // Restart starts the song again with the patch (Psalm.Restart): its first bar is sent again
-func (s *SongForm) Restart() { s.begun = false }
+func (s *SongForm) Restart() { s.begun, s.hasEarly = false, false }
 
 // progress is how far the song is through its section (mod), 0-1
 func (s *SongForm) progress() float64 {

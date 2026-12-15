@@ -228,6 +228,13 @@ func (p *Patch) ValueOut(args ...any) Patcher {
 	return p.self.(Patcher)
 }
 
+// StartRun passes the start of a run on to the modules of the patch
+func (p *Patch) StartRun(run RunStart) {
+	for _, m := range p.modules {
+		m.StartRun(run)
+	}
+}
+
 func (p *Patch) CtrlTick(tick CtrlTick) {
 	for _, m := range p.modules {
 		m.CtrlTick(tick)

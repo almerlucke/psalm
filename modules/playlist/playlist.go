@@ -439,7 +439,7 @@ func (pl *Playlist) Synthesize() {
 			pl.pending = pl.firstOn()
 		}
 	}
-	buffer := int64(pl.Config().BufferSize)
+	buffer := int64(pl.Frames())
 	out := pl.Output(0).Channels
 	out.Clear()
 

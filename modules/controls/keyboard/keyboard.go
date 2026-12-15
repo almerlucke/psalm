@@ -81,16 +81,13 @@ type Config struct {
 // become messages for every voice as configured; every event, of every kind, also goes to the
 // handlers (OnEvent, OnControl, OnProgram) for anything else.
 //
-// The input is read on the first control tick of every buffer, so a tick has to be shorter than a
-// buffer (it is by default)
+// The input is read once every run, at its start
 type Keyboard struct {
 	*psalm.Module
 	input    midi.Input
 	targets  []psalm.Receiver
 	cfg      Config
 	events   []midi.Event
-	buffer   int64
-	read     bool
 	ids      [16][128]string
 	held     [16][128]bool // keys down (as notes sent)
 	sounding [16][128]bool // notes on (held, or kept by the pedal)
@@ -221,20 +218,11 @@ func (k *Keyboard) Velocity(velocity int) float64 {
 	return math.Pow(v, c)
 }
 
-// CtrlTick reads the input on the first tick of a buffer and handles its events
-func (k *Keyboard) CtrlTick(tick psalm.CtrlTick) {
-	buffer := tick.SampleTimestamp - int64(tick.SampleOffset)
-	if k.read && buffer == k.buffer {
-		return
-	}
-	k.read, k.buffer = true, buffer
-	cfg := k.Config()
-	k.events = k.input.Read(k.events[:0], cfg.BufferSize, cfg.SampleRate)
+// StartRun reads the input of the run and handles its events
+func (k *Keyboard) StartRun(run psalm.RunStart) {
+	k.events = k.input.Read(k.events[:0], k.Frames(), k.Config().SampleRate)
 	for _, e := range k.events {
-		t := tick
-		t.SampleOffset = e.Offset
-		t.SampleTimestamp = buffer + int64(e.Offset)
-		k.handle(e, t)
+		k.handle(e, run.Tick(e.Offset))
 	}
 	clear(k.events)
 }

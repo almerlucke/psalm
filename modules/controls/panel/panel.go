@@ -54,7 +54,6 @@ type Panel struct {
 	byName   map[string]*Param
 	sections []string // in order; every control belongs to the last section declared before it
 	section  string
-	buffer   int64 // the buffer the last tick was in, for the meters
 	midiState
 
 	srvMu   sync.Mutex // guards the servers
@@ -119,7 +118,7 @@ func (pn *Panel) Grids() []*Grid {
 
 // New creates a panel with a title and adds it to the patch
 func New(p psalm.Patcher, title string) *Panel {
-	pn := &Panel{Module: psalm.NewControl(), title: title, byName: map[string]*Param{}, buffer: -1, player: playerOf(p), id: panelIDs.Add(1)}
+	pn := &Panel{Module: psalm.NewControl(), title: title, byName: map[string]*Param{}, player: playerOf(p), id: panelIDs.Add(1)}
 	pn.SetSelf(pn)
 	pn.AddTo(p)
 	return pn
@@ -218,26 +217,32 @@ func (pn *Panel) Meter(name string, m psalm.Modular) *Param {
 	return pn.add(par)
 }
 
-// CtrlTick applies the changes of the controls, and measures the meters at the start of every
-// buffer
-func (pn *Panel) CtrlTick(tick psalm.CtrlTick) {
-	cfg := pn.Config()
-	dt := pn.Env().TickDuration()
-	buffer := tick.SampleTimestamp / int64(max(1, cfg.BufferSize))
-	newBuffer := buffer != pn.buffer
-	pn.buffer = buffer
-
+// StartRun applies the changes of the controls, the defaults when the patch starts among them
+// (they are there before anything plays), measures the meters and calls the custom controls
+func (pn *Panel) StartRun(psalm.RunStart) {
 	for _, par := range pn.params {
 		if par.meter != nil {
-			if newBuffer {
-				par.meter.measure(cfg.SampleRate, cfg.BufferSize)
-			}
+			par.meter.measure(pn.Config().SampleRate)
 			continue
 		}
 		if par.custom != nil {
-			if newBuffer && par.custom.onBuffer != nil {
+			if par.custom.onBuffer != nil {
 				par.custom.onBuffer()
 			}
+			par.custom.deliver()
+		}
+		par.start()
+	}
+}
+
+// CtrlTick takes the steps of the glides of the controls, and applies what is left
+func (pn *Panel) CtrlTick(psalm.CtrlTick) {
+	dt := pn.Env().TickDuration()
+	for _, par := range pn.params {
+		if par.meter != nil {
+			continue
+		}
+		if par.custom != nil {
 			par.custom.deliver()
 		}
 		par.tick(dt)
@@ -436,7 +441,14 @@ func (par *Param) At(pos float64) float64 {
 }
 
 // tick applies the control on the audio thread: a press, a new value, a step of a glide
-func (par *Param) tick(dt float64) {
+func (par *Param) tick(dt float64) { par.apply(dt, true) }
+
+// start applies what does not wait for the clock: a press, a placement, a value the control has not
+// had yet (the default among them). The steps of a glide are for the ticks
+func (par *Param) start() { par.apply(0, false) }
+
+// apply is tick and start; clock says a tick has come
+func (par *Param) apply(dt float64, clock bool) {
 	if par.Kind == ButtonKind {
 		if n := par.presses.Load(); n != par.handled {
 			for ; par.handled < n; par.handled++ {
@@ -457,6 +469,9 @@ func (par *Param) tick(dt float64) {
 		return
 	}
 	glide := par.Smooth > 0 && par.Kind != ToggleKind && par.Kind != SelectKind
+	if glide && par.sent && !clock {
+		return
+	}
 	if !par.dirty.Load() && !(glide && par.sent && par.pos != par.Position(par.Value())) {
 		return
 	}

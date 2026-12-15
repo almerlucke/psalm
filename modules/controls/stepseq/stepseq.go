@@ -422,7 +422,7 @@ func (s *Sequencer) play(t float64, tick psalm.CtrlTick) {
 		}
 		at := tick
 		if late := h.tick - t; late > 0 {
-			at.SampleOffset = min(tick.SampleOffset+int(late*samplesPerTick), cfg.BufferSize-1)
+			at.SampleOffset = min(tick.SampleOffset+int(late*samplesPerTick), s.Frames()-1)
 		}
 		if h.row.choke != 0 {
 			for _, other := range s.rows {

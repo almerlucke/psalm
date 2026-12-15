@@ -475,3 +475,24 @@ func TestBars(t *testing.T) {
 		t.Fatalf("the intro rests, the verse plays its bars with a rest in the second: %+v", notes[:4])
 	}
 }
+
+// the lanes send where the song starts when the run starts, once, and again after a restart
+func TestArrangementStartsWithTheSong(t *testing.T) {
+	a := NewArrangement(testForm())
+	var values []float64
+	a.AutomateFunc(Lane{Default: 100, Sections: map[string]Curve{"Verse": Exp(200, 3200)}}, func(v float64) { values = append(values, v) })
+	a.StartRun(psalm.RunStart{})
+	a.StartRun(psalm.RunStart{})
+	if len(values) != 1 || values[0] != 100 {
+		t.Fatalf("at the start: %v, want the intro's 100 once", values)
+	}
+	a.CtrlTick(psalm.CtrlTick{TickTimestamp: 0})
+	if len(values) != 1 {
+		t.Errorf("at the first tick: %v, not again", values)
+	}
+	a.Restart()
+	a.StartRun(psalm.RunStart{})
+	if len(values) != 2 { // a restart makes every lane send its value again
+		t.Errorf("after a restart: %v", values)
+	}
+}

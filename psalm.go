@@ -20,6 +20,7 @@ type Psalm struct {
 	// Control
 	samplesPerTick  atomic.Uint64 // float64 bits: the tempo can change from any goroutine
 	sampleCnt       float64
+	tickPos         float64 // where the last run started, in ticks: it never goes back
 	sampleTimestamp int64
 	tickTimestamp   int64
 
@@ -232,6 +233,9 @@ func (p *Psalm) DelayStart(samples float64) { p.delay += samples }
 // CtrlTick does nothing: a patch with a clock of its own ticks its modules itself, when it runs
 func (p *Psalm) CtrlTick(CtrlTick) {}
 
+// StartRun does nothing, like CtrlTick: a patch with a clock of its own tells its modules itself
+func (p *Psalm) StartRun(RunStart) {}
+
 // init creates the environment and the patch, and makes the environment current
 func (p *Psalm) init(cfg Config) *Psalm {
 	env := NewEnv(cfg)
@@ -433,7 +437,7 @@ func (p *Psalm) Run() {
 	}
 	p.doPending()
 	if p.restart.Swap(false) {
-		p.sampleTimestamp, p.tickTimestamp, p.sampleCnt = 0, 0, 0
+		p.sampleTimestamp, p.tickTimestamp, p.sampleCnt, p.tickPos = 0, 0, 0, 0
 		restartModules(p.modules)
 		p.letGo.Store(true)
 	}
@@ -448,6 +452,15 @@ func (p *Psalm) Run() {
 		p.runPatch()
 		return
 	}
+	// the position never goes back, however the clock was made to wait (DelayStart)
+	p.tickPos = max(p.tickPos, float64(p.tickTimestamp)-1+max(0, (p.sampleCnt+1)/p.SamplesPerTick()))
+	p.Patch.StartRun(RunStart{
+		SampleTimestamp: p.sampleTimestamp,
+		TickTimestamp:   p.tickTimestamp,
+		BPM:             p.BPM(),
+		PPQ:             p.config.PPQ,
+		TickPosition:    p.tickPos,
+	})
 	for n := range p.Frames() {
 		p.sampleTimestamp++
 		p.sampleCnt += 1.0
@@ -458,6 +471,8 @@ func (p *Psalm) Run() {
 				SampleTimestamp: p.sampleTimestamp - 1,
 				TickTimestamp:   p.tickTimestamp - 1,
 				SampleOffset:    n,
+				BPM:             p.BPM(),
+				PPQ:             p.config.PPQ,
 			})
 		}
 	}

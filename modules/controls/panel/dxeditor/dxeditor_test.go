@@ -31,6 +31,7 @@ func TestEditor(t *testing.T) {
 	tick := func() {
 		for range 2 { // a buffer: the values reach the editor, the next applies them
 			ts += int64(synth.Config().BufferSize)
+			ctl.StartRun(psalm.RunStart{})
 			ctl.CtrlTick(psalm.CtrlTick{SampleTimestamp: ts})
 		}
 	}
@@ -112,6 +113,7 @@ func TestPatchesOfYourOwn(t *testing.T) {
 	tick := func() {
 		for range 2 {
 			ts += int64(synth.Config().BufferSize)
+			ctl.StartRun(psalm.RunStart{})
 			ctl.CtrlTick(psalm.CtrlTick{SampleTimestamp: ts})
 		}
 	}
@@ -162,6 +164,7 @@ func TestEditorFilter(t *testing.T) {
 	var ts int64
 	for range 2 {
 		ts += int64(synth.Config().BufferSize)
+		ctl.StartRun(psalm.RunStart{})
 		ctl.CtrlTick(psalm.CtrlTick{SampleTimestamp: ts})
 	}
 	var got dx.Patch
@@ -184,6 +187,7 @@ func TestEditorLoadsExactOperators(t *testing.T) {
 	var ts int64
 	for range 4 {
 		ts += int64(synth.Config().BufferSize)
+		ctl.StartRun(psalm.RunStart{})
 		ctl.CtrlTick(psalm.CtrlTick{SampleTimestamp: ts})
 	}
 	var got dx.Patch

@@ -18,6 +18,30 @@ type CtrlTick struct {
 	PPQ             int
 }
 
+// RunStart tells where a run starts (see Modular.StartRun)
+type RunStart struct {
+	SampleTimestamp int64   // its first sample
+	TickTimestamp   int64   // the tick still to come: the first the run has, when it has one
+	BPM             float64 // the tempo as the run starts: a StartRun that changes it counts from the next run
+	PPQ             int
+	// TickPosition is where the first sample is, in ticks and parts of one: tick N falls at
+	// position N (0 before the first one)
+	TickPosition float64
+}
+
+// Tick makes a CtrlTick for a sample of the run, for what happens there between two ticks, like an
+// event of an input. Its TickTimestamp is the tick still to come, not one that has fired, whatever
+// the offset
+func (r RunStart) Tick(offset int) CtrlTick {
+	return CtrlTick{
+		SampleTimestamp: r.SampleTimestamp + int64(offset),
+		TickTimestamp:   r.TickTimestamp,
+		SampleOffset:    offset,
+		BPM:             r.BPM,
+		PPQ:             r.PPQ,
+	}
+}
+
 type Receiver interface {
 	Receive(any, int)
 	ReceiveMessage(Message)
@@ -50,6 +74,11 @@ type Modular interface {
 	DisconnectAll()
 	AddTo(Patcher) Modular
 	Config() Config
+	// StartRun comes once every run, before its ticks and before it is rendered: for what is done
+	// every run, like reading an input. CtrlTick is for what follows the clock: a run can be
+	// shorter than the time between two ticks. Like the ticks it does not come while the clock is
+	// held
+	StartRun(RunStart)
 	CtrlTick(CtrlTick)
 	Send(any, int)
 	Muted() bool
@@ -576,6 +605,10 @@ func (m *Module) Config() Config {
 func (m *Module) AddTo(p Patcher) Modular {
 	p.Add(m.self)
 	return m.self
+}
+
+func (m *Module) StartRun(run RunStart) {
+	// STUB
 }
 
 func (m *Module) CtrlTick(tick CtrlTick) {

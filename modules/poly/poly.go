@@ -397,7 +397,7 @@ func (p *Poly[T]) Synthesize() {
 	out := p.Output(0).Channels
 	// mono: the notes of a duration let go when their time is up
 	if len(p.timers) > 0 {
-		n := p.Config().BufferSize
+		n := p.Frames()
 		for i := 0; i < len(p.timers); {
 			if p.timers[i].samples -= n; p.timers[i].samples <= 0 {
 				id := p.timers[i].id
