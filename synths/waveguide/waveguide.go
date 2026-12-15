@@ -233,6 +233,7 @@ type Voice struct {
 	tmodAmt   float64
 	tmodAlpha float64
 	tmodRatio float64 // the pitch ratio the stretched string has now
+	tmodTick  int     // samples counted, over the runs: the ratio follows the energy every 8th
 	slide     float64 // the ratio the pitch is still from the note (a legato), and its step per sample
 	slideStep float64
 	thumpAt   int // samples since the start of the note, while the knock on the body lasts
@@ -736,6 +737,7 @@ func (v *Voice) pluck() {
 		v.tmodE0 = max(e/float64(n), 1e-9)
 		v.tmodE = v.tmodE0
 		v.tmodAmt = min(cfg.TensionMod, 1) * v.velocity * v.velocity
+		v.tmodTick = 0
 		v.tmodAlpha = 1 / (1.5*v.period + 1)
 		v.tmodRatio = math.Exp2(tensionCents / 1200 * v.tmodAmt)
 	}
@@ -1035,7 +1037,7 @@ func (v *Voice) Synthesize() {
 	if !v.active {
 		return
 	}
-	n := v.Config().BufferSize
+	n := v.Frames()
 	sr := v.Config().SampleRate
 	cfg := &v.cfg
 	level := cfg.Level
@@ -1272,9 +1274,10 @@ func (v *Voice) Synthesize() {
 			if tmodOn {
 				// a stretched string is sharp: the pitch follows the energy it has left
 				v.tmodE += (in*in - v.tmodE) * v.tmodAlpha
-				if i&7 == 0 {
+				if v.tmodTick&7 == 0 {
 					v.tmodRatio = math.Exp2(tensionCents / 1200 * v.tmodAmt * min(1, v.tmodE/v.tmodE0))
 				}
+				v.tmodTick++
 			}
 			if v.thumpAmp != 0 {
 				// the knock of the pluck on the body: the derivative of an alpha function (no DC), a low pulse

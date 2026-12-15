@@ -503,7 +503,7 @@ func (v *Voice) Synthesize() {
 		cfg     = &v.cfg
 		sr      = v.Config().SampleRate
 		outs    = outSocket.Channels
-		bufSize = v.Config().BufferSize
+		bufSize = v.Frames()
 		level   = cfg.Level
 	)
 	if level <= 0 {

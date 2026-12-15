@@ -121,6 +121,14 @@ func (gl *Granulator[P, S, E]) ReceiveMessage(msg psalm.Message) {
 	gl.paramGen.ReceiveMessage(msg)
 }
 
+// runConfig is the config with the frames of this run for the buffer size: a buffer is what the
+// generators of parameters and onsets lay out their grains in
+func (gl *Granulator[P, S, E]) runConfig() psalm.Config {
+	cfg := gl.Config()
+	cfg.BufferSize = gl.Frames()
+	return cfg
+}
+
 func (gl *Granulator[P, S, E]) synthesizeActiveGrains(bufSize int) {
 	channels := gl.Output(0).Channels
 
@@ -151,7 +159,7 @@ func (gl *Granulator[P, S, E]) synthesizeActiveGrains(bufSize int) {
 func (gl *Granulator[P, S, E]) onsetSynthesize() {
 	var (
 		outIndex     int
-		cfg          = gl.Config()
+		cfg          = gl.runConfig()
 		sampsLeft    = int64(cfg.BufferSize)
 		timestamp    = gl.timestamp
 		endTimestamp = timestamp + sampsLeft
@@ -209,7 +217,7 @@ func (gl *Granulator[P, S, E]) onsetSynthesize() {
 
 func (gl *Granulator[P, S, E]) perFrameSynthesize() {
 	var (
-		cfg        = gl.Config()
+		cfg        = gl.runConfig()
 		bufferSize = int64(cfg.BufferSize)
 		timestamp  = gl.timestamp
 	)
@@ -259,7 +267,7 @@ func (gl *Granulator[P, S, E]) Synthesize() {
 	gl.Output(0).Clear()
 
 	// First run all currently active grains for full buffer size
-	gl.synthesizeActiveGrains(gl.Config().BufferSize)
+	gl.synthesizeActiveGrains(gl.Frames())
 
 	// Synthesize based on parameter generator type
 	switch gl.paramGen.Type() {

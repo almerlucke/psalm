@@ -90,6 +90,7 @@ type Lane struct {
 	sent    float64
 	sentAt  int64
 	hasSent bool
+	tried   bool // StartRun has looked for a value: it does that once
 }
 
 type laneCurves struct {
@@ -121,6 +122,17 @@ func (l *Lane) SetCurves(text string) error {
 
 // Value is the lane's value now, 0-1 (mod)
 func (l *Lane) Value() float64 { return max(0, min(l.mod.Load(), 1)) }
+
+// StartRun sends the value where the song starts, before anything plays
+func (l *Lane) StartRun(run psalm.RunStart) {
+	if !l.hasSent && !l.tried {
+		l.tried = true
+		l.CtrlTick(run.Tick(0))
+	}
+}
+
+// Restart sends the value again where the song starts over (psalm.Restarter)
+func (l *Lane) Restart() { l.hasSent, l.tried, l.sentAt = false, false, 0 }
 
 // CtrlTick moves the lane through the section of the song
 func (l *Lane) CtrlTick(tick psalm.CtrlTick) {

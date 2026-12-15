@@ -279,7 +279,7 @@ func EarlyHigh(b [NumBands]float64) float64 {
 	for _, x := range b[4:] {
 		e += math.Pow(10, x/10)
 	}
-	return 10 * math.Log10(e + 1e-12)
+	return 10 * math.Log10(e+1e-12)
 }
 
 // TargetEarlyHigh is EarlyHigh of the real guitar at a pitch: the mean over the notes around it, three semitones

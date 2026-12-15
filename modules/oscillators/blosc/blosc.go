@@ -122,7 +122,7 @@ func (b *Blosc) Synthesize() {
 		phaseConn = phaseIn.IsConnected()
 	)
 
-	for i := range config.BufferSize {
+	for i := range b.Frames() {
 		if freqConn {
 			b.osc.SetFrequency(float64(freqIn.Channels[0][i]), sr)
 		}

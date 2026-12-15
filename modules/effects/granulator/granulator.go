@@ -246,7 +246,7 @@ func (g *Granulator) Synthesize() {
 	)
 	interval := sr / density
 
-	for i := range g.Config().BufferSize {
+	for i := range g.Frames() {
 		inL, inR := float64(ins[0][i]), float64(ins[1][i])
 		dry, wet := mix.EqualPower(g.mix.Next(mixTo))
 		fb := g.fb.Next(fbTo)

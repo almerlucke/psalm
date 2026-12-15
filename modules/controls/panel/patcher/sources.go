@@ -18,8 +18,7 @@ type LFO struct {
 	*psalm.Module
 	Rate, Beats, Phase float64
 	Wave               int
-	pos                float64 // where in the cycle, 0-1 (moved once a buffer)
-	buffer             int64
+	pos                float64 // where in the cycle, 0-1 (moved once a run, by its frames)
 	value              atomicFloat
 }
 
@@ -28,7 +27,7 @@ var LFOWaves = []string{"sine", "triangle", "saw up", "saw down", "square"}
 
 // NewLFO returns an LFO at a rate
 func NewLFO(rate float64) *LFO {
-	l := &LFO{Module: psalm.NewControl(), Rate: rate, buffer: -1}
+	l := &LFO{Module: psalm.NewControl(), Rate: rate}
 	l.SetSelf(l)
 	return l
 }
@@ -46,19 +45,14 @@ func (l *LFO) Receive(v any, _ int) {
 	}
 }
 
-// CtrlTick moves the wave a buffer on, at the start of every buffer
-func (l *LFO) CtrlTick(tick psalm.CtrlTick) {
+// StartRun moves the wave on by the run
+func (l *LFO) StartRun(psalm.RunStart) {
 	cfg := l.Config()
-	buffer := tick.SampleTimestamp / int64(max(1, cfg.BufferSize))
-	if buffer == l.buffer {
-		return
-	}
-	l.buffer = buffer
 	rate := l.Rate
 	if l.Beats > 0 {
 		rate = l.BPM() / 60 / l.Beats
 	}
-	l.pos += rate * float64(cfg.BufferSize) / cfg.SampleRate
+	l.pos += rate * float64(l.Frames()) / cfg.SampleRate
 	l.pos -= math.Floor(l.pos)
 	p := l.pos + l.Phase
 	p -= math.Floor(p)
@@ -100,14 +94,13 @@ type Random struct {
 	Rate, Beats, Smooth float64
 	since               float64 // seconds since the last new value
 	from, to, at        float64
-	buffer              int64
 	rng                 *rand.Rand
 	value               atomicFloat
 }
 
 // NewRandom returns a random source at a rate
 func NewRandom(rate float64) *Random {
-	r := &Random{Module: psalm.NewControl(), Rate: rate, buffer: -1, rng: rand.New(rand.NewPCG(rand.Uint64(), 7))}
+	r := &Random{Module: psalm.NewControl(), Rate: rate, rng: rand.New(rand.NewPCG(rand.Uint64(), 7))}
 	r.to = r.rng.Float64()
 	r.SetSelf(r)
 	return r
@@ -125,20 +118,16 @@ func (r *Random) Receive(v any, _ int) {
 	}
 }
 
-func (r *Random) CtrlTick(tick psalm.CtrlTick) {
+// StartRun moves on by the run
+func (r *Random) StartRun(psalm.RunStart) {
 	cfg := r.Config()
-	buffer := tick.SampleTimestamp / int64(max(1, cfg.BufferSize))
-	if buffer == r.buffer {
-		return
-	}
-	r.buffer = buffer
 	period := 0.0
 	if r.Beats > 0 {
 		period = r.Beats * 60 / r.BPM()
 	} else if r.Rate > 0 {
 		period = 1 / r.Rate
 	}
-	r.since += float64(cfg.BufferSize) / cfg.SampleRate
+	r.since += float64(r.Frames()) / cfg.SampleRate
 	if period > 0 && r.since >= period {
 		r.since -= period * math.Floor(r.since/period)
 		r.from, r.to = r.at, r.rng.Float64()

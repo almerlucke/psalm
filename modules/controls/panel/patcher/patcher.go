@@ -164,7 +164,7 @@ type Made struct {
 	// NotesOut is Notes for a module of several notes outputs (a MIDI player's): the targets of the output whose port has the index out, asked for every
 	// notes output whenever a cable changes
 	NotesOut func(out int, targets []psalm.Receiver)
-	// Mod returns what a mod output is now, 0-1 (asked on the audio thread, once a buffer)
+	// Mod returns what a mod output is now, 0-1 (asked on the audio thread, once a run)
 	Mod func(out int) func() float64
 	// Close lets go of what it holds when it is taken away (a MIDI device)
 	Close func()
@@ -1676,25 +1676,18 @@ func (l *lateStep) CtrlTick(tick psalm.CtrlTick) {
 
 // --- modulation on the audio thread ---
 
-// engine sends the mod cables' values to their settings once a buffer
+// engine sends the mod cables' values to their settings once a run
 type engine struct {
 	*psalm.Module
-	pt     *Patcher
-	buffer int64
+	pt *Patcher
 }
 
 func (e *engine) init() *engine {
-	e.buffer = -1
 	e.SetSelf(e)
 	return e
 }
 
-func (e *engine) CtrlTick(tick psalm.CtrlTick) {
-	buffer := tick.SampleTimestamp / int64(max(1, e.Config().BufferSize))
-	if buffer == e.buffer {
-		return
-	}
-	e.buffer = buffer
+func (e *engine) StartRun(psalm.RunStart) {
 	for _, c := range *e.pt.mods.Load() {
 		v := c.at(c.value())
 		if v == c.last {

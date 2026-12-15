@@ -31,8 +31,10 @@ type Harmony struct {
 	now        atomic.Pointer[string] // the chord at the last tick, for the page
 
 	// on the audio thread: the chord last sent
-	sent    string
-	hasSent bool
+	sent     string
+	hasSent  bool
+	early    string // the chord whose notes went out at the start of the run, not yet its trigger
+	hasEarly bool
 }
 
 // progression is the chords of a section (or of the others): a chord and the bars it lasts (a nil chord: none)
@@ -246,7 +248,7 @@ func (h *Harmony) ReceiveMessage(msg psalm.Message) {
 	changed := false
 	msg.IfIntVal("key", func(k int) { h.Key, changed = max(0, min(k, len(Keys)-1)), true })
 	msg.IfIntVal("scale", func(s int) { h.Scale, changed = max(0, min(s, len(Scales)-1)), true })
-	msg.IfFltVal("low", func(f float64) { h.Low = max(0, min(f, 96)); h.hasSent = false })
+	msg.IfFltVal("low", func(f float64) { h.Low = max(0, min(f, 96)); h.hasSent, h.hasEarly = false, false })
 	if changed {
 		if t, ok := h.text.Load().(string); ok {
 			_ = h.SetChords(t) // the numerals mean other chords in another key
@@ -260,8 +262,26 @@ func (h *Harmony) Receive(v any, _ int) {
 	}
 }
 
+// StartRun sends the notes of the first chord, before anything plays: its trigger comes with the
+// tick
+func (h *Harmony) StartRun(run psalm.RunStart) {
+	if h.hasSent || h.hasEarly {
+		return
+	}
+	if c, ok := h.ChordAt(run.Tick(0)); ok {
+		h.early, h.hasEarly = c.Name, true
+		h.Send(h.Voiced(c), 0)
+		h.Send(c.BassPitch(h.Low-12), 1)
+	}
+}
+
+// Restart sends the first chord again when the patch starts over (psalm.Restarter)
+func (h *Harmony) Restart() { h.hasSent, h.hasEarly = false, false }
+
 // CtrlTick sends the chord when it changes: the chord (an array of pitches) on output 0, its bass on 1, a trigger on 2
 func (h *Harmony) CtrlTick(tick psalm.CtrlTick) {
+	early, had := h.early, h.hasEarly // the notes of the chord at the start of the run, if they went out
+	h.hasEarly = false
 	c, ok := h.ChordAt(tick)
 	name := ""
 	if ok {
@@ -275,8 +295,10 @@ func (h *Harmony) CtrlTick(tick psalm.CtrlTick) {
 	if !ok {
 		return
 	}
-	h.Send(h.Voiced(c), 0)
-	h.Send(c.BassPitch(h.Low-12), 1)
+	if !had || early != name { // else the notes went out already, at the start of the run
+		h.Send(h.Voiced(c), 0)
+		h.Send(c.BassPitch(h.Low-12), 1)
+	}
 	h.Send(Event{Tick: tick}, 2)
 }
 

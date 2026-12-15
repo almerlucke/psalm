@@ -122,8 +122,8 @@ type midiPlayer struct {
 	syncSong           atomic.Bool   // the song of the patch moves the file (read on the audio thread)
 	lift               atomic.Uint64 // the velocity floor (a float64): 0 plays the velocities of the file, 1 every note at full
 	modCh              atomic.Int32  // the channel the mod outputs follow (0: any)
-	armed              bool          // the file is at the song and starts next buffer
-	lastBuf            int64         // the buffer the song was last looked at
+	armed              bool          // the file is at the song and starts once the clock has ticked
+	ticked             bool          // it has, since the file was armed
 
 	// written on the audio thread, read by the mod outputs there
 	cc       [128]float64
@@ -133,7 +133,7 @@ type midiPlayer struct {
 }
 
 func newMidiPlayer() *midiPlayer {
-	m := &midiPlayer{src: &playerSource{speed: 1}, bend: 0.5, lastBuf: -1}
+	m := &midiPlayer{src: &playerSource{speed: 1}, bend: 0.5}
 	for i, c := range defaultControllers {
 		m.which[i].Store(int32(c))
 	}
@@ -208,16 +208,16 @@ func (m *midiPlayer) Restart() {
 	m.src.rewind()
 }
 
-// CtrlTick follows the song when it is to (once a buffer), then reads the file
-func (m *midiPlayer) CtrlTick(tick psalm.CtrlTick) {
+// StartRun follows the song when it is to, then reads the file
+func (m *midiPlayer) StartRun(run psalm.RunStart) {
 	if m.syncSong.Load() {
-		if b := tick.SampleTimestamp - int64(tick.SampleOffset); b != m.lastBuf {
-			m.lastBuf = b
-			m.followSong(tick)
-		}
+		m.followSong(run.Tick(0))
 	}
-	m.Keyboard.CtrlTick(tick)
+	m.Keyboard.StartRun(run)
 }
+
+// CtrlTick notes that the clock has ticked: what follows it has had its turn
+func (m *midiPlayer) CtrlTick(psalm.CtrlTick) { m.ticked = true }
 
 // followSong puts the file where the song is: the bar of the file is the bar of the form (the sections in the order of the file), so a section jumped to
 // plays its part of the file. It plays while the song does and stops where it ends
@@ -232,6 +232,7 @@ func (m *midiPlayer) followSong(tick psalm.CtrlTick) {
 		if p.Playing() {
 			p.Stop()
 		}
+		m.armed = false // it starts again with a tick of the scripts in between
 		return
 	}
 	form := song.Transport().Form()
@@ -244,12 +245,15 @@ func (m *midiPlayer) followSong(tick psalm.CtrlTick) {
 		seekTo = start
 	}
 	switch {
-	case !p.Playing(): // it starts a buffer after the song: the scripts have tuned the synths by then (the first notes sound with their settings)
+	case !p.Playing(): // it starts a run and a tick after the song: the scripts have tuned the synths by then (the first notes sound with their settings)
 		p.SeekBeat(seekTo)
-		if m.armed {
+		switch {
+		case !m.armed:
+			m.armed, m.ticked = true, false
+		case m.ticked:
 			p.Play()
+			m.armed = false
 		}
-		m.armed = !m.armed
 	case math.Abs(p.Beat()-want) > 0.06: // a jump of the song, or a loop
 		p.SeekBeat(seekTo)
 	}

@@ -20,6 +20,7 @@ type Psalm struct {
 	// Control
 	samplesPerTick  atomic.Uint64 // float64 bits: the tempo can change from any goroutine
 	sampleCnt       float64
+	tickPos         float64 // where the last run started, in ticks: it never goes back
 	sampleTimestamp int64
 	tickTimestamp   int64
 
@@ -127,6 +128,9 @@ func releaseNotes(modules []Modular) {
 // restarts what it holds itself: a patch within a patch with a clock of its own, NewSub)
 func restartModules(modules []Modular) {
 	for _, m := range modules {
+		if mm := moduleOf(m); mm != nil {
+			mm.feedback.clear() // what was in a loop does not come round again
+		}
 		if r, ok := m.(Restarter); ok {
 			r.Restart()
 			continue
@@ -232,6 +236,9 @@ func (p *Psalm) DelayStart(samples float64) { p.delay += samples }
 // CtrlTick does nothing: a patch with a clock of its own ticks its modules itself, when it runs
 func (p *Psalm) CtrlTick(CtrlTick) {}
 
+// StartRun does nothing, like CtrlTick: a patch with a clock of its own tells its modules itself
+func (p *Psalm) StartRun(RunStart) {}
+
 // init creates the environment and the patch, and makes the environment current
 func (p *Psalm) init(cfg Config) *Psalm {
 	env := NewEnv(cfg)
@@ -268,6 +275,7 @@ func (p *Psalm) updateCtrlTick() {
 
 func (p *Psalm) ToSoundFile(filePath string, fileFormat writer.FileFormat, numSeconds float64, sampleRate float64, normalize bool) error {
 	config := p.config
+	p.SetFrames(config.BufferSize) // the buffers taken below are whole ones
 	inputSampleRate := config.SampleRate
 	numChannels := 2
 	writeBuffers := make([][]float32, numChannels)
@@ -349,7 +357,8 @@ func (p *Psalm) AudioStop() error {
 	}
 	p.running.Store(false)
 	p.letGo.Store(true)
-	p.doPending() // the changes still waiting for a buffer are made now
+	p.SetFrames(p.config.BufferSize) // the device's last buffer may have been a short one
+	p.doPending()                    // the changes still waiting for a buffer are made now
 	return nil
 }
 
@@ -405,23 +414,22 @@ type inputWithDevices struct {
 	audio.InputSelector
 }
 
+// audioCallback renders the frames of a device's buffer, in runs of at most the buffer size
 func (p *Psalm) audioCallback(in, out [][]float32) {
-	inputPipe := p.inputModules[0].Output(0).Channels
+	for from := 0; from < len(out[0]); from += p.config.BufferSize {
+		p.SetFrames(len(out[0]) - from)
 
-	for i := 0; i < p.config.BufferSize; i++ {
-		for j := 0; j < 2; j++ {
-			inputPipe[j][i] = in[j][i]
+		inputPipe := p.inputModules[0].Output(0).Channels
+		for j := range 2 {
+			copy(inputPipe[j], in[j][from:])
 		}
-	}
 
-	p.ResetRun()
-	p.Run()
+		p.ResetRun()
+		p.Run()
 
-	channels := p.outputs[0].Channels
-
-	for i := 0; i < p.config.BufferSize; i++ {
-		for j := 0; j < 2; j++ {
-			out[j][i] = channels[j][i]
+		channels := p.outputs[0].Channels
+		for j := range 2 {
+			copy(out[j][from:], channels[j])
 		}
 	}
 }
@@ -432,7 +440,7 @@ func (p *Psalm) Run() {
 	}
 	p.doPending()
 	if p.restart.Swap(false) {
-		p.sampleTimestamp, p.tickTimestamp, p.sampleCnt = 0, 0, 0
+		p.sampleTimestamp, p.tickTimestamp, p.sampleCnt, p.tickPos = 0, 0, 0, 0
 		restartModules(p.modules)
 		p.letGo.Store(true)
 	}
@@ -447,7 +455,16 @@ func (p *Psalm) Run() {
 		p.runPatch()
 		return
 	}
-	for n := range p.config.BufferSize {
+	// the position never goes back, however the clock was made to wait (DelayStart)
+	p.tickPos = max(p.tickPos, float64(p.tickTimestamp)-1+max(0, (p.sampleCnt+1)/p.SamplesPerTick()))
+	p.Patch.StartRun(RunStart{
+		SampleTimestamp: p.sampleTimestamp,
+		TickTimestamp:   p.tickTimestamp,
+		BPM:             p.BPM(),
+		PPQ:             p.config.PPQ,
+		TickPosition:    p.tickPos,
+	})
+	for n := range p.Frames() {
 		p.sampleTimestamp++
 		p.sampleCnt += 1.0
 		for p.sampleCnt >= p.SamplesPerTick() { // read every time: a tick can change the tempo (a tempo lane)
@@ -457,6 +474,8 @@ func (p *Psalm) Run() {
 				SampleTimestamp: p.sampleTimestamp - 1,
 				TickTimestamp:   p.tickTimestamp - 1,
 				SampleOffset:    n,
+				BPM:             p.BPM(),
+				PPQ:             p.config.PPQ,
 			})
 		}
 	}

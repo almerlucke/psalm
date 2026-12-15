@@ -201,7 +201,10 @@ func (s *Script) run(fn goja.Callable, args ...goja.Value) {
 	}
 }
 
-// CtrlTick starts a new script, and follows the song
+// StartRun starts a new script: its code runs before the notes of the run are played
+func (s *Script) StartRun(psalm.RunStart) { s.start() }
+
+// CtrlTick follows the song, and fires the triggers that are due
 func (s *Script) CtrlTick(tick psalm.CtrlTick) {
 	s.start()
 	if tick.TickTimestamp < s.lastTick { // the patch started over: its samples are counted from 0 again, and the notes of the script are timed by the tick it has now

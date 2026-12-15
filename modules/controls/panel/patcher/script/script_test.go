@@ -444,3 +444,17 @@ function trigger(ev) { note(60, 0.8, 1); note(72, 0.8, 1, 0.5); note(84, 0.8, 1,
 		t.Errorf("%d notes, want three a step", len(r.rec.pitches))
 	}
 }
+
+// the code of a script runs when the run starts, before the notes of the run
+func TestScriptStartsWithTheRun(t *testing.T) {
+	r := newRig(t)
+	s := r.add("script", "")
+	r.code(s, `log("up")`)
+	if got := r.logged(); got != "" {
+		t.Fatalf("logged %q before the run", got)
+	}
+	r.pt.Module(s).StartRun(psalm.RunStart{})
+	if got := r.logged(); got != "up" {
+		t.Errorf("logged %q at the start of the run, want its code to have run", got)
+	}
+}

@@ -28,6 +28,7 @@ func TestPageEditor(t *testing.T) {
 	var ts int64
 	tick := func() {
 		ts += int64(synth.Config().BufferSize)
+		ctl.StartRun(psalm.RunStart{})
 		ctl.CtrlTick(psalm.CtrlTick{SampleTimestamp: ts})
 	}
 	voice := func() dx.Patch {
@@ -95,6 +96,7 @@ func TestPageSysEx(t *testing.T) {
 				return
 			case <-time.After(10 * time.Millisecond):
 				ts += int64(synth.Config().BufferSize)
+				ctl.StartRun(psalm.RunStart{})
 				ctl.CtrlTick(psalm.CtrlTick{SampleTimestamp: ts})
 			}
 		}

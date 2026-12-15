@@ -164,9 +164,9 @@ type Plugin struct {
 	held      map[string]note
 	timed     []note
 	nextID    int32
-	frames    int
 	tempo     atomic.Uint64
 	beats     atomic.Uint64
+	running   atomic.Bool // the clock ran for this run
 	closed    atomic.Bool
 	syncFn    atomic.Pointer[func(map[string]float64)]
 	nameFn    atomic.Pointer[func(map[string]string)]
@@ -197,7 +197,7 @@ func newMain(d Descriptor) (*Plugin, error) {
 	}
 	var nin, nout C.int
 	C.v3_bus_counts(inst, &nin, &nout)
-	p := &Plugin{desc: d, inst: inst, nIn: int(nin), nOut: min(max(int(nout), 1), 16), held: map[string]note{}, keys: map[string]int{}, byID: map[uint32]int{}, frames: cfg.BufferSize}
+	p := &Plugin{desc: d, inst: inst, nIn: int(nin), nOut: min(max(int(nout), 1), 16), held: map[string]note{}, keys: map[string]int{}, byID: map[uint32]int{}}
 	ins := []int{psalm.Stereo}
 	if p.nIn > 1 {
 		ins = append(ins, psalm.Stereo) // the side chain
@@ -704,7 +704,7 @@ func (p *Plugin) ReceiveMessage(msg psalm.Message) {
 			return
 		}
 		tick := msg.MustTickVal("tick")
-		at := uint32(min(max(tick.SampleOffset, 0), p.frames-1))
+		at := uint32(min(max(tick.SampleOffset, 0), p.Frames()-1))
 		if id, ok := msg.StrVal("noteOff"); ok {
 			if n, ok := p.held[id]; ok {
 				C.v3_note(p.inst, 0, C.uint32_t(at), C.int(n.key), 0, C.int32_t(n.id), 0)
@@ -755,12 +755,14 @@ func (p *Plugin) AllNotesOff() {
 	p.timed = p.timed[:0]
 }
 
-// CtrlTick tells the plugin where the patch is: the tempo and the position in beats
-func (p *Plugin) CtrlTick(tick psalm.CtrlTick) {
-	p.tempo.Store(math.Float64bits(tick.BPM))
-	if tick.PPQ > 0 {
-		p.beats.Store(math.Float64bits(float64(tick.TickTimestamp) / float64(tick.PPQ)))
+// StartRun tells the plugin where the patch is: the tempo and the position in beats at the start
+// of the run. It comes while the clock runs, so a run without it is one of a held clock
+func (p *Plugin) StartRun(run psalm.RunStart) {
+	p.tempo.Store(math.Float64bits(run.BPM))
+	if run.PPQ > 0 {
+		p.beats.Store(math.Float64bits(run.TickPosition / float64(run.PPQ)))
 	}
+	p.running.Store(true)
 }
 
 // Synthesize runs the plugin over a block
@@ -786,8 +788,12 @@ func (p *Plugin) Synthesize() {
 		p.timed[i].samples -= n
 		i++
 	}
+	playing := C.int(0)
+	if p.running.Swap(false) {
+		playing = 1
+	}
 	if tempo := math.Float64frombits(p.tempo.Load()); tempo > 0 {
-		C.v3_transport(p.inst, C.double(tempo), C.double(math.Float64frombits(p.beats.Load())), 1)
+		C.v3_transport(p.inst, C.double(tempo), C.double(math.Float64frombits(p.beats.Load())), playing)
 	}
 	var in0, in1, sc0, sc1 *C.float
 	if p.nIn > 0 {

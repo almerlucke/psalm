@@ -18,6 +18,30 @@ type CtrlTick struct {
 	PPQ             int
 }
 
+// RunStart tells where a run starts (see Modular.StartRun)
+type RunStart struct {
+	SampleTimestamp int64   // its first sample
+	TickTimestamp   int64   // the tick still to come: the first the run has, when it has one
+	BPM             float64 // the tempo as the run starts: a StartRun that changes it counts from the next run
+	PPQ             int
+	// TickPosition is where the first sample is, in ticks and parts of one: tick N falls at
+	// position N (0 before the first one)
+	TickPosition float64
+}
+
+// Tick makes a CtrlTick for a sample of the run, for what happens there between two ticks, like an
+// event of an input. Its TickTimestamp is the tick still to come, not one that has fired, whatever
+// the offset
+func (r RunStart) Tick(offset int) CtrlTick {
+	return CtrlTick{
+		SampleTimestamp: r.SampleTimestamp + int64(offset),
+		TickTimestamp:   r.TickTimestamp,
+		SampleOffset:    offset,
+		BPM:             r.BPM,
+		PPQ:             r.PPQ,
+	}
+}
+
 type Receiver interface {
 	Receive(any, int)
 	ReceiveMessage(Message)
@@ -50,6 +74,11 @@ type Modular interface {
 	DisconnectAll()
 	AddTo(Patcher) Modular
 	Config() Config
+	// StartRun comes once every run, before its ticks and before it is rendered: for what is done
+	// every run, like reading an input. CtrlTick is for what follows the clock: a run can be
+	// shorter than the time between two ticks. Like the ticks it does not come while the clock is
+	// held
+	StartRun(RunStart)
 	CtrlTick(CtrlTick)
 	Send(any, int)
 	Muted() bool
@@ -57,6 +86,8 @@ type Modular interface {
 }
 
 type Module struct {
+	running      bool     // it is pulling its inputs or synthesizing: whatever pulls it now is a feedback loop
+	feedback     feedback // the connections that read it in a loop, delayed
 	hasRun       bool
 	muted        bool
 	id           string
@@ -66,6 +97,7 @@ type Module struct {
 	valueOutputs map[int][]*Connection
 	valueInputs  []valueLink // who sends values to the module, to disconnect it
 	config       Config
+	frames       int           // the length of the sockets now (fit)
 	env          *Env          // the environment of the patch the module belongs to
 	rng          *rand.Rand    // the module's own random stream, taken on first use
 	cpu          time.Duration // time spent in Synthesize while profiling
@@ -167,6 +199,7 @@ func NewModule(ins []int, outs []int) *Module {
 		outputs:      make([]*Socket, len(outs)),
 		valueOutputs: make(map[int][]*Connection),
 		config:       config,
+		frames:       config.BufferSize,
 		ordinal:      env.made.Add(1),
 	}
 
@@ -227,16 +260,23 @@ func (m *Module) SetHasRun(hasRun bool) {
 
 func (m *Module) Run() {
 	if m.hasRun {
+		m.fit() // one that is not reset with the patch (never added to it) still follows its length
 		return
 	}
+	func() {
+		m.running = true
+		defer func() { m.running = false }() // also when it panics and the host recovers
+		m.run()
+	}()
+	m.feedback.push(m)
+}
 
+func (m *Module) run() {
 	m.hasRun = true
+	m.fit() // before the inputs: on a feedback loop one of them reads this module now
 
 	for _, input := range m.inputs {
-		for _, conn := range input.Connections {
-			conn.Module.Run()
-		}
-		input.ProcessIncoming()
+		input.pull()
 	}
 
 	// a module with a tail skips its work while its input and its output are silent
@@ -250,7 +290,7 @@ func (m *Module) Run() {
 			}
 		}
 		if channelsSilent(inputs) {
-			m.quietIn += m.config.BufferSize
+			m.quietIn += m.frames
 		} else {
 			m.quietIn = 0
 		}
@@ -357,7 +397,7 @@ func (m *Module) applyFade() {
 		}
 		return
 	}
-	n := int64(m.config.BufferSize)
+	n := int64(m.frames)
 	for _, out := range m.outputs {
 		for _, ch := range out.Channels {
 			for i := range ch {
@@ -399,6 +439,7 @@ func (m *Module) onAudioThread(f func()) {
 
 func (m *Module) ResetRun() {
 	m.hasRun = false
+	m.running = false // a run that panicked and was recovered leaves it set
 }
 
 func (m *Module) Synthesize() {
@@ -433,10 +474,12 @@ func (m *Module) Connect(outIndex int, to Modular, inIndex int) {
 		Index:  inIndex,
 		Module: to,
 	})
-	to.AddInputConnection(inIndex, &Connection{
+	in := &Connection{
 		Index:  outIndex,
 		Module: m.self,
-	})
+	}
+	to.AddInputConnection(inIndex, in)
+	prepareLoop(m.self, in, to)
 }
 
 func (m *Module) AddInputConnection(index int, conn *Connection) {
@@ -572,6 +615,10 @@ func (m *Module) Config() Config {
 func (m *Module) AddTo(p Patcher) Modular {
 	p.Add(m.self)
 	return m.self
+}
+
+func (m *Module) StartRun(run RunStart) {
+	// STUB
 }
 
 func (m *Module) CtrlTick(tick CtrlTick) {

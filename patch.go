@@ -115,6 +115,7 @@ func (p *Patch) Modules() []Modular {
 
 func (p *Patch) ResetRun() {
 	p.hasRun = false
+	p.running = false
 
 	for _, input := range p.inputModules {
 		input.ResetRun()
@@ -148,22 +149,30 @@ func (p *Patch) SetID(id string) Modular {
 
 func (p *Patch) Run() {
 	if p.hasRun {
+		p.fit()
 		return
 	}
+	func() {
+		p.running = true
+		defer func() { p.running = false }()
+		p.run()
+	}()
+	p.feedback.push(p.Module)
+}
 
+func (p *Patch) run() {
 	p.hasRun = true
+	p.fit()
 
 	if !p.skipInputs {
 		// request runs from outer connected modules
 		for _, input := range p.inputs {
-			for _, conn := range input.Connections {
-				conn.Module.Run()
-			}
-			input.ProcessIncoming()
+			input.pull()
 		}
 
 		// copy external input to internal input modules's output
 		for i, input := range p.inputs {
+			p.inputModules[i].fit()
 			p.inputModules[i].Output(0).Copy(input)
 		}
 	}
@@ -223,6 +232,13 @@ func (p *Patch) ValueOut(args ...any) Patcher {
 	}
 
 	return p.self.(Patcher)
+}
+
+// StartRun passes the start of a run on to the modules of the patch
+func (p *Patch) StartRun(run RunStart) {
+	for _, m := range p.modules {
+		m.StartRun(run)
+	}
 }
 
 func (p *Patch) CtrlTick(tick CtrlTick) {

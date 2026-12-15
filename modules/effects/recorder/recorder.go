@@ -90,7 +90,7 @@ func (r *Recorder) Synthesize() {
 	want := r.want.Load()
 	switch {
 	case want && r.frames == nil:
-		r.frames = make(chan [2][]float32, 8192) // about 47 seconds of buffers of 256, for a slow disk
+		r.frames = make(chan [2][]float32, 8192) // about 47 seconds of buffers of 256 (less of shorter runs), for a slow disk
 		r.drops = new(atomic.Int64)
 		go r.write(r.frames, r.drops, r.Config().SampleRate, r.Config().BufferSize)
 	case !want && r.frames != nil:
@@ -128,7 +128,7 @@ func (r *Recorder) write(frames <-chan [2][]float32, drops *atomic.Int64, sr flo
 			if werr := w.Write([][]float32{f[0], f[1]}, false); werr != nil {
 				err = werr
 			}
-			n++
+			n += len(f[0]) // the frames, whatever the length of the runs
 		}
 	}
 	if w != nil {
@@ -137,6 +137,6 @@ func (r *Recorder) write(frames <-chan [2][]float32, drops *atomic.Int64, sr flo
 		}
 	}
 	if r.onDone != nil {
-		r.onDone(path, float64(n*bs)/sr, drops.Load(), err)
+		r.onDone(path, float64(n)/sr, drops.Load(), err)
 	}
 }

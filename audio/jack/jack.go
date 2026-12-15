@@ -4,14 +4,8 @@ import (
 	"fmt"
 
 	"github.com/almerlucke/go-jack"
-	"github.com/almerlucke/psalm/audio"
 	"github.com/almerlucke/psalm/midi"
 )
-
-// maxBlock is the most frames the callback gets at a time. A buffer of JACK may be that small
-// without psalm having to render more than it delivers, and the usual larger ones (a power of two)
-// are whole blocks: no delay
-const maxBlock = 256
 
 type Engine struct {
 	client     *jack.Client
@@ -20,8 +14,8 @@ type Engine struct {
 	inBuffers  [][]float32
 	outBuffers [][]float32
 	midiIns    []*MidiInput
-	size       int           // the frames psalm renders at a time
-	blocks     *audio.Blocks // gives the callback that size, whatever JACK delivers
+	size       int // the most frames of a run: the buffer size of the server when first asked
+	callback   func(in, out [][]float32)
 }
 
 func New(name string) *Engine {
@@ -57,12 +51,12 @@ func (e *Engine) GetSampleRate() float64 {
 	return float64(e.client.GetSampleRate())
 }
 
-// GetBufferSize returns the number of frames the callback gets: the buffer size of the server when
-// first asked, at most maxBlock. It stays so when the server's size changes, or differs from what it
-// delivers
+// GetBufferSize returns the most frames psalm renders at a time: the buffer size of the server when
+// first asked. JACK may deliver another number later (PipeWire does); the callback gets that many,
+// which psalm renders in runs of at most this size, of any length
 func (e *Engine) GetBufferSize() int {
 	if e.size == 0 {
-		e.size = min(int(e.client.GetBufferSize()), maxBlock)
+		e.size = int(e.client.GetBufferSize())
 	}
 	return e.size
 }
@@ -74,7 +68,7 @@ func (e *Engine) MidiIn(name string) (*MidiInput, error) {
 	if port == nil {
 		return nil, fmt.Errorf("jack: can't register midi port %q", name)
 	}
-	in := &MidiInput{port: port}
+	in := &MidiInput{port: port, pending: make([]midi.Event, 0, maxPending)}
 	e.midiIns = append(e.midiIns, in)
 	return in, nil
 }
@@ -82,64 +76,73 @@ func (e *Engine) MidiIn(name string) (*MidiInput, error) {
 // MidiInput is a JACK MIDI input port, a midi.Input
 type MidiInput struct {
 	port    *jack.Port
-	events  []*jack.MidiData // of the buffer JACK delivers, shared out over the blocks
-	pending []midi.Event
-	stale   int // how many of the pending events are from buffers before the last
+	events  []*jack.MidiData // of the buffer JACK delivers, read in the runs that render it
+	pos     int              // the frames of that buffer rendered
+	pending []midi.Event     // not read in the buffer before: they come at the start of the next run
 }
 
-// gather takes the events of the frames that go into the block being collected (from, n of them),
-// at their place in it (at). Events not read in an earlier block stay, at the start of this one
-func (m *MidiInput) gather(from, at, n int) {
-	if at == 0 { // a new block: what was not read is from before
-		m.stale = len(m.pending)
-	}
-	for _, ev := range m.events {
-		if t := int(ev.Time); t >= from && t < from+n {
-			m.pending = append(m.pending, midi.Event{Message: midi.Message(ev.Buffer), Offset: at + t - from})
-		}
-	}
+// begin is called for a buffer JACK delivers, with its events
+func (m *MidiInput) begin(events []*jack.MidiData) {
+	m.events, m.pos = events, 0
 }
 
-// Read implements midi.Input
+// Read implements midi.Input: the events of the frames of this run, at their place in it. Events
+// of an earlier buffer that was not read come first, at their place in that buffer counted from
+// where the reading stopped. Call it once per run, as the keyboard does
 func (m *MidiInput) Read(events []midi.Event, frames int, _ float64) []midi.Event {
-	for i, ev := range m.pending {
-		if i < m.stale {
-			ev.Offset = 0
-		}
-		ev.Offset = max(0, min(ev.Offset, frames-1))
+	for _, ev := range m.pending {
+		ev.Offset = min(ev.Offset, frames-1)
 		events = append(events, ev)
 	}
 	clear(m.pending)
 	m.pending = m.pending[:0]
-	m.stale = 0
+	for _, ev := range m.events {
+		if t := int(ev.Time); t >= m.pos && t < m.pos+frames {
+			events = append(events, midi.Event{Message: midi.Message(ev.Buffer), Offset: t - m.pos})
+		}
+	}
+	m.pos += frames
 	return events
+}
+
+// maxPending is the most events kept for a patch that does not read (a held clock): the oldest go
+const maxPending = 256
+
+// keep holds the events of the buffer that were not read (the patch did not run for all of it)
+func (m *MidiInput) keep() {
+	for _, ev := range m.events {
+		if t := int(ev.Time); t >= m.pos {
+			if len(m.pending) == maxPending {
+				m.pending = append(m.pending[:0], m.pending[1:]...)
+			}
+			m.pending = append(m.pending, midi.Event{Message: midi.Message(ev.Buffer), Offset: t - m.pos})
+		}
+	}
+	m.events = nil
 }
 
 func (e *Engine) process(nframes uint32) int {
 	for _, in := range e.midiIns {
-		in.events = in.port.GetMidiEvents(nframes) // go-jack copies the bytes
+		in.begin(in.port.GetMidiEvents(nframes)) // go-jack copies the bytes
 	}
-	if e.blocks != nil {
+	if e.callback != nil {
 		for i, in := range e.portsIn {
 			e.inBuffers[i] = in.GetBuffer(nframes)
 		}
 		for i, out := range e.portsOut {
 			e.outBuffers[i] = out.GetBuffer(nframes)
 		}
-		e.blocks.Process(e.inBuffers, e.outBuffers)
+		e.callback(e.inBuffers, e.outBuffers)
+	}
+	for _, in := range e.midiIns {
+		in.keep()
 	}
 	return 0
 }
 
-func (e *Engine) gatherMIDI(from, at, n int) {
-	for _, m := range e.midiIns {
-		m.gather(from, at, n)
-	}
-}
-
-// SetCallback sets the callback, which gets blocks of GetBufferSize frames
+// SetCallback sets the callback, which gets the buffer JACK delivers, of whatever length
 func (e *Engine) SetCallback(callback func(in, out [][]float32)) {
-	e.blocks = audio.NewBlocks(e.GetBufferSize(), callback, e.gatherMIDI)
+	e.callback = callback
 }
 
 func (e *Engine) Init() error {
@@ -148,6 +151,10 @@ func (e *Engine) Init() error {
 }
 
 func (e *Engine) Start() error {
+	for _, m := range e.midiIns { // nothing left from before a stop
+		clear(m.pending)
+		m.pending, m.events = m.pending[:0], nil
+	}
 	status := e.client.Activate()
 	if status != 0 {
 		return jack.StrError(status)

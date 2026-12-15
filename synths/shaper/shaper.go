@@ -867,7 +867,7 @@ type pendingNote struct {
 func (v *Voice) Synthesize() {
 	out := v.Output(0)
 	out.Clear()
-	n := v.Config().BufferSize
+	n := v.Frames()
 	if p := v.pending; p != nil {
 		// a note starting on a voice that sounds (a mono synth's next note): the old one sounds until the
 		// sample the new one starts at, and does not stop at the start of the buffer

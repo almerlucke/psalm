@@ -127,6 +127,7 @@ type Voice struct {
 	hasTube   bool
 	// the nonlinear coupling of a gong or cymbal
 	nlStrength float64 // nonlinearity times the blow's velocity squared
+	nlTick     int     // samples counted, over the runs: the coupling is worked out every 32nd
 	nlPeak     float64 // the most energy the modes have had
 	nlShift    float64 // the fraction the modes are sharp by while they ring loud
 	nlTime     float64 // seconds since the strike
@@ -354,6 +355,7 @@ func (v *Voice) strike(duration, amplitude float64, message psalm.Message, tick 
 	v.bentTo = 0 // the modes are set unbent: bend them in the next buffer
 	v.nlShift, v.nlPeak, v.nlTime = 0, 0, 0
 	v.nlStrength = max(0, min(cfg.Nonlinearity, 1)) * v.velocity * v.velocity
+	v.nlTick = 0
 	v.tremPhase = 0
 	v.active = true
 	v.quiet = 0
@@ -541,7 +543,7 @@ func (v *Voice) Synthesize() {
 		return
 	}
 	cfg := &v.cfg
-	n := v.Config().BufferSize
+	n := v.Frames()
 	sr := v.Config().SampleRate
 	level := cfg.Level
 	if level <= 0 {
@@ -612,8 +614,11 @@ func (v *Voice) Synthesize() {
 			}
 			force += v.bowLP * v.bowEnv * v.bowSigma * 2.5
 		}
-		if nonlinear && i&31 == 0 {
-			v.nonlinear(32 / sr)
+		if nonlinear {
+			if v.nlTick&31 == 0 {
+				v.nonlinear(32 / sr)
+			}
+			v.nlTick++
 		}
 		var dLev, dTrem float64
 		if modded {

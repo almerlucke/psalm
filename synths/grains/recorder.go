@@ -108,7 +108,7 @@ func (r *Recorder) ReceiveMessage(msg psalm.Message) {
 func (r *Recorder) Synthesize() {
 	ins := r.Input(0).Channels
 	outs := r.Output(0).Channels
-	n := r.Config().BufferSize
+	n := r.Frames()
 	for c := range outs {
 		copy(outs[c][:n], ins[c][:n])
 	}

@@ -670,7 +670,7 @@ func (v *Voice) Synthesize() {
 	out := v.Output(0)
 	out.Clear()
 	channels := out.Channels
-	n := v.Config().BufferSize
+	n := v.Frames()
 	v.expr.Settle()
 	bendTo := v.expr.Bend()
 	defer func() { v.bendFrom = bendTo }()

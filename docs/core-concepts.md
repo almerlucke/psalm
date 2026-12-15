@@ -105,6 +105,11 @@ one input, always give `0, 0` explicitly.
 
 `p.Out(...)` connects modules to the patch output the same way.
 
+A connection can close a loop (an echo that feeds its output back into its input). The connection
+that closes it brings in what the module gave one buffer ago: `Config().BufferSize` frames, however
+long the runs are, so a loop sounds the same whether a device delivers whole buffers or shorter
+ones.
+
 ### Changing a patch while it plays
 
 Connections can be taken away again, and modules taken out of a patch:
@@ -181,9 +186,31 @@ Psalm advances control time in ticks (`PPQ` ticks per quarter note). Every modul
 | `SampleTimestamp` | The sample the tick falls on, from 0 at the start (or a restart) |
 | `TickTimestamp` | The tick, from 0 at the start (or a restart): the first tick of a song is 0 |
 | `SampleOffset` | Position of the tick inside the current buffer, used for sample accurate note starts |
+| `BPM`, `PPQ` | The tempo and the resolution of the clock |
 
 Timers use ticks to schedule events, and pass the tick along in their messages so synths can
 start notes at the exact sample.
+
+A run of the patch can be shorter than the time between two ticks, so it may have none. What a
+module does once every run, like reading an input or moving on by `Frames()` samples, belongs in
+`StartRun(run)`: every module gets it exactly once a run, before the ticks of the run. `run` is a
+`psalm.RunStart`:
+
+| Field | Meaning |
+|---|---|
+| `SampleTimestamp` | The first sample of the run |
+| `TickTimestamp` | The tick still to come |
+| `TickPosition` | Where the first sample is, in ticks and parts of one |
+| `BPM`, `PPQ` | The clock |
+
+What sets things up when the patch starts goes there too, not on the first tick: a panel sends its
+controls' defaults, a script runs its code, an arrangement sends the tempo and the values of its
+lanes where the song starts, so a note at the very start is played with them. Modules run in the
+order they were added to the patch, so what sets up should be added before what plays. The steps
+of a glide, and everything that is a point in musical time (a note, a trigger), stay on the ticks.
+
+`run.Tick(offset)` makes a `CtrlTick` for a sample of the run, for an event that falls between two
+ticks. Like the ticks, `StartRun` does not come while the clock is held.
 
 ## Audio engines
 

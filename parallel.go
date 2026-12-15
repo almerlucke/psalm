@@ -421,7 +421,8 @@ func (p *Psalm) newPlan() *plan {
 		}
 	}
 
-	// in a feedback loop the sound depends on where the pulling starts: leave those as they are
+	// a branch in a feedback loop stays on the audio thread: its loop is a delay of a buffer wherever
+	// the pulling starts, but the modules of a loop pull each other, so splitting it off has nothing to gain
 	for i, m := range branches {
 		if pullsItself(m) {
 			onAudioThread = append(onAudioThread, i)

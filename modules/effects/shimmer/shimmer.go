@@ -160,7 +160,7 @@ func (s *Shimmer) Synthesize() {
 	mixTo := max(0, min(s.cfg.Mix, 1))
 	amountTo := max(0.0, min(s.cfg.Shimmer, 1.0))
 
-	for i := range s.Config().BufferSize {
+	for i := range s.Frames() {
 		inL, inR := float64(ins[0][i]), float64(ins[1][i])
 		dry, wet := mix.EqualPower(s.mix.Next(mixTo))
 		amount := s.amount.Next(amountTo)

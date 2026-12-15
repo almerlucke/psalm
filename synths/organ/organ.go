@@ -188,6 +188,8 @@ type Organ struct {
 	silent    int                   // samples it has been silent: it rests once the scanner's delay is empty
 	expr      expression.Expression // the pitch bend (all the wheels); the mod wheel brings in the scanner vibrato
 	fadeOut   psalm.Channels        // the sound of an organ adopted over, fading out over the buffer after it
+	fadePos   int                   // how much of it has been heard
+	fadeLen   int                   // how much there is
 	fading    bool
 }
 
@@ -207,7 +209,7 @@ func New(cfg Config) *Organ {
 		delay:     make([]float64, 1024),
 	}
 	sr := o.Config().SampleRate
-	o.fadeOut = psalm.NewChannels(cfg.NumChannels, o.Config().BufferSize)
+	o.fadeOut = psalm.NewChannels(cfg.NumChannels, 2*o.Config().BufferSize) // a fade of at least a buffer, in runs
 	for w := range numWheels {
 		o.phase[w] = math.Mod(float64(w)*0.618034, 1) // the wheels are not in phase
 	}
@@ -242,18 +244,34 @@ func (o *Organ) Adopt(other psalm.Modular) bool {
 		return false
 	}
 	if o.sounding() {
-		o.synthesize() // one more buffer of what sounds, ramped down
-		inv := 1.0 / float32(len(o.fadeOut[0]))
-		for c, ch := range o.Output(0).Channels {
-			for i, v := range ch {
-				o.fadeOut[c][i] += v * (1 - inv*float32(i))
+		// what sounds goes on for at least a buffer, ramped down, and is heard over the runs after,
+		// whatever their lengths: as many runs of it as that takes, and what was left of an earlier
+		// fade goes on under it
+		rest := 0
+		if o.fading {
+			rest = o.fadeLen - o.fadePos
+			for _, ch := range o.fadeOut {
+				copy(ch, ch[o.fadePos:o.fadeLen])
+				clear(ch[rest:])
 			}
 		}
+		o.Fit() // the sockets still have the length of the run before
+		run := o.Frames()
+		total := (o.Config().BufferSize + run - 1) / run * run
+		for at := 0; at < total; at += run {
+			o.synthesize()
+			for c, ch := range o.Output(0).Channels {
+				for i, v := range ch {
+					o.fadeOut[c][at+i] += v * (1 - float32(at+i)/float32(total))
+				}
+			}
+		}
+		o.fadeLen, o.fadePos = max(rest, total), 0
 		o.fading = true
 	}
-	mod, fade, fading, expr := o.Module, o.fadeOut, o.fading, o.expr
+	mod, fade, fading, fadePos, fadeLen, expr := o.Module, o.fadeOut, o.fading, o.fadePos, o.fadeLen, o.expr
 	*o = *x
-	o.Module, o.fadeOut, o.fading, o.expr = mod, fade, fading, expr
+	o.Module, o.fadeOut, o.fading, o.fadePos, o.fadeLen, o.expr = mod, fade, fading, fadePos, fadeLen, expr
 	return true
 }
 
@@ -525,19 +543,22 @@ func (o *Organ) clickLevel() float64 {
 func (o *Organ) Synthesize() {
 	o.synthesize()
 	if o.fading { // what sounded before an Adopt, fading out
+		n := min(len(o.Output(0).Channels[0]), o.fadeLen-o.fadePos)
 		for c, ch := range o.Output(0).Channels {
-			for i, x := range o.fadeOut[c] {
+			for i, x := range o.fadeOut[c][o.fadePos : o.fadePos+n] {
 				ch[i] += x
 			}
 		}
-		o.fadeOut.Clear()
-		o.fading = false
+		if o.fadePos += n; o.fadePos >= o.fadeLen {
+			o.fadeOut.Clear()
+			o.fading = false
+		}
 	}
 }
 
 func (o *Organ) synthesize() {
 	out := o.Output(0).Channels
-	n := o.Config().BufferSize
+	n := len(out[0]) // the frames of the run
 	sr := o.Config().SampleRate
 	cfg := &o.cfg
 
@@ -595,6 +616,7 @@ func (o *Organ) synthesize() {
 		mods.Values[modmatrix.Random] = o.random
 		mods.Values[modmatrix.Key] = max(-1, min(float64(o.lastPitch-60)/60, 1))
 	}
+	seenPitch, seenVel, seenRandom := o.lastPitch, o.velocity, o.random // a key that sounds in the run moves the filter from there, not from the start of the run
 	lastFreq := 440 * math.Exp2(float64(o.lastPitch-69)/12)
 	decay := 1.0
 	if cfg.PercFast {
@@ -658,6 +680,15 @@ func (o *Organ) synthesize() {
 			}
 			o.apply(event{pitch: o.timers[t].pitch})
 			o.timers = slices.Delete(o.timers, t, t+1)
+		}
+		if o.lastPitch != seenPitch || o.velocity != seenVel || o.random != seenRandom { // a key started in this run: what follows it is from there
+			seenPitch, seenVel, seenRandom = o.lastPitch, o.velocity, o.random
+			lastFreq = 440 * math.Exp2(float64(seenPitch-69)/12)
+			if modded {
+				mods.Values[modmatrix.Velocity] = o.velocity
+				mods.Values[modmatrix.Random] = o.random
+				mods.Values[modmatrix.Key] = max(-1, min(float64(seenPitch-60)/60, 1))
+			}
 		}
 		o.expr.Tick(sr)
 		bend := o.expr.Ratio()

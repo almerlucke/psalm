@@ -205,7 +205,7 @@ func TestPortsAndState(t *testing.T) {
 	if got := fx.Output(0).Channels[0][10]; math.Abs(float64(got)-0.6) > 1e-6 { // the input, and a quarter of the side chain
 		t.Errorf("side chain: %v, want 0.6", got)
 	}
-	fx.CtrlTick(psalm.CtrlTick{BPM: 120, PPQ: 240, TickTimestamp: 480})
+	fx.StartRun(psalm.RunStart{BPM: 120, PPQ: 240, TickPosition: 480})
 	fx.ResetRun()
 	fx.Synthesize()
 	if got := fx.Output(0).Channels[0][10]; math.Abs(float64(got)-0.612) > 1e-5 { // and the tempo, a ten thousandth of it

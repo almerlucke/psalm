@@ -189,7 +189,9 @@ type Voice struct {
 	targets  []float64     // the loop gains the dampers leave the strings
 	voicing  *[128]float64 // the gains of the keys that even out the soundboard of the instrument
 	force    float64       // how hard the hammer strikes
-	peak     float64       // the loudest sample of the last buffer
+	peak     float64       // the loudest sample of the last buffer (a buffer's worth of runs)
+	winPeak  float64       // the loudest sample of the runs since
+	winN     int           // the frames of those runs
 	loudest  float64       // the loudest buffer since the strike
 	gainL    float64
 	gainR    float64
@@ -330,6 +332,7 @@ func (v *Voice) NoteOff() { v.keyDown = false }
 
 func (v *Voice) Clear() {
 	v.active = false // the strings are reset by the next strike
+	v.winPeak, v.winN = 0, 0
 	v.excPos = len(v.exc)
 	v.Output(0).Clear()
 }
@@ -371,6 +374,7 @@ func (v *Voice) strike(amplitude float64, message psalm.Message, tick psalm.Ctrl
 		v.loudest = 0
 	}
 	v.quiet = 0
+	v.winPeak, v.winN = 0, 0 // a new note is looked at from its start
 	v.active = true
 
 	f0 := 440 * math.Exp2((stretched(v.pitch, cfg)-69)/12) // tuned like a piano: the octaves stretched
@@ -554,7 +558,7 @@ func (v *Voice) Synthesize() {
 		}
 		v.bridge = v.own
 	}
-	for i := range v.Config().BufferSize {
+	for i := range v.Frames() {
 		v.stringsStep(i)
 		if solo {
 			v.bridge.tick()
@@ -794,7 +798,13 @@ func (v *Voice) outStep(i int) {
 
 // end closes a buffer: the voice rests when it has died away
 func (v *Voice) end() {
-	peak := v.run.peak
+	// a buffer's worth of runs is looked at together: a run of a few frames may be quiet by chance
+	v.winPeak = max(v.winPeak, v.run.peak)
+	if v.winN += v.Frames(); v.winN < v.Config().BufferSize {
+		return
+	}
+	peak := v.winPeak
+	v.winPeak, v.winN = 0, 0
 	v.peak = peak
 	v.loudest = max(v.loudest, peak)
 

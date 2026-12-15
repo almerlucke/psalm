@@ -97,6 +97,7 @@ type Arrangement struct {
 	print       bool
 	tempo       *Lane
 	pushed      bool    // the tempo lane changed the tempo
+	begun       bool    // its lanes have sent where the song starts
 	base        float64 // the tempo before it did
 	section     int
 	bar         int
@@ -296,6 +297,7 @@ func (a *Arrangement) PositionAt(t int64) Position {
 func (a *Arrangement) Restart() {
 	a.form.Transport().restart()
 	a.section, a.bar = -1, -1
+	a.begun = false
 	for _, au := range a.automations {
 		au.valid = false
 	}
@@ -303,6 +305,30 @@ func (a *Arrangement) Restart() {
 
 // Transport returns the transport of the form: the song clock the arrangement follows
 func (a *Arrangement) Transport() *Transport { return a.form.Transport() }
+
+// StartRun sends the tempo and the values of the lanes where the song starts, before anything plays
+// (later they follow the ticks)
+func (a *Arrangement) StartRun(run psalm.RunStart) {
+	if a.begun {
+		return
+	}
+	a.begun = true
+	a.lanes(a.form.Transport().At(run.TickTimestamp, a.Config().PPQ))
+}
+
+// lanes sets the tempo and sends the values of the lanes at a position of the song
+func (a *Arrangement) lanes(pos Position) {
+	if a.tempo != nil {
+		a.setTempo(a.tempo.value(pos))
+	}
+	for _, au := range a.automations {
+		v := au.lane.value(pos)
+		if !au.valid || v != au.last {
+			au.send(v)
+			au.last, au.valid = v, true
+		}
+	}
+}
 
 func (a *Arrangement) CtrlTick(tick psalm.CtrlTick) {
 	t := tick.TickTimestamp
@@ -325,15 +351,6 @@ func (a *Arrangement) CtrlTick(tick psalm.CtrlTick) {
 	}
 
 	if t%a.every == 0 {
-		if a.tempo != nil {
-			a.setTempo(a.tempo.value(pos))
-		}
-		for _, au := range a.automations {
-			v := au.lane.value(pos)
-			if !au.valid || v != au.last {
-				au.send(v)
-				au.last, au.valid = v, true
-			}
-		}
+		a.lanes(pos)
 	}
 }

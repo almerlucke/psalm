@@ -243,10 +243,9 @@ func (lfo *LFO) Synthesize() {
 		return
 	}
 
-	config := lfo.Config()
 	out := lfo.Output(0).Channels[0]
 
-	for i := 0; i < config.BufferSize; i++ {
+	for i := range out {
 		v := lfo.shaper.Shape(lfo.phasor.Generate())
 		r := lfo.sh.Generate()[0]
 		if lfo.wf == Rand {
