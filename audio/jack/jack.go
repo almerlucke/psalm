@@ -2,6 +2,8 @@ package jackengine
 
 import (
 	"fmt"
+	"log"
+	"syscall"
 
 	"github.com/almerlucke/go-jack"
 	"github.com/almerlucke/psalm/midi"
@@ -14,8 +16,13 @@ type Engine struct {
 	inBuffers  [][]float32
 	outBuffers [][]float32
 	midiIns    []*MidiInput
-	size       int // the most frames of a run: the buffer size of the server when first asked
-	callback   func(in, out [][]float32)
+	// NoAutoConnect leaves the outputs where they are: by default the first Start connects them to
+	// the first physical outputs, which is the default device where the server lists that first
+	// (PipeWire does). Later starts leave what the patchbay made of them
+	NoAutoConnect bool
+	connected     bool // the outputs were connected
+	size          int  // the most frames of a run: the buffer size of the server when first asked
+	callback      func(in, out [][]float32)
 }
 
 func New(name string) *Engine {
@@ -159,7 +166,45 @@ func (e *Engine) Start() error {
 	if status != 0 {
 		return jack.StrError(status)
 	}
+	if !e.NoAutoConnect && !e.connected {
+		e.connected = e.connectOutputs()
+	}
 	return nil
+}
+
+// connectOutputs connects the outputs to the first physical audio outputs, the default device: left
+// to left, right to right. An output that a server or the user has connected already stays as it
+// is. It tells whether it is done: with no output to go to yet, or a connection that failed, the
+// next Start tries again
+func (e *Engine) connectOutputs() bool {
+	sinks := e.client.GetPorts("", jack.DEFAULT_AUDIO_TYPE, jack.PortIsPhysical|jack.PortIsInput)
+	var outs, to []string
+	for i, out := range e.portsOut {
+		if len(out.GetConnections()) == 0 && i < len(sinks) {
+			outs, to = append(outs, out.GetName()), append(to, sinks[i])
+		}
+	}
+	done := true
+	for _, pair := range pairPorts(outs, to) {
+		if status := e.client.Connect(pair[0], pair[1]); status != 0 && status != int(syscall.EEXIST) {
+			log.Printf("jack: can't connect %s to %s: %v", pair[0], pair[1], jack.StrError(status))
+			done = false
+		}
+	}
+	return done && len(sinks) > 0
+}
+
+// pairPorts pairs the outputs with the sinks in turn: as many as there are of both (a device with
+// one port gets the left output)
+func pairPorts(outs, sinks []string) [][2]string {
+	var pairs [][2]string
+	for i, out := range outs {
+		if i >= len(sinks) {
+			break
+		}
+		pairs = append(pairs, [2]string{out, sinks[i]})
+	}
+	return pairs
 }
 
 func (e *Engine) Stop() error {

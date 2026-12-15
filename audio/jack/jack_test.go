@@ -73,3 +73,20 @@ func TestMIDIPendingIsBounded(t *testing.T) {
 		t.Errorf("%d events kept, want %d", len(in.pending), maxPending)
 	}
 }
+
+// the outputs go to the first sinks, left to left and right to right, as far as both go
+func TestPairPorts(t *testing.T) {
+	outs := []string{"psalm:out_0", "psalm:out_1"}
+	for name, c := range map[string]struct {
+		sinks []string
+		want  [][2]string
+	}{
+		"two":  {[]string{"dev:FL", "dev:FR", "other:FL"}, [][2]string{{"psalm:out_0", "dev:FL"}, {"psalm:out_1", "dev:FR"}}},
+		"one":  {[]string{"dev:mono"}, [][2]string{{"psalm:out_0", "dev:mono"}}},
+		"none": {nil, nil},
+	} {
+		if got := pairPorts(outs, c.sinks); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+}

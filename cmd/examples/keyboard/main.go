@@ -255,6 +255,7 @@ func main() {
 	list := flag.Bool("list", false, "list the MIDI devices")
 	device := flag.String("device", "", "the raw MIDI device (empty is the first keyboard)")
 	useJack := flag.Bool("jack", false, "play through JACK, with a JACK MIDI input port")
+	noConnect := flag.Bool("no-connect", false, "with -jack: leave the outputs unconnected, to connect them yourself")
 	demo := flag.Bool("demo", false, "play a phrase as MIDI instead of reading a keyboard")
 	synth := flag.String("synth", "piano", "the synth to start with: piano, subtractive, pulsar, wavetable, fm, dx, organ, waveguide, modal, vocal, supersaw, shaper, drumsynth or grains")
 	preset := flag.String("preset", "", "the preset to start with (empty: felt for the piano, else the first)")
@@ -324,13 +325,18 @@ func main() {
 	switch {
 	case *useJack:
 		engine := jackengine.New("psalm")
+		engine.NoAutoConnect = *noConnect
 		in, err := engine.MidiIn("midi_in")
 		if err != nil {
 			log.Fatal(err)
 		}
 		input = in
 		p = psalm.New(engine)
-		log.Printf("JACK: connect a keyboard to psalm:midi_in, psalm:out_0 and out_1 to the outputs")
+		if *noConnect {
+			log.Printf("JACK: connect a keyboard to psalm:midi_in, psalm:out_0 and out_1 to the outputs")
+		} else {
+			log.Printf("JACK: connect a keyboard to psalm:midi_in; the outputs go to the default output (-no-connect leaves them to you)")
+		}
 	case *demo:
 		q := midi.NewQueue()
 		input = q
