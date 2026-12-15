@@ -25,7 +25,9 @@ type Poly[T Voice] struct {
 	*psalm.Module
 	freePool     []*voiceInfo[T]
 	activePool   []*voiceInfo[T]
-	fadeOut      psalm.Channels
+	fadeOut      psalm.Channels // of the voices cut: heard over the runs after, ramped down over a buffer at least
+	fadePos      int            // the frames of it heard
+	fadeLen      int            // the frames in it
 	hasFadeOut   bool
 	faded        []*voiceInfo[T] // the voices that fade out in this buffer (a voice started again twice in a buffer fades once)
 	triggerCount int64
@@ -68,7 +70,7 @@ func New[T Voice](numChannels int, voices []T) *Poly[T] {
 	poly.activePool = make([]*voiceInfo[T], 0, len(voices))
 	poly.faded = make([]*voiceInfo[T], 0, len(voices))
 
-	poly.fadeOut = psalm.NewChannels(numChannels, poly.Config().BufferSize)
+	poly.fadeOut = psalm.NewChannels(numChannels, 2*poly.Config().BufferSize) // a buffer of runs, and what is left of an earlier fade
 
 	poly.SetSelf(poly)
 
@@ -108,13 +110,11 @@ func (p *Poly[T]) AdoptVoices(other psalm.Modular) bool {
 		return false
 	}
 	if len(p.activePool) > 0 {
-		p.hasFadeOut = true
-		inv := 1.0 / float32(len(p.fadeOut[0]))
 		for _, vi := range p.activePool {
-			vi.voice.Synthesize()
-			p.fadeOut.CopyWithFunc(vi.voice.Output(0).Channels, func(buf psalm.Buffer, samp float32, index int) {
-				buf[index] += samp * (1.0 - inv*float32(index))
-			})
+			if !slices.Contains(p.faded, vi) { // not the voice that was cut and started again in this run
+				p.faded = append(p.faded, vi)
+				p.fade(vi.voice)
+			}
 		}
 	}
 	p.freePool, p.activePool = o.freePool, o.activePool
@@ -179,12 +179,34 @@ func (p *Poly[T]) fadeVoice(vi *voiceInfo[T]) {
 	}
 	p.faded = append(p.faded, vi)
 	v := vi.voice
+	p.fade(v)
+}
+
+// fade renders a voice for the runs of a buffer (at least), ramped down, into the fade out: a fade
+// is heard to its end whatever the lengths of the runs after. What was left of an earlier fade
+// goes on under it
+func (p *Poly[T]) fade(v T) {
+	rest := 0
+	if p.hasFadeOut {
+		rest = p.fadeLen - p.fadePos
+		for _, ch := range p.fadeOut {
+			copy(ch, ch[p.fadePos:p.fadeLen])
+			clear(ch[rest:])
+		}
+		p.fadePos, p.fadeLen = 0, rest
+	}
+	run := p.Frames() // the frames a voice renders (its sockets are not sliced to the run)
+	total := (p.Config().BufferSize + run - 1) / run * run
+	for at := 0; at < total; at += run {
+		v.Synthesize()
+		for c, ch := range v.Output(0).Channels {
+			for i, x := range ch[:run] {
+				p.fadeOut[c][at+i] += x * (1 - float32(at+i)/float32(total))
+			}
+		}
+	}
+	p.fadeLen = max(rest, total)
 	p.hasFadeOut = true
-	v.Synthesize()
-	inv := 1.0 / float32(len(p.fadeOut[0]))
-	p.fadeOut.CopyWithFunc(v.Output(0).Channels, func(buf psalm.Buffer, samp float32, index int) {
-		buf[index] += samp * (1.0 - inv*float32(index))
-	})
 }
 
 // monoOff lets go of a note in mono: the note held before it comes back, or the voice lets go
@@ -410,14 +432,20 @@ func (p *Poly[T]) Synthesize() {
 	}
 
 	if p.hasFadeOut {
-		// Copy fade out buffer to output
-		out.Copy(p.fadeOut)
-		p.fadeOut.Clear()
-		p.hasFadeOut = false
-		p.faded = p.faded[:0]
+		// the fade out: this run's part of it
+		out.Clear()
+		n := min(p.Frames(), p.fadeLen-p.fadePos)
+		for c, ch := range out {
+			copy(ch[:n], p.fadeOut[c][p.fadePos:p.fadePos+n])
+		}
+		if p.fadePos += n; p.fadePos >= p.fadeLen {
+			p.fadeOut.Clear()
+			p.fadePos, p.fadeLen, p.hasFadeOut = 0, 0, false
+		}
 	} else {
 		out.Clear()
 	}
+	p.faded = p.faded[:0]
 
 	// Run active voices
 	for i := 0; i < len(p.activePool); {

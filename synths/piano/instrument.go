@@ -399,7 +399,8 @@ func (p *Piano) Adopt(other psalm.Modular) bool {
 				clear(ch[rest:])
 			}
 		}
-		run := len(p.Output(0).Channels[0])
+		p.Fit() // the sockets still have the length of the run before
+		run := p.Frames()
 		total := (p.Config().BufferSize + run - 1) / run * run
 		for at := 0; at < total; at += run {
 			p.synthesize()

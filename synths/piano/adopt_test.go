@@ -146,3 +146,56 @@ func TestAdoptDoesNotAllocate(t *testing.T) {
 		t.Errorf("%v allocations", n)
 	}
 }
+
+// an adopt in a run shorter than the one before (the patch sets the length, then adopts at the start
+// of the run) fades what sounded as it does in a patch that was fitted to the run: nothing is left
+// of the buffer before
+func TestAdoptInAShorterRun(t *testing.T) {
+	render := func(fit bool) []float32 {
+		psalm.Seed(9)
+		p := psalm.New(nil)
+		defer p.SetFrames(1 << 20) // the next test finds whole buffers
+		defer p.Close()
+		a := NewPoly(Presets["grand"](), 8)
+		a.AddTo(p)
+		p.Out(a)
+		for i, k := range []float64{48, 55, 60, 64} {
+			keyOn(a, string(rune('a'+i)), k)
+		}
+		var got []float32
+		step := func(n int) {
+			p.SetFrames(n)
+			p.ResetRun()
+			p.Run()
+			got = append(got, a.Output(0).Channels[0]...)
+		}
+		for range 10 {
+			step(256)
+		}
+		got = got[:0]
+		p.SetFrames(64)
+		if fit {
+			a.Fit()
+		}
+		if !a.Adopt(NewPoly(Presets["upright"](), 8)) {
+			t.Fatal("no adopt")
+		}
+		for range 100 {
+			step(64)
+		}
+		return got
+	}
+	got, want := render(false), render(true)
+	peak := 0.0
+	for _, x := range want[:256] {
+		peak = max(peak, math.Abs(float64(x)))
+	}
+	if peak == 0 {
+		t.Fatal("what sounded is cut at once")
+	}
+	for i := range want {
+		if math.Abs(float64(got[i]-want[i])) > 1e-6 {
+			t.Fatalf("sample %d: %v against %v", i, got[i], want[i])
+		}
+	}
+}

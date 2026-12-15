@@ -105,3 +105,37 @@ func TestAdoptFadeEndsInRunsOfAnyLength(t *testing.T) {
 		}
 	}
 }
+
+// an adopt in a run shorter than the one before (the patch sets the length, then adopts at the start
+// of the run) fades what sounded as it does in a patch that was fitted to the run: nothing is left
+// of the buffer before
+func TestAdoptInAShorterRun(t *testing.T) {
+	render := func(fit bool) []float64 {
+		p := psalm.New(nil)
+		defer p.SetFrames(1 << 20) // the next test finds whole buffers
+		a := New(Presets["full"]())
+		a.AddTo(p)
+		p.Out(a)
+		for i, k := range []float64{48, 55, 60, 64} {
+			down(a, string(rune('a'+i)), k)
+		}
+		runs(p, a, 2560, nil) // whole runs
+		p.SetFrames(64)
+		if fit {
+			a.Fit()
+		}
+		if !a.Adopt(New(Presets["flute"]())) {
+			t.Fatal("no adopt")
+		}
+		return runs(p, a, 2560, []int{64})
+	}
+	got, want := render(false), render(true)
+	if peakOf(want[:256]) == 0 {
+		t.Fatal("what sounded is cut at once")
+	}
+	for i := range want {
+		if math.Abs(got[i]-want[i]) > 1e-9 {
+			t.Fatalf("sample %d: %v against %v", i, got[i], want[i])
+		}
+	}
+}

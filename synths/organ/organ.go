@@ -255,7 +255,8 @@ func (o *Organ) Adopt(other psalm.Modular) bool {
 				clear(ch[rest:])
 			}
 		}
-		run := len(o.Output(0).Channels[0])
+		o.Fit() // the sockets still have the length of the run before
+		run := o.Frames()
 		total := (o.Config().BufferSize + run - 1) / run * run
 		for at := 0; at < total; at += run {
 			o.synthesize()

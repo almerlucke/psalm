@@ -15,6 +15,11 @@ func (m *Module) Frames() int {
 	return m.config.BufferSize
 }
 
+// Fit slices the sockets of the module to the frames of the run. A module is fitted when it runs;
+// call it to render outside a run (an Adopt does, before the patch has run in this buffer). Only on
+// the audio thread, between runs
+func (m *Module) Fit() { m.fit() }
+
 // fit slices the sockets of the module to the frames of the run
 func (m *Module) fit() {
 	n := m.Frames()

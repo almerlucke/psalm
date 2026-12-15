@@ -239,8 +239,11 @@ func (s *bodyStage) resonate(c int, x float64) float64 {
 // process puts the buffers through the stage, in place
 func (s *bodyStage) process(ch psalm.Channels) {
 	if s.conv != nil {
+		// the convolver is not run by the patch, so its sockets are whole buffers: the run is their start
 		in, out := s.conv.Input(0).Channels, s.conv.Output(0).Channels
-		in.Copy(ch)
+		for c, buf := range in {
+			copy(buf, ch[min(c, len(ch)-1)])
+		}
 		s.conv.Synthesize()
 		if s.solo {
 			ch.Copy(out)
