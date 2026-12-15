@@ -117,56 +117,98 @@ func (c *Connection) makeRing(m *Module, channels, frames int) {
 	c.ring, c.view, c.written = NewChannels(channels, size), NewChannels(channels, size), 0
 }
 
-// prepareLoop makes the rings of the connections of a loop when the connection that closes it is
-// made, not in the middle of a run: from `from` (the module that gives) to `to`, the connections
-// between the modules that can be reached from `to` and that can reach `from` are in a loop with
-// this one (in). Whichever of them closes it depends on where the pulling starts, so all get a ring
-func prepareLoop(from Modular, in *Connection, to Modular) {
+// loopConn is a connection in a loop, with the module whose input it is
+type loopConn struct {
+	owner *Module
+	c     *Connection
+}
+
+// loopConnections returns the connections in a loop with the connection from `from` (the module
+// that gives) to `to`: the ones between the modules that can be reached from `to` and that can
+// reach `from`. Whichever of them closes the loop depends on where the pulling starts. The
+// connection itself is among them (when it is made). Nil when there is no loop
+func loopConnections(from, to Modular) []loopConn {
 	if m := moduleOf(to); m == nil || !hasConnections(m.outputs) {
-		return // nothing goes on from there: no loop
+		return nil // nothing goes on from there: no loop
 	}
 	// the modules reached from `to`, following the sound on
-	ahead := map[Modular]bool{to: true}
-	for queue := []Modular{to}; len(queue) > 0; queue = queue[1:] {
-		if m := moduleOf(queue[0]); m != nil {
-			for _, out := range m.outputs {
-				for _, oc := range out.Connections {
-					if !ahead[oc.Module] {
-						ahead[oc.Module] = true
-						queue = append(queue, oc.Module)
-					}
-				}
-			}
-		}
-	}
+	ahead, order := reached(to, true)
 	if !ahead[from] {
-		return
+		return nil
 	}
 	// the modules that reach `from`, following the sound back
-	behind := map[Modular]bool{from: true}
-	for queue := []Modular{from}; len(queue) > 0; queue = queue[1:] {
-		if m := moduleOf(queue[0]); m != nil {
-			for _, sock := range m.inputs {
-				for _, ic := range sock.Connections {
-					if !behind[ic.Module] {
-						behind[ic.Module] = true
-						queue = append(queue, ic.Module)
-					}
-				}
-			}
-		}
-	}
-	in.prepare()
-	for b := range ahead {
+	behind, _ := reached(from, false)
+	var found []loopConn
+	for _, b := range order { // (in the order they are reached: the same every time)
 		if mb := moduleOf(b); mb != nil && behind[b] {
 			for _, sock := range mb.inputs {
 				for _, ic := range sock.Connections {
 					if ahead[ic.Module] && behind[ic.Module] {
-						ic.prepare()
+						found = append(found, loopConn{mb, ic})
 					}
 				}
 			}
 		}
+	}
+	return found
+}
+
+// reached returns the modules that can be reached from a module, with the sound (along the
+// outputs) or against it (along the inputs): the module itself too
+func reached(from Modular, with bool) (map[Modular]bool, []Modular) {
+	seen := map[Modular]bool{from: true}
+	order := []Modular{from}
+	for queue := []Modular{from}; len(queue) > 0; queue = queue[1:] {
+		m := moduleOf(queue[0])
+		if m == nil {
+			continue
+		}
+		sockets := m.inputs
+		if with {
+			sockets = m.outputs
+		}
+		for _, sock := range sockets {
+			for _, c := range sock.Connections {
+				if !seen[c.Module] {
+					seen[c.Module] = true
+					queue = append(queue, c.Module)
+					order = append(order, c.Module)
+				}
+			}
+		}
+	}
+	return seen, order
+}
+
+// prepareLoop makes the rings of the connections of a loop when the connection that closes it is
+// made, not in the middle of a run: from `from` (the module that gives) to `to`, all the
+// connections in a loop with this one (in) get a ring
+func prepareLoop(from Modular, in *Connection, to Modular) {
+	loop := loopConnections(from, to)
+	if loop == nil {
+		return
+	}
+	in.prepare()
+	for _, lc := range loop {
+		lc.c.prepare()
+	}
+}
+
+// dropRings takes the rings from the connections of a loop that is no longer one (a connection
+// of it was taken away): they would go on being filled with every run for nothing. A loop made
+// again gets new ones
+func dropRings(loop []loopConn) {
+	for _, lc := range loop {
+		c := lc.c
+		if c.ring == nil || c.gone {
+			continue
+		}
+		src := moduleOf(c.Module)
+		if ahead, _ := reached(lc.owner.self, true); src == nil || ahead[c.Module] {
+			continue // still in a loop
+		}
+		src.feedback = slices.DeleteFunc(slices.Clone(src.feedback), func(x *Connection) bool { return x == c })
+		c.ring, c.view, c.written = nil, nil, 0
 	}
 }
 

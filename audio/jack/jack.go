@@ -3,6 +3,7 @@ package jackengine
 import (
 	"fmt"
 	"log"
+	"slices"
 	"syscall"
 
 	"github.com/almerlucke/go-jack"
@@ -20,9 +21,12 @@ type Engine struct {
 	// the first physical outputs, which is the default device where the server lists that first
 	// (PipeWire does). Later starts leave what the patchbay made of them
 	NoAutoConnect bool
-	connected     bool // the outputs were connected
-	size          int  // the most frames of a run: the buffer size of the server when first asked
-	callback      func(in, out [][]float32)
+	// SinkPorts are the ports the outputs go to instead, in turn (the left output to the first; not
+	// used with NoAutoConnect): for a server that does not list the default device first, or to play to a device of choice
+	SinkPorts []string
+	connected bool // the outputs were connected
+	size      int  // the most frames of a run: the buffer size of the server when first asked
+	callback  func(in, out [][]float32)
 }
 
 func New(name string) *Engine {
@@ -75,57 +79,162 @@ func (e *Engine) MidiIn(name string) (*MidiInput, error) {
 	if port == nil {
 		return nil, fmt.Errorf("jack: can't register midi port %q", name)
 	}
-	in := &MidiInput{port: port, pending: make([]midi.Event, 0, maxPending)}
+	in := &MidiInput{port: port, reader: newReader(), hold: int(e.GetSampleRate())}
 	e.midiIns = append(e.midiIns, in)
 	return in, nil
 }
 
-// MidiInput is a JACK MIDI input port, a midi.Input
+// MidiInput is a JACK MIDI input port, a midi.Input. Read it from one place; Tap makes another
+// reader of the same events
 type MidiInput struct {
-	port    *jack.Port
-	events  []*jack.MidiData // of the buffer JACK delivers, read in the runs that render it
-	pos     int              // the frames of that buffer rendered
-	pending []midi.Event     // not read in the buffer before: they come at the start of the next run
+	port   *jack.Port
+	events []*jack.MidiData // of the buffer JACK delivers, read in the runs that render it
+	reader                  // the reading of Read
+	taps   []*MidiTap
+	hold   int // the frames of a held clock after which keys pressed in it are forgotten
+}
+
+// MidiTap is another reader of a MidiInput, with a place of its own in the buffers: what reads a
+// tap and what reads the input each get every event
+type MidiTap struct {
+	in *MidiInput
+	reader
+}
+
+// reader is where a reader of the events is: what it has read of the buffer, and the events it
+// was not there for
+type reader struct {
+	pos     int          // the frames of the buffer read
+	pending []midi.Event // not read in the buffer before: they come at the start of the next run
+	read    bool         // Read was called in this buffer
+	held    int          // the frames since it last read
+}
+
+func newReader() reader { return reader{pending: make([]midi.Event, 0, maxPending)} }
+
+// Tap makes a reader of the events of the port that has its own place in them: for a second
+// consumer, which would take events from the first reading the same input (call it before Start)
+func (m *MidiInput) Tap() *MidiTap {
+	t := &MidiTap{in: m, reader: newReader()}
+	m.taps = append(m.taps, t)
+	return t
 }
 
 // begin is called for a buffer JACK delivers, with its events
 func (m *MidiInput) begin(events []*jack.MidiData) {
 	m.events, m.pos = events, 0
+	for _, t := range m.taps {
+		t.pos = 0
+	}
 }
 
-// Read implements midi.Input: the events of the frames of this run, at their place in it. Events
+// Read implements midi.Input: the events of the frames of this run (the bytes of a message are
+// shared with the other readers: read them, don't change them), at their place in it. Events
 // of an earlier buffer that was not read come first, at their place in that buffer counted from
-// where the reading stopped. Call it once per run, as the keyboard does
+// where the reading stopped. Call it once per run, as the keyboard does; another reader takes a Tap
 func (m *MidiInput) Read(events []midi.Event, frames int, _ float64) []midi.Event {
-	for _, ev := range m.pending {
+	return m.reader.take(m.events, events, frames)
+}
+
+// Read is the Read of the input, for this reader
+func (t *MidiTap) Read(events []midi.Event, frames int, _ float64) []midi.Event {
+	return t.reader.take(t.in.events, events, frames)
+}
+
+// take adds the events of the run to events
+func (r *reader) take(src []*jack.MidiData, events []midi.Event, frames int) []midi.Event {
+	r.read, r.held = true, 0
+	for _, ev := range r.pending {
 		ev.Offset = min(ev.Offset, frames-1)
 		events = append(events, ev)
 	}
-	clear(m.pending)
-	m.pending = m.pending[:0]
-	for _, ev := range m.events {
-		if t := int(ev.Time); t >= m.pos && t < m.pos+frames {
-			events = append(events, midi.Event{Message: midi.Message(ev.Buffer), Offset: t - m.pos})
+	clear(r.pending)
+	r.pending = r.pending[:0]
+	for _, ev := range src {
+		if t := int(ev.Time); t >= r.pos && t < r.pos+frames {
+			events = append(events, midi.Event{Message: midi.Message(ev.Buffer), Offset: t - r.pos})
 		}
 	}
-	m.pos += frames
+	r.pos += frames
 	return events
 }
 
 // maxPending is the most events kept for a patch that does not read (a held clock): the oldest go
 const maxPending = 256
 
-// keep holds the events of the buffer that were not read (the patch did not run for all of it)
-func (m *MidiInput) keep() {
-	for _, ev := range m.events {
-		if t := int(ev.Time); t >= m.pos {
-			if len(m.pending) == maxPending {
-				m.pending = append(m.pending[:0], m.pending[1:]...)
+// keep holds the events of the buffer that were not read (the patch did not run for all of it).
+// After a clock held for longer than hold frames the keys pressed in it are forgotten (what plays
+// when it runs again is not a burst of notes from long ago), their releases are kept
+func (r *reader) keep(src []*jack.MidiData, frames, hold int) {
+	if r.read {
+		r.held = 0
+	} else {
+		r.held += frames
+	}
+	r.read = false
+	stale := hold > 0 && r.held > hold
+	if stale {
+		kept := r.pending[:0]
+		for _, ev := range r.pending {
+			if !noteOn(ev.Message) {
+				kept = append(kept, ev)
 			}
-			m.pending = append(m.pending, midi.Event{Message: midi.Message(ev.Buffer), Offset: t - m.pos})
+		}
+		clear(r.pending[len(kept):])
+		r.pending = kept
+	}
+	for _, ev := range src {
+		if t := int(ev.Time); t >= r.pos {
+			msg := midi.Message(ev.Buffer)
+			if stale && noteOn(msg) {
+				continue
+			}
+			r.add(midi.Event{Message: msg, Offset: t - r.pos})
 		}
 	}
+}
+
+// keep holds what each reader did not read of the buffer
+func (m *MidiInput) keep(frames int) {
+	m.reader.keep(m.events, frames, m.hold)
+	for _, t := range m.taps {
+		t.keep(m.events, frames, m.hold)
+	}
 	m.events = nil
+}
+
+// reset forgets what was kept, of all readers
+func (m *MidiInput) reset() {
+	m.reader.reset()
+	for _, t := range m.taps {
+		t.reset()
+	}
+	m.events = nil
+}
+
+// add keeps an event. When there are too many the oldest key pressed goes (the oldest event when
+// none is): a release is not lost for a note that is kept, which would sound for ever
+func (r *reader) add(ev midi.Event) {
+	if len(r.pending) == maxPending {
+		drop := 0
+		for i, p := range r.pending {
+			if noteOn(p.Message) {
+				drop = i
+				break
+			}
+		}
+		r.pending = slices.Delete(r.pending, drop, drop+1)
+	}
+	r.pending = append(r.pending, ev)
+}
+
+// noteOn says whether a message presses a key
+func noteOn(msg midi.Message) bool { return len(msg) >= 3 && msg[0]&0xF0 == 0x90 && msg[2] > 0 }
+
+// reset forgets what was kept
+func (r *reader) reset() {
+	clear(r.pending)
+	r.pending, r.pos, r.read, r.held = r.pending[:0], 0, false, 0
 }
 
 func (e *Engine) process(nframes uint32) int {
@@ -142,7 +251,7 @@ func (e *Engine) process(nframes uint32) int {
 		e.callback(e.inBuffers, e.outBuffers)
 	}
 	for _, in := range e.midiIns {
-		in.keep()
+		in.keep(int(nframes))
 	}
 	return 0
 }
@@ -159,8 +268,7 @@ func (e *Engine) Init() error {
 
 func (e *Engine) Start() error {
 	for _, m := range e.midiIns { // nothing left from before a stop
-		clear(m.pending)
-		m.pending, m.events = m.pending[:0], nil
+		m.reset()
 	}
 	status := e.client.Activate()
 	if status != 0 {
@@ -177,7 +285,10 @@ func (e *Engine) Start() error {
 // is. It tells whether it is done: with no output to go to yet, or a connection that failed, the
 // next Start tries again
 func (e *Engine) connectOutputs() bool {
-	sinks := e.client.GetPorts("", jack.DEFAULT_AUDIO_TYPE, jack.PortIsPhysical|jack.PortIsInput)
+	sinks := e.SinkPorts
+	if len(sinks) == 0 {
+		sinks = e.client.GetPorts("", jack.DEFAULT_AUDIO_TYPE, jack.PortIsPhysical|jack.PortIsInput)
+	}
 	var outs, to []string
 	for i, out := range e.portsOut {
 		if len(out.GetConnections()) == 0 && i < len(sinks) {
