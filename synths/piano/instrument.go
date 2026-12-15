@@ -26,14 +26,8 @@ type Piano struct {
 	order           []int64 // when each voice was struck
 	strikes         int64
 	mixed           psalm.Channels
-	fadeOut         psalm.Channels
-	fading          bool
-	fadePos         int            // how much of the fade of a voice taken has been heard
-	fadeLen         int            // how much there is
-	tail            psalm.Channels // the sound of a piano adopted over, fading out over the buffer after it
-	tailing         bool
-	tailPos         int // how much of the tail has been heard
-	tailLen         int // how much there is
+	fadeOut         psalm.Fade // the sound of a voice taken, ramped down over a buffer at least
+	tail            psalm.Fade // the sound of a piano adopted over, the same
 	bank            []*sympathetic
 	br              *bridge // the bridge the voices share
 	active          []*Voice
@@ -115,8 +109,8 @@ func NewPoly(cfg Config, numVoices int) *Piano {
 	voices[0].prepareHammers() // the felts are shared by the voices of the same settings
 	p.idle = idleSamples + 1   // silent until the first note
 	p.mixed = psalm.NewChannels(cfg.NumChannels, p.Config().BufferSize)
-	p.fadeOut = psalm.NewChannels(cfg.NumChannels, 2*p.Config().BufferSize) // a fade of at least a buffer, in runs
-	p.tail = psalm.NewChannels(cfg.NumChannels, 2*p.Config().BufferSize)    // a fade of at least a buffer, in runs
+	p.fadeOut = psalm.NewFade(cfg.NumChannels, p.Config().BufferSize)
+	p.tail = psalm.NewFade(cfg.NumChannels, p.Config().BufferSize)
 	ir := cfg.SoundboardIR
 	if len(ir) == 0 {
 		ir = boardResponse(p.Config().SampleRate)
@@ -329,48 +323,20 @@ func (p *Piano) allocate(note psalm.Message) (*Voice, bool) {
 		}
 	}
 	v := p.voices[quietest]
-	// what sounds goes on for at least a buffer, ramped down, and is heard over the runs after,
-	// whatever their lengths; what was left of an earlier fade goes on under it
-	rest := 0
-	if p.fading {
-		rest = p.fadeLen - p.fadePos
-		for _, ch := range p.fadeOut {
-			copy(ch, ch[p.fadePos:p.fadeLen])
-			clear(ch[rest:])
-		}
-	}
-	run := p.Frames() // the frames a voice renders (its sockets are not sliced to the run)
-	total := (p.Config().BufferSize + run - 1) / run * run
-	v.bridgeOff = true // outside the bridge: it is rendered alone
-	for at := 0; at < total; at += run {
+	// what sounds goes on for at least a buffer, ramped down, and is heard over the runs after
+	v.bridgeOff = true                                                       // outside the bridge: it is rendered alone
+	p.fadeOut.Cut(p.Config().BufferSize, p.Frames(), func() psalm.Channels { // (the sockets of a voice are not sliced to the run)
 		v.Synthesize()
-		for c, ch := range v.Output(0).Channels {
-			for i, x := range ch[:run] {
-				p.fadeOut[c][at+i] += x * (1 - float32(at+i)/float32(total))
-			}
-		}
-	}
+		return v.Output(0).Channels
+	})
 	v.bridgeOff = false
-	p.fadeLen, p.fadePos = max(rest, total), 0
-	p.fading = true
 	v.Clear()
 	return pick(quietest, false)
 }
 
 func (p *Piano) Synthesize() {
 	p.synthesize()
-	if p.tailing { // what sounded before an Adopt, fading out: heard over the runs, whatever their lengths
-		n := min(len(p.Output(0).Channels[0]), p.tailLen-p.tailPos)
-		for c, ch := range p.Output(0).Channels {
-			for i, x := range p.tail[c][p.tailPos : p.tailPos+n] {
-				ch[i] += x
-			}
-		}
-		if p.tailPos += n; p.tailPos >= p.tailLen {
-			p.tail.Clear()
-			p.tailing = false
-		}
-	}
+	p.tail.AddTo(p.Output(0).Channels, len(p.Output(0).Channels[0])) // what sounded before an Adopt, fading out: heard over the runs, whatever their lengths
 }
 
 // Adopt takes over the whole inner state of another piano in place of its own: what a piano made at
@@ -384,40 +350,21 @@ func (p *Piano) Synthesize() {
 func (p *Piano) Adopt(other psalm.Modular) bool {
 	x, ok := other.(*Piano)
 	if !ok || x == p || len(x.Output(0).Channels) != len(p.Output(0).Channels) ||
-		len(x.tail) != len(p.tail) || len(x.tail[0]) != len(p.tail[0]) {
+		!x.tail.Like(&p.tail) {
 		return false
 	}
-	if p.idle <= idleSamples || p.fading || p.tailing {
-		// what sounds goes on for at least a buffer, ramped down, and is heard over the runs after,
-		// whatever their lengths: as many runs of it as that takes, and what was left of an earlier
-		// fade goes on under it
-		rest := 0
-		if p.tailing {
-			rest = p.tailLen - p.tailPos
-			for _, ch := range p.tail {
-				copy(ch, ch[p.tailPos:p.tailLen])
-				clear(ch[rest:])
-			}
-		}
+	if p.idle <= idleSamples || p.fadeOut.Active() || p.tail.Active() {
+		// what sounds goes on for at least a buffer, ramped down, and is heard over the runs after
 		p.Fit() // the sockets still have the length of the run before
-		run := p.Frames()
-		total := (p.Config().BufferSize + run - 1) / run * run
-		for at := 0; at < total; at += run {
+		p.tail.Cut(p.Config().BufferSize, p.Frames(), func() psalm.Channels {
 			p.synthesize()
-			for c, ch := range p.Output(0).Channels {
-				for i, v := range ch {
-					p.tail[c][at+i] += v * (1 - float32(at+i)/float32(total))
-				}
-			}
-		}
-		p.tailLen, p.tailPos = max(rest, total), 0
-		p.tailing = true
+			return p.Output(0).Channels
+		})
 	}
-	mod, mixed, fadeOut, tail, tailing, tailPos, tailLen := p.Module, p.mixed, p.fadeOut, p.tail, p.tailing, p.tailPos, p.tailLen // (the fade of a voice taken is cleared below)
+	mod, mixed, fadeOut, tail := p.Module, p.mixed, p.fadeOut, p.tail // (the fade of a voice taken is cleared below)
 	*p = *x
-	p.Module, p.mixed, p.fadeOut, p.tail, p.tailing, p.tailPos, p.tailLen = mod, mixed, fadeOut, tail, tailing, tailPos, tailLen
-	p.fadeOut.Clear()
-	p.fading = false
+	p.Module, p.mixed, p.fadeOut, p.tail = mod, mixed, fadeOut, tail
+	p.fadeOut.Reset()
 	for _, v := range p.voices {
 		v.sostenuto = &p.caught // the voices look at the sostenuto of the piano they are in
 	}
@@ -426,18 +373,9 @@ func (p *Piano) Adopt(other psalm.Modular) bool {
 
 func (p *Piano) synthesize() {
 	// the voices, and a voice taken while sounding fading out
-	faded := p.fading
+	faded := p.fadeOut.Active()
 	p.mixed.Clear()
-	if p.fading {
-		n := min(p.Frames(), p.fadeLen-p.fadePos)
-		for c, ch := range p.mixed {
-			copy(ch[:n], p.fadeOut[c][p.fadePos:p.fadePos+n])
-		}
-		if p.fadePos += n; p.fadePos >= p.fadeLen {
-			p.fadeOut.Clear()
-			p.fading = false
-		}
-	}
+	p.fadeOut.AddTo(p.mixed, p.Frames())
 	clear(p.knock[0])
 	clear(p.knock[1])
 	p.active = p.active[:0]

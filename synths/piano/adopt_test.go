@@ -54,7 +54,7 @@ func TestAdoptIsThePianoMade(t *testing.T) {
 	if !a.Adopt(b) {
 		t.Fatal("a piano doesn't adopt a piano")
 	}
-	if a.sustain != 0 || a.sostenuto || a.caught != [128]bool{} || a.fading || a.board != b.board || a.bank[0] != b.bank[0] {
+	if a.sustain != 0 || a.sostenuto || a.caught != [128]bool{} || a.fadeOut.Active() || a.board != b.board || a.bank[0] != b.bank[0] {
 		t.Error("the pedals, or what was taken, are not the made piano's")
 	}
 	for _, v := range a.voices {

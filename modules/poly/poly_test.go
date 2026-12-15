@@ -346,11 +346,11 @@ func TestAdoptVoices(t *testing.T) {
 			t.Fatal("an old voice is still there")
 		}
 	}
-	if !p.hasFadeOut {
+	if !p.fadeOut.Active() {
 		t.Error("the notes that sounded should fade out, not stop")
 	}
 	p.Synthesize() // plays the fade
-	if p.hasFadeOut {
+	if p.fadeOut.Active() {
 		t.Error("the fade should be played once")
 	}
 	trigger(p, "c", 0)

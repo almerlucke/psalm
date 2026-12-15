@@ -187,10 +187,7 @@ type Organ struct {
 	lfo2Phase float64
 	silent    int                   // samples it has been silent: it rests once the scanner's delay is empty
 	expr      expression.Expression // the pitch bend (all the wheels); the mod wheel brings in the scanner vibrato
-	fadeOut   psalm.Channels        // the sound of an organ adopted over, fading out over the buffer after it
-	fadePos   int                   // how much of it has been heard
-	fadeLen   int                   // how much there is
-	fading    bool
+	fadeOut   psalm.Fade            // the sound of an organ adopted over, fading out over the buffer after it
 }
 
 // New returns an organ
@@ -209,7 +206,7 @@ func New(cfg Config) *Organ {
 		delay:     make([]float64, 1024),
 	}
 	sr := o.Config().SampleRate
-	o.fadeOut = psalm.NewChannels(cfg.NumChannels, 2*o.Config().BufferSize) // a fade of at least a buffer, in runs
+	o.fadeOut = psalm.NewFade(cfg.NumChannels, o.Config().BufferSize)
 	for w := range numWheels {
 		o.phase[w] = math.Mod(float64(w)*0.618034, 1) // the wheels are not in phase
 	}
@@ -240,38 +237,20 @@ func New(cfg Config) *Organ {
 func (o *Organ) Adopt(other psalm.Modular) bool {
 	x, ok := other.(*Organ)
 	if !ok || x == o || len(x.Output(0).Channels) != len(o.Output(0).Channels) ||
-		len(x.fadeOut) != len(o.fadeOut) || len(x.fadeOut[0]) != len(o.fadeOut[0]) {
+		!x.fadeOut.Like(&o.fadeOut) {
 		return false
 	}
 	if o.sounding() {
-		// what sounds goes on for at least a buffer, ramped down, and is heard over the runs after,
-		// whatever their lengths: as many runs of it as that takes, and what was left of an earlier
-		// fade goes on under it
-		rest := 0
-		if o.fading {
-			rest = o.fadeLen - o.fadePos
-			for _, ch := range o.fadeOut {
-				copy(ch, ch[o.fadePos:o.fadeLen])
-				clear(ch[rest:])
-			}
-		}
+		// what sounds goes on for at least a buffer, ramped down, and is heard over the runs after
 		o.Fit() // the sockets still have the length of the run before
-		run := o.Frames()
-		total := (o.Config().BufferSize + run - 1) / run * run
-		for at := 0; at < total; at += run {
+		o.fadeOut.Cut(o.Config().BufferSize, o.Frames(), func() psalm.Channels {
 			o.synthesize()
-			for c, ch := range o.Output(0).Channels {
-				for i, v := range ch {
-					o.fadeOut[c][at+i] += v * (1 - float32(at+i)/float32(total))
-				}
-			}
-		}
-		o.fadeLen, o.fadePos = max(rest, total), 0
-		o.fading = true
+			return o.Output(0).Channels
+		})
 	}
-	mod, fade, fading, fadePos, fadeLen, expr := o.Module, o.fadeOut, o.fading, o.fadePos, o.fadeLen, o.expr
+	mod, fade, expr := o.Module, o.fadeOut, o.expr
 	*o = *x
-	o.Module, o.fadeOut, o.fading, o.fadePos, o.fadeLen, o.expr = mod, fade, fading, fadePos, fadeLen, expr
+	o.Module, o.fadeOut, o.expr = mod, fade, expr
 	return true
 }
 
@@ -542,18 +521,7 @@ func (o *Organ) clickLevel() float64 {
 
 func (o *Organ) Synthesize() {
 	o.synthesize()
-	if o.fading { // what sounded before an Adopt, fading out
-		n := min(len(o.Output(0).Channels[0]), o.fadeLen-o.fadePos)
-		for c, ch := range o.Output(0).Channels {
-			for i, x := range o.fadeOut[c][o.fadePos : o.fadePos+n] {
-				ch[i] += x
-			}
-		}
-		if o.fadePos += n; o.fadePos >= o.fadeLen {
-			o.fadeOut.Clear()
-			o.fading = false
-		}
-	}
+	o.fadeOut.AddTo(o.Output(0).Channels, len(o.Output(0).Channels[0])) // what sounded before an Adopt, fading out
 }
 
 func (o *Organ) synthesize() {
