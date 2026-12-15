@@ -86,6 +86,8 @@ type Modular interface {
 }
 
 type Module struct {
+	running      bool     // it is pulling its inputs or synthesizing: whatever pulls it now is a feedback loop
+	feedback     feedback // the connections that read it in a loop, delayed
 	hasRun       bool
 	muted        bool
 	id           string
@@ -261,15 +263,20 @@ func (m *Module) Run() {
 		m.fit() // one that is not reset with the patch (never added to it) still follows its length
 		return
 	}
+	func() {
+		m.running = true
+		defer func() { m.running = false }() // also when it panics and the host recovers
+		m.run()
+	}()
+	m.feedback.push(m)
+}
 
+func (m *Module) run() {
 	m.hasRun = true
 	m.fit() // before the inputs: on a feedback loop one of them reads this module now
 
 	for _, input := range m.inputs {
-		for _, conn := range input.Connections {
-			conn.Module.Run()
-		}
-		input.ProcessIncoming()
+		input.pull()
 	}
 
 	// a module with a tail skips its work while its input and its output are silent
@@ -432,6 +439,7 @@ func (m *Module) onAudioThread(f func()) {
 
 func (m *Module) ResetRun() {
 	m.hasRun = false
+	m.running = false // a run that panicked and was recovered leaves it set
 }
 
 func (m *Module) Synthesize() {
@@ -466,10 +474,12 @@ func (m *Module) Connect(outIndex int, to Modular, inIndex int) {
 		Index:  inIndex,
 		Module: to,
 	})
-	to.AddInputConnection(inIndex, &Connection{
+	in := &Connection{
 		Index:  outIndex,
 		Module: m.self,
-	})
+	}
+	to.AddInputConnection(inIndex, in)
+	prepareLoop(m.self, in, to)
 }
 
 func (m *Module) AddInputConnection(index int, conn *Connection) {

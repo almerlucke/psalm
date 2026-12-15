@@ -1,5 +1,7 @@
 package psalm
 
+import "slices"
+
 type Socket struct {
 	Channels    Channels
 	Connections []*Connection
@@ -20,16 +22,32 @@ func (s *Socket) RemoveConnection(module Modular, index int) bool {
 		}
 	}
 	removed := len(kept) != len(s.Connections)
+	for _, c := range s.Connections {
+		if c.Module == module && c.Index == index {
+			c.gone = true
+			if m := moduleOf(c.Module); m != nil && c.ring != nil {
+				m.feedback = slices.DeleteFunc(slices.Clone(m.feedback), func(x *Connection) bool { return x == c }) // a new list: a push going on keeps the one it has
+			}
+		}
+	}
 	if removed {
 		s.Connections = kept
 	}
 	return removed
 }
 
+// pull runs the modules connected to the socket and takes in what they give
+func (s *Socket) pull() {
+	for _, conn := range s.Connections {
+		conn.Module.Run()
+	}
+	s.ProcessIncoming()
+}
+
 func (s *Socket) ProcessIncoming() {
 	s.Channels.Clear()
 	for _, conn := range s.Connections {
-		s.Channels.Accum(conn.OutputChannels())
+		s.Channels.Accum(conn.channels())
 	}
 }
 

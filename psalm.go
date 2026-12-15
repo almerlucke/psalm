@@ -128,6 +128,9 @@ func releaseNotes(modules []Modular) {
 // restarts what it holds itself: a patch within a patch with a clock of its own, NewSub)
 func restartModules(modules []Modular) {
 	for _, m := range modules {
+		if mm := moduleOf(m); mm != nil {
+			mm.feedback.clear() // what was in a loop does not come round again
+		}
 		if r, ok := m.(Restarter); ok {
 			r.Restart()
 			continue

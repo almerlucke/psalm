@@ -105,6 +105,11 @@ one input, always give `0, 0` explicitly.
 
 `p.Out(...)` connects modules to the patch output the same way.
 
+A connection can close a loop (an echo that feeds its output back into its input). The connection
+that closes it brings in what the module gave one buffer ago: `Config().BufferSize` frames, however
+long the runs are, so a loop sounds the same whether a device delivers whole buffers or shorter
+ones.
+
 ### Changing a patch while it plays
 
 Connections can be taken away again, and modules taken out of a patch:

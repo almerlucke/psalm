@@ -115,6 +115,7 @@ func (p *Patch) Modules() []Modular {
 
 func (p *Patch) ResetRun() {
 	p.hasRun = false
+	p.running = false
 
 	for _, input := range p.inputModules {
 		input.ResetRun()
@@ -151,17 +152,22 @@ func (p *Patch) Run() {
 		p.fit()
 		return
 	}
+	func() {
+		p.running = true
+		defer func() { p.running = false }()
+		p.run()
+	}()
+	p.feedback.push(p.Module)
+}
 
+func (p *Patch) run() {
 	p.hasRun = true
 	p.fit()
 
 	if !p.skipInputs {
 		// request runs from outer connected modules
 		for _, input := range p.inputs {
-			for _, conn := range input.Connections {
-				conn.Module.Run()
-			}
-			input.ProcessIncoming()
+			input.pull()
 		}
 
 		// copy external input to internal input modules's output

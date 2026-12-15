@@ -27,6 +27,8 @@ func newCount() *count {
 	return c
 }
 
+func (c *count) Restart() { c.n = 0 }
+
 func (c *count) Synthesize() {
 	out := c.Output(0).Channels
 	for i := range out[0] {
@@ -408,6 +410,237 @@ func TestGlide(t *testing.T) {
 				travelled = 0
 				break
 			}
+		}
+	}
+}
+
+// scale passes its input on, times a gain (no tail: it goes on in a loop)
+type scale struct {
+	*psalm.Module
+	gain float32
+}
+
+func newScale(gain float32) *scale {
+	s := &scale{Module: psalm.NewModule([]int{psalm.Stereo}, []int{psalm.Stereo}), gain: gain}
+	s.SetSelf(s)
+	return s
+}
+
+func (s *scale) Synthesize() {
+	for c, ch := range s.Output(0).Channels {
+		for i, x := range s.Input(0).Channels[c] {
+			ch[i] = x * s.gain
+		}
+	}
+}
+
+// feedback loop: a connection that closes a loop brings in what the module gave a buffer ago (the
+// buffer size, 256 frames), whatever the lengths of the runs
+func TestFramesFeedback(t *testing.T) {
+	build := func(p *psalm.Psalm) {
+		c := newCount()
+		c.AddTo(p)
+		sum := newScale(1)
+		sum.AddTo(p)
+		echo := newScale(0.5)
+		echo.AddTo(p)
+		sum.In(c)
+		sum.In(echo)
+		echo.In(sum)
+		p.Out(sum)
+	}
+	compare(t, 4096, build)
+	p := newFramesPatch()
+	defer p.Close()
+	build(p)
+	out := render(t, p, 1024, lengths, nil)
+	// sample n of the count is n+1 (from 1): the loop adds half of what was there 256 frames before
+	for _, i := range []int{300, 700, 1000} {
+		want := float32(i+1)/(1<<20) + 0.5*out[i-256]
+		if math.Abs(float64(out[i]-want)) > 1e-7 {
+			t.Fatalf("sample %d is %v, want %v: the loop is not 256 frames", i, out[i], want)
+		}
+	}
+}
+
+// a loop is the same entered from the other side, and from a module into itself; and one that is
+// taken apart goes on without it
+func TestFramesFeedbackShapes(t *testing.T) {
+	compare(t, 4096, func(p *psalm.Psalm) { // entered at the echo
+		c := newCount()
+		c.AddTo(p)
+		sum := newScale(1)
+		sum.AddTo(p)
+		echo := newScale(0.5)
+		echo.AddTo(p)
+		sum.In(c)
+		sum.In(echo)
+		echo.In(sum)
+		p.Out(echo)
+	})
+	compare(t, 4096, func(p *psalm.Psalm) { // into itself
+		c := newCount()
+		c.AddTo(p)
+		s := newScale(0.5)
+		s.AddTo(p)
+		s.In(c, 0, 0, s, 0, 0)
+		p.Out(s)
+	})
+	compare(t, 4096, func(p *psalm.Psalm) { // a loop through a patch
+		c := newCount()
+		c.AddTo(p)
+		sum := newScale(1)
+		sum.AddTo(p)
+		inner := psalm.NewPatch([]int{psalm.Stereo}, []int{psalm.Stereo})
+		echo := newScale(0.5)
+		echo.AddTo(inner)
+		echo.In(inner.PatchInput(0))
+		inner.Out(echo)
+		inner.AddTo(p)
+		inner.In(sum)
+		sum.In(c, 0, 0, inner, 0, 0)
+		p.Out(sum)
+	})
+	// a loop through a patch, entered at the patch: the echo comes back after 256 frames
+	{
+		p := newFramesPatch()
+		defer p.Close()
+		c := newCount()
+		c.AddTo(p)
+		sum := newScale(1)
+		sum.AddTo(p)
+		inner := psalm.NewPatch([]int{psalm.Stereo}, []int{psalm.Stereo})
+		echo := newScale(0.5)
+		echo.AddTo(inner)
+		echo.In(inner.PatchInput(0))
+		inner.Out(echo)
+		inner.AddTo(p)
+		inner.In(sum)
+		sum.In(c, 0, 0, inner, 0, 0)
+		p.Out(inner)
+		out := render(t, p, 1024, lengths, nil)
+		for _, i := range []int{300, 700, 1000} {
+			if want := 0.5 * (float32(i+1)/(1<<20) + out[i-256]); math.Abs(float64(out[i]-want)) > 1e-7 {
+				t.Fatalf("patch loop: sample %d is %v, want %v", i, out[i], want)
+			}
+		}
+	}
+	p := newFramesPatch()
+	defer p.Close()
+	c := newCount()
+	c.AddTo(p)
+	sum := newScale(1)
+	sum.AddTo(p)
+	echo := newScale(0.5)
+	echo.AddTo(p)
+	sum.In(c)
+	sum.In(echo)
+	echo.In(sum)
+	p.Out(sum)
+	before := render(t, p, 1024, lengths, nil)
+	p.Do(func() {
+		if !echo.Disconnect(0, sum, 0) {
+			t.Fatal("not disconnected")
+		}
+	})
+	after := render(t, p, 2048, lengths, nil)
+	if before[1000] == 0 {
+		t.Fatal("silence")
+	}
+	// without the echo what is heard is the count alone, going up by a step a sample
+	if d := after[1500] - after[1499]; math.Abs(float64(d-1.0/(1<<20))) > 1e-9 {
+		t.Fatalf("the count goes up by %v a sample without the loop, want one step", d)
+	}
+}
+
+// firstRunAllocs builds a patch and counts the allocations of its first run: the least of a few
+// tries, since the count is of the whole program (a goroutine of the test runner may add one)
+func firstRunAllocs(build func(p *psalm.Psalm)) uint64 {
+	least := ^uint64(0)
+	for range 5 {
+		p := newFramesPatch()
+		build(p)
+		var before, after runtime.MemStats
+		p.SetFrames(100)
+		runtime.ReadMemStats(&before)
+		p.ResetRun()
+		p.Run()
+		runtime.ReadMemStats(&after)
+		p.Close()
+		least = min(least, after.Mallocs-before.Mallocs)
+	}
+	return least
+}
+
+// the rings of a loop are made when it is connected, not in the first run: nothing is allocated
+// on the audio thread
+func TestFramesFeedbackAllocatesWhenConnected(t *testing.T) {
+	for _, entry := range []string{"sum", "echo"} {
+		n := firstRunAllocs(func(p *psalm.Psalm) {
+			c := newCount()
+			c.AddTo(p)
+			sum := newScale(1)
+			sum.AddTo(p)
+			echo := newScale(0.5)
+			echo.AddTo(p)
+			sum.In(c)
+			sum.In(echo)
+			echo.In(sum)
+			if entry == "sum" {
+				p.Out(sum)
+			} else {
+				p.Out(echo)
+			}
+		})
+		if n > 0 {
+			t.Errorf("entered at the %s: %d allocations in the first run", entry, n)
+		}
+	}
+}
+
+// a loop of several ways round has a ring on every one of them, from the connection
+func TestFramesFeedbackDiamond(t *testing.T) {
+	build := func(p *psalm.Psalm) {
+		c := newCount()
+		c.AddTo(p)
+		x, y, z, w := newScale(1), newScale(0.5), newScale(0.25), newScale(1)
+		for _, m := range []*scale{x, y, z, w} {
+			m.AddTo(p)
+		}
+		x.In(c)
+		y.In(x)
+		z.In(x)
+		w.In(y, 0, 0, z, 0, 0)
+		x.In(w) // closes the loop
+		p.Out(x)
+	}
+	compare(t, 4096, build)
+	if n := firstRunAllocs(build); n > 0 {
+		t.Errorf("%d allocations in the first run: a way round had no ring", n)
+	}
+}
+
+// a restart starts the loop over: nothing of what went round before comes back
+func TestFramesFeedbackRestart(t *testing.T) {
+	p := newFramesPatch()
+	defer p.Close()
+	c := newCount()
+	c.AddTo(p)
+	sum := newScale(1)
+	sum.AddTo(p)
+	echo := newScale(0.5)
+	echo.AddTo(p)
+	sum.In(c)
+	sum.In(echo)
+	echo.In(sum)
+	p.Out(sum)
+	first := render(t, p, 1024, nil, nil)
+	p.Restart()
+	c.Restart() // the count starts from 1 again
+	again := render(t, p, 1024, nil, nil)
+	for i := range first {
+		if first[i] != again[i] {
+			t.Fatalf("sample %d is %v after a restart, %v the first time", i, again[i], first[i])
 		}
 	}
 }
