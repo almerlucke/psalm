@@ -248,7 +248,7 @@ func (c *Convolver) Synthesize() {
 	outs := c.Output(0).Channels
 	mixTo := max(0, min(c.cfg.Mix, 1))
 
-	for i := range c.Config().BufferSize {
+	for i := range c.Frames() {
 		dry, wet := mix.EqualPower(c.mix.Next(mixTo))
 		wet *= c.gain.Next(c.cfg.Gain)
 		for ci := range outs {

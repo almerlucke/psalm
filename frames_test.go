@@ -380,3 +380,34 @@ func TestTickPositionNeverGoesBack(t *testing.T) {
 		t.Errorf("positions %v", r.positions)
 	}
 }
+
+// a glide takes a buffer in runs of any length, and a run that goes past its end holds
+func TestGlide(t *testing.T) {
+	for _, runs := range [][]int{{256}, {64}, {1}, {77, 13, 200}, {255, 255, 2}} {
+		var g psalm.Glide
+		pos, travelled := 0.0, 0.0 // of the distance left, as a part of the whole
+		frames := 0
+		for i := 0; frames < 600; i++ {
+			n := runs[i%len(runs)]
+			frac, ramp := g.Step(n, 256)
+			if ramp < 1 || ramp > n {
+				t.Fatalf("runs %v: a ramp of %d in a run of %d", runs, ramp, n)
+			}
+			// the ramp is a straight line: the part of the way gone is the part of the frames
+			travelled += (1 - travelled) * frac
+			pos = float64(min(frames+ramp, 256)) / 256
+			if frames < 256 && frames+n >= 256 && math.Abs(travelled-1) > 1e-9 {
+				t.Fatalf("runs %v: %v of the way at the end of the buffer", runs, travelled)
+			}
+			if frac < 1 && math.Abs(travelled-pos) > 1e-9 {
+				t.Fatalf("runs %v: %v of the way at frame %d, want %v", runs, travelled, frames+ramp, pos)
+			}
+			frames += n
+			if travelled >= 1 {
+				g.Done()
+				travelled = 0
+				break
+			}
+		}
+	}
+}

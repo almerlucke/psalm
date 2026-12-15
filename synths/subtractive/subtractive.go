@@ -229,14 +229,15 @@ type Voice struct {
 	formCount   int // counts samples until the next filter coefficient update
 	filterEnv   *adsr.ADSR
 	ampEnv      *adsr.ADSR
-	frequency   float64 // target frequency
-	glideFreq   float64 // current frequency, glides towards frequency
-	glideInc    float64 // semitones a sample the pitch moves in a straight glide (GlideTime, GlideRate), towards glideTarget
-	glideTarget float64 // the frequency glideInc was made for
-	stolen      bool    // Clear came while the voice sounded (the poly steals a voice that way): the note that follows is legato for GlideLegato
-	cutoff      float64 // smoothed cutoff, ramps towards cfg.Cutoff over a buffer
-	res         float64 // smoothed resonance, ramps towards cfg.Resonance over a buffer
-	vowel       float64 // smoothed vowel, ramps towards cfg.Vowel over a buffer
+	frequency   float64     // target frequency
+	glideFreq   float64     // current frequency, glides towards frequency
+	filterGlide psalm.Glide // the glide of the cutoff, resonance and vowel over a buffer, in runs
+	glideInc    float64     // semitones a sample the pitch moves in a straight glide (GlideTime, GlideRate), towards glideTarget
+	glideTarget float64     // the frequency glideInc was made for
+	stolen      bool        // Clear came while the voice sounded (the poly steals a voice that way): the note that follows is legato for GlideLegato
+	cutoff      float64     // smoothed cutoff, ramps towards cfg.Cutoff over a buffer
+	res         float64     // smoothed resonance, ramps towards cfg.Resonance over a buffer
+	vowel       float64     // smoothed vowel, ramps towards cfg.Vowel over a buffer
 	waitSamps   int
 	expr        expression.Expression // the pitch bend; the mod wheel opens the filter
 	mods        *modmatrix.Matrix
@@ -509,15 +510,23 @@ func (v *Voice) Synthesize() {
 	cfg := &v.cfg
 	sr := v.Config().SampleRate
 	outChannels := outSocket.Channels
-	bufferSize := v.Config().BufferSize
+	bufferSize := v.Frames()
 	v.syncDriveOversample()
 	keyTrackMult := math.Pow(v.glideFreq/middleC, cfg.KeyTrack)
 	// cutoff, resonance and vowel glide over the buffer, so changing them (for example from an LFO
 	// on the value inputs) doesn't step and click
 	n := float64(bufferSize - v.waitSamps)
-	cutoffInc := (cfg.Cutoff - v.cutoff) / n
-	resInc := (cfg.Resonance - v.res) / n
-	vowelInc := (cfg.Vowel - v.vowel) / n
+	frac, ramp := 1.0, bufferSize-v.waitSamps // the part of the way this run goes, in how many frames
+	if cfg.Cutoff != v.cutoff || cfg.Resonance != v.res || cfg.Vowel != v.vowel {
+		frac, ramp = v.filterGlide.Step(bufferSize-v.waitSamps, v.Config().BufferSize)
+	} else {
+		v.filterGlide.Done()
+	}
+	n = float64(max(ramp, 1))
+	cutoffInc := (cfg.Cutoff - v.cutoff) * frac / n
+	resInc := (cfg.Resonance - v.res) * frac / n
+	vowelInc := (cfg.Vowel - v.vowel) * frac / n
+	rampEnd := v.waitSamps + ramp // from there the settings hold
 	osc2Ratio := v.osc2Ratio()
 	mods := v.mods
 	modded := mods.Active()
@@ -574,6 +583,9 @@ func (v *Voice) Synthesize() {
 	}
 
 	for i := v.waitSamps; i < bufferSize; i++ {
+		if i == rampEnd {
+			cutoffInc, resInc, vowelInc = 0, 0, 0
+		}
 		v.expr.Tick(sr)
 		// Modulation sources
 		fenv := v.filterEnv.Generate()
@@ -732,8 +744,10 @@ func (v *Voice) Synthesize() {
 		}
 	}
 
-	// land exactly on the targets, no rounding drift
-	v.resetSmoothing()
+	// land exactly on the targets, no rounding drift (a glide that goes on in the next runs does not)
+	if frac >= 1 {
+		v.resetSmoothing()
+	}
 	v.waitSamps = 0
 }
 
@@ -757,6 +771,7 @@ func (v *Voice) resetSmoothing() {
 	v.cutoff = v.cfg.Cutoff
 	v.res = v.cfg.Resonance
 	v.vowel = v.cfg.Vowel
+	v.filterGlide.Done()
 }
 
 // formantQ maps resonance 0-1 to the formant sharpness

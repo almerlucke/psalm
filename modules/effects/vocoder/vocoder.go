@@ -372,7 +372,7 @@ func (v *Vocoder) Synthesize() {
 		n    = v.cfg.FFTSize
 	)
 
-	for i := range v.Config().BufferSize {
+	for i := range v.Frames() {
 		v.modIn[v.inPos] = float64(mod[i])
 		v.carIn[v.inPos] = float64(car[i])
 		v.inPos = (v.inPos + 1) % n

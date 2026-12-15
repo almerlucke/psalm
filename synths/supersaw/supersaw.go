@@ -360,7 +360,7 @@ func (v *Voice) Synthesize() {
 		return
 	}
 	cfg := &v.cfg
-	n := v.Config().BufferSize
+	n := v.Frames()
 	sr := v.Config().SampleRate
 	level := orOne(cfg.Level)
 	mods := v.mods

@@ -48,3 +48,32 @@ func (p *Psalm) SetFrames(n int) {
 		in.fit()
 	}
 }
+
+// Glide keeps the time of a glide over runs of any length: a setting that changes glides to its
+// target over a buffer (Config().BufferSize frames), however many runs that takes, as one run of
+// a whole buffer does. Make one per glided group of settings
+type Glide struct{ left int }
+
+// Step is called for a run of n frames that glides, when the setting is not at its target yet. It
+// returns the part of the distance that is left to the target the run goes, and in how many of its
+// frames (ramp, at most n): 1 reaches the target (a run of a whole buffer does), less leaves the
+// rest to the runs after, and the frames after the ramp hold. A target that moves on meanwhile is
+// followed, without starting over
+func (g *Glide) Step(n, buffer int) (frac float64, ramp int) {
+	if n <= 0 { // nothing renders: nothing moves
+		return 0, 0
+	}
+	if g.left <= 0 {
+		g.left = buffer
+	}
+	if n >= g.left {
+		ramp, g.left = g.left, 0
+		return 1, ramp
+	}
+	frac = float64(n) / float64(g.left)
+	g.left -= n
+	return frac, n
+}
+
+// Done tells the glide that its settings are at their target
+func (g *Glide) Done() { g.left = 0 }

@@ -13,6 +13,7 @@ type Pan struct {
 	*psalm.Module
 	pan    float64
 	target float64
+	glide  psalm.Glide
 }
 
 func New(pan float64) *Pan {
@@ -62,17 +63,30 @@ func (p *Pan) ReceiveMessage(msg psalm.Message) {
 func (p *Pan) Synthesize() {
 	in := p.Input(0).Channels[0]
 	out := p.Output(0).Channels
-	bufSize := p.Config().BufferSize
-	inc := (p.target - p.pan) / float64(bufSize)
+	bufSize := p.Frames()
+	frac, ramp := 1.0, bufSize // the part of the way to the target this run goes, in how many frames
+	if p.pan != p.target {
+		frac, ramp = p.glide.Step(bufSize, p.Config().BufferSize)
+	} else {
+		p.glide.Done()
+	}
+	inc := 0.0
+	if ramp > 0 {
+		inc = (p.target - p.pan) * frac / float64(ramp)
+	}
 
 	for i := range bufSize {
-		p.pan += inc
+		if i < ramp {
+			p.pan += inc
+		}
 		gl, gr := gains(p.pan)
 		out[0][i] = in[i] * float32(gl)
 		out[1][i] = in[i] * float32(gr)
 	}
 
-	p.pan = p.target
+	if frac >= 1 {
+		p.pan = p.target
+	}
 }
 
 // Tail lets the pan rest while silent

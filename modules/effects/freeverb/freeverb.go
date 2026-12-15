@@ -312,7 +312,7 @@ func (fv *FreeVerb) targets() [4]float64 {
 }
 
 func (fv *FreeVerb) Synthesize() {
-	buflen := fv.Config().BufferSize
+	buflen := fv.Frames()
 	inChans := fv.Input(0).Channels
 	outChans := fv.Output(0).Channels
 

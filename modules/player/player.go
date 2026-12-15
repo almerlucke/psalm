@@ -371,7 +371,7 @@ func (p *Player) Synthesize() {
 	}
 
 	outChannels := outSocket.Channels
-	bufferSize := p.Config().BufferSize
+	bufferSize := p.Frames()
 	numFramesMinus1 := float64(p.sf.NumFrames() - 1)
 	isMonoSource := p.sf.NumChannels() == 1
 	isMonoOut := len(outChannels) == 1

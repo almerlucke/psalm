@@ -1035,7 +1035,7 @@ func (v *Voice) Synthesize() {
 	if !v.active {
 		return
 	}
-	n := v.Config().BufferSize
+	n := v.Frames()
 	sr := v.Config().SampleRate
 	cfg := &v.cfg
 	level := cfg.Level

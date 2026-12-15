@@ -70,7 +70,7 @@ func (p *PitchShift) Synthesize() {
 	outs := p.Output(0).Channels
 	target := clamp(p.mix)
 
-	for i := range p.Config().BufferSize {
+	for i := range p.Frames() {
 		dry, wet := mix.EqualPower(p.smooth.Next(target))
 		for c, s := range p.shifters {
 			x := float64(ins[c][i])

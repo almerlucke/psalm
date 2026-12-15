@@ -293,7 +293,7 @@ func (v *Voice) Synthesize() {
 		at := (k % ringFrames) * 2
 		return v.ring[at], v.ring[at+1]
 	}
-	n := v.Config().BufferSize
+	n := v.Frames()
 	amp := float32(v.amp)
 	for s := v.wait; s < n; s++ {
 		i := int64(v.pos)

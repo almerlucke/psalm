@@ -35,7 +35,7 @@ func (l *Latency) Synthesize() {
 		return
 	}
 
-	for i := range l.Config().BufferSize {
+	for i := range l.Frames() {
 		for c, buf := range l.buffers {
 			outs[c][i] = buf[l.pos]
 			buf[l.pos] = ins[c][i]

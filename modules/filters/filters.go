@@ -39,6 +39,7 @@ type Filter struct {
 	target Params
 	cur    Params
 	procs  []processor
+	glide  psalm.Glide
 }
 
 func newFilter(params Params, newProc func(sr float64) processor) *Filter {
@@ -143,28 +144,39 @@ func (f *Filter) Synthesize() {
 	var (
 		ins     = f.Input(0).Channels
 		outs    = f.Output(0).Channels
-		bufSize = f.Config().BufferSize
+		bufSize = f.Frames()
 		start   = f.cur
 		target  = f.target
 		glide   = start.Cutoff != target.Cutoff || start.Vowel != target.Vowel || start.Resonance != target.Resonance
 	)
+
+	// the glide takes a buffer, over as many runs as that is
+	frac, ramp := 1.0, bufSize
+	if glide {
+		frac, ramp = f.glide.Step(bufSize, f.Config().BufferSize)
+	} else {
+		f.glide.Done()
+	}
+	held := f.cur.Cutoff // the cutoff when there is none to glide
+	at := func(t float64) (cutoff, res, vowel float64) {
+		cutoff = held
+		// cutoff glides in log frequency, so sweeps sound even
+		if start.Cutoff > 0.0 && target.Cutoff > 0.0 {
+			cutoff = start.Cutoff * math.Pow(target.Cutoff/start.Cutoff, t)
+		}
+		return cutoff, start.Resonance + (target.Resonance-start.Resonance)*t, start.Vowel + (target.Vowel-start.Vowel)*t
+	}
 
 	// parameters without a glide take effect right away
 	f.cur.Mode, f.cur.GainDB, f.cur.Drive, f.cur.Shift = target.Mode, target.GainDB, target.Drive, target.Shift
 
 	for i := range bufSize {
 		if i == 0 || (glide && i%updateInterval == 0) {
-			t := float64(i+updateInterval) / float64(bufSize)
-			if !glide || t > 1.0 {
-				t = 1.0
+			t := frac * float64(i+updateInterval) / float64(max(ramp, 1))
+			if !glide || t > frac {
+				t = frac
 			}
-
-			// cutoff glides in log frequency, so sweeps sound even
-			if start.Cutoff > 0.0 && target.Cutoff > 0.0 {
-				f.cur.Cutoff = start.Cutoff * math.Pow(target.Cutoff/start.Cutoff, t)
-			}
-			f.cur.Resonance = start.Resonance + (target.Resonance-start.Resonance)*t
-			f.cur.Vowel = start.Vowel + (target.Vowel-start.Vowel)*t
+			f.cur.Cutoff, f.cur.Resonance, f.cur.Vowel = at(t)
 
 			for _, proc := range f.procs {
 				proc.apply(&f.cur)
@@ -177,6 +189,9 @@ func (f *Filter) Synthesize() {
 	}
 
 	f.cur = target
+	if frac < 1 { // on its way: the runs after go on from here
+		f.cur.Cutoff, f.cur.Resonance, f.cur.Vowel = at(frac)
+	}
 }
 
 type svfProc struct {

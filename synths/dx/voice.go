@@ -48,6 +48,7 @@ type Voice struct {
 
 	modScale    float64 // brightness, value input 1
 	curModScale float64 // glides to modScale over a buffer
+	modGlide    psalm.Glide
 
 	noteOffSamps int
 	waitSamps    int
@@ -355,6 +356,7 @@ func (v *Voice) start(duration float64, amplitude float64, message psalm.Message
 	}
 	if !wasActive {
 		v.curModScale = v.modScale
+		v.modGlide.Done()
 		v.dcX, v.dcY = 0.0, 0.0
 		for i := range v.envs {
 			v.opAmp[i] = levelToAmp(v.envs[i].level) * v.opLevel[i]
@@ -436,7 +438,7 @@ func (v *Voice) Synthesize() {
 		p        = &v.patch
 		sr       = v.Config().SampleRate
 		outs     = outSocket.Channels
-		bufSize  = v.Config().BufferSize
+		bufSize  = v.Frames()
 		note     = v.note + float64(p.Transpose-24)
 		baseFreq = 440.0 * math.Pow(2.0, (note-69.0)/12.0)
 		fbAmount = feedbackAmount(p.Feedback)
@@ -445,8 +447,16 @@ func (v *Voice) Synthesize() {
 		lfoRamp  = max(0.05, lfoDelay*0.5)
 		pmDepth  = float64(p.LFOPitchDepth) / 99.0 * pitchModSemitones[max(0, min(p.PitchModSens, 7))]
 		amDepth  = float64(p.LFOAmpDepth) / 99.0
-		modInc   = (v.modScale - v.curModScale) / float64(bufSize-v.waitSamps)
+		modFrac  = 1.0                   // the part of the way this run goes: a buffer in all, over as many runs as that is
+		modRamp  = bufSize - v.waitSamps // in how many frames
 	)
+	if v.modScale != v.curModScale {
+		modFrac, modRamp = v.modGlide.Step(bufSize-v.waitSamps, v.Config().BufferSize)
+	} else {
+		v.modGlide.Done()
+	}
+	modInc := (v.modScale - v.curModScale) * modFrac / float64(max(modRamp, 1))
+	modEnd := v.waitSamps + modRamp // from there it holds
 
 	glideCoef := 1.0
 	if p.Glide > 0.0 {
@@ -467,6 +477,9 @@ func (v *Voice) Synthesize() {
 		factor = over.Factor
 	}
 	for i := v.waitSamps; i < bufSize; i++ {
+		if i == modEnd {
+			modInc = 0
+		}
 		if v.noteOffSamps > 0 {
 			v.noteOffSamps--
 			if v.noteOffSamps == 0 {
@@ -635,7 +648,9 @@ func (v *Voice) Synthesize() {
 		}
 	}
 
-	v.curModScale = v.modScale
+	if modFrac >= 1 {
+		v.curModScale = v.modScale
+	}
 	v.waitSamps = 0
 }
 

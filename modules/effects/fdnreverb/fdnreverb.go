@@ -330,7 +330,7 @@ func (r *FDNReverb) Synthesize() {
 	outs := r.Output(0).Channels
 	mixTo := max(0, min(r.cfg.Mix, 1))
 
-	for i := range r.Config().BufferSize {
+	for i := range r.Frames() {
 		inL, inR := float64(ins[0][i]), float64(ins[1][i])
 		dry, wet := mix.EqualPower(r.mix.Next(mixTo))
 		left, right := r.ProcessSample(inL, inR)

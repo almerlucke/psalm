@@ -140,16 +140,22 @@ func (e *EQ) ReceiveMessage(msg psalm.Message) {
 	}
 }
 
-// glideTo moves a value a part of the way, done when close
-func glideTo(now, target float64, exp bool) float64 {
+// glideStep is the part of the way a glide goes in a run: 0.3 of it in a buffer, the same in time
+// whatever the length of the runs
+func glideStep(frames, buffer int) float64 {
+	return 1 - math.Pow(0.7, float64(frames)/float64(buffer))
+}
+
+// glideTo moves a value a part (step) of the way, done when close
+func glideTo(now, target float64, exp bool, step float64) float64 {
 	if exp && now > 0 && target > 0 { // frequencies glide over the octaves
-		next := now * math.Pow(target/now, 0.3)
+		next := now * math.Pow(target/now, step)
 		if math.Abs(math.Log(target/next)) < 0.001 {
 			return target
 		}
 		return next
 	}
-	next := now + (target-now)*0.3
+	next := now + (target-now)*step
 	if math.Abs(target-next) < 0.01 {
 		return target
 	}
@@ -159,10 +165,11 @@ func glideTo(now, target float64, exp bool) float64 {
 func (e *EQ) Synthesize() {
 	// the bands glide to their settings, a part every buffer: no steps, no clicks
 	if t := e.targets(); t != e.now {
+		step := glideStep(e.Frames(), e.Config().BufferSize)
 		for b := range e.now {
-			e.now[b].Freq = glideTo(e.now[b].Freq, t[b].Freq, true)
-			e.now[b].Gain = glideTo(e.now[b].Gain, t[b].Gain, false)
-			e.now[b].Q = glideTo(e.now[b].Q, t[b].Q, false)
+			e.now[b].Freq = glideTo(e.now[b].Freq, t[b].Freq, true, step)
+			e.now[b].Gain = glideTo(e.now[b].Gain, t[b].Gain, false, step)
+			e.now[b].Q = glideTo(e.now[b].Q, t[b].Q, false, step)
 		}
 		e.update()
 	}

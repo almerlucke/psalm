@@ -58,7 +58,7 @@ func (g *Gain) Synthesize() {
 	ins := g.Input(0).Channels
 	outs := g.Output(0).Channels
 	target := g.target()
-	for i := range g.Config().BufferSize {
+	for i := range g.Frames() {
 		v := g.gain.Next(target)
 		outs[0][i] = ins[0][i] * float32(v)
 		outs[1][i] = ins[1][i] * float32(v)

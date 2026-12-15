@@ -769,7 +769,7 @@ func (v *Voice) Synthesize() {
 		src     = v.src
 		sr      = v.Config().SampleRate
 		outs    = outSocket.Channels
-		bufSize = v.Config().BufferSize
+		bufSize = v.Frames()
 		scanInc = cfg.Scan * src.Rate() / sr
 		vel     = 1.0 - cfg.VelocityDensity + cfg.VelocityDensity*v.velocity
 		density = max(0.1, cfg.Density*vel)

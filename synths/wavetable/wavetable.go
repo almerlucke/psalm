@@ -198,26 +198,27 @@ type Voice struct {
 	overL       *ovs.Oversampler // the oscillators played several times a sample (Config.Oversample), nil for once
 	overR       *ovs.Oversampler
 
-	frequency float64               // target
-	expr      expression.Expression // the pitch bend; the mod wheel moves through the table and opens the filter
-	glideFreq float64
-	phases    [MaxUnison]float64
-	subPhase  float64
-	position  float64 // smoothed cfg.Position
-	cutoff    float64 // smoothed cfg.Cutoff
-	res       float64 // smoothed cfg.Resonance
-	vibPhase  float64
-	lfoPhase  float64
-	phaseB    float64
-	phasesB   [MaxUnison]float64 // the unison oscillators of B after the first (phaseB)
-	warpPhase float64
-	lfo1Phase float64
-	lfo2Phase float64
-	mods      *modmatrix.Matrix
-	velocity  float64 // the amplitude of the note
-	random    float64 // a random value for the note, -1 to 1
-	count     int     // samples until the next filter coefficient update
-	waitSamps int
+	frequency   float64               // target
+	expr        expression.Expression // the pitch bend; the mod wheel moves through the table and opens the filter
+	glideFreq   float64
+	phases      [MaxUnison]float64
+	subPhase    float64
+	position    float64     // smoothed cfg.Position
+	filterGlide psalm.Glide // the glide of cutoff and resonance over a buffer, in runs
+	cutoff      float64     // smoothed cfg.Cutoff
+	res         float64     // smoothed cfg.Resonance
+	vibPhase    float64
+	lfoPhase    float64
+	phaseB      float64
+	phasesB     [MaxUnison]float64 // the unison oscillators of B after the first (phaseB)
+	warpPhase   float64
+	lfo1Phase   float64
+	lfo2Phase   float64
+	mods        *modmatrix.Matrix
+	velocity    float64 // the amplitude of the note
+	random      float64 // a random value for the note, -1 to 1
+	count       int     // samples until the next filter coefficient update
+	waitSamps   int
 }
 
 func New(cfg Config) *Voice {
@@ -390,6 +391,7 @@ func (v *Voice) note(mode adsr.ReleaseMode, duration float64, amplitude float64,
 		v.position = v.cfg.Position
 		v.cutoff = v.cfg.Cutoff
 		v.res = v.cfg.Resonance
+		v.filterGlide.Done()
 		for _, f := range v.filters {
 			f.Clear()
 		}
@@ -490,7 +492,7 @@ func (v *Voice) Synthesize() {
 		cfg     = &v.cfg
 		sr      = v.Config().SampleRate
 		outs    = outSocket.Channels
-		bufSize = v.Config().BufferSize
+		bufSize = v.Frames()
 		table   = cfg.Table
 		level   = cfg.Level
 		stereo  = len(outs) > 1
@@ -539,11 +541,21 @@ func (v *Voice) Synthesize() {
 
 	// the filter settings glide over the buffer
 	rem := float64(bufSize - v.waitSamps)
-	cutoffInc := (cfg.Cutoff - v.cutoff) / rem
-	resInc := (cfg.Resonance - v.res) / rem
-	keyTrack := math.Pow(v.glideFreq/middleC, cfg.KeyTrack)
+	frac, ramp := 1.0, bufSize-v.waitSamps // the part of the way this run goes, in how many frames
+	if cfg.Cutoff != v.cutoff || cfg.Resonance != v.res {
+		frac, ramp = v.filterGlide.Step(bufSize-v.waitSamps, v.Config().BufferSize)
+	} else {
+		v.filterGlide.Done()
+	}
+	rem = float64(max(ramp, 1))
+	cutoffInc := (cfg.Cutoff - v.cutoff) * frac / rem
+	resInc := (cfg.Resonance - v.res) * frac / rem
+	rampEnd := v.waitSamps + ramp // from there the settings hold
 
 	for i := v.waitSamps; i < bufSize; i++ {
+		if i == rampEnd {
+			cutoffInc, resInc = 0, 0
+		}
 		amp := v.ampEnv.Generate()
 		fenv := v.filterEnv.Generate()
 		penv := v.positionEnv.Generate()
@@ -729,7 +741,7 @@ func (v *Voice) Synthesize() {
 			v.cutoff += cutoffInc
 			v.res += resInc
 			if v.count == 0 {
-				fc := v.cutoff * keyTrack * math.Exp2(cfg.FilterEnvAmount*fenv+1.5*v.expr.Wheel()+mods.Mod(dCutoff))
+				fc := v.cutoff * math.Pow(v.glideFreq/middleC, cfg.KeyTrack) * math.Exp2(cfg.FilterEnvAmount*fenv+1.5*v.expr.Wheel()+mods.Mod(dCutoff))
 				res := v.res
 				if modded {
 					res = max(0, min(res+mods.Mod(dResonance), 1))
@@ -759,8 +771,10 @@ func (v *Voice) Synthesize() {
 		}
 	}
 
-	v.cutoff = cfg.Cutoff
-	v.res = cfg.Resonance
+	if frac >= 1 {
+		v.cutoff = cfg.Cutoff
+		v.res = cfg.Resonance
+	}
 	v.waitSamps = 0
 }
 
