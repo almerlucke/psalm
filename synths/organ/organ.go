@@ -616,6 +616,7 @@ func (o *Organ) synthesize() {
 		mods.Values[modmatrix.Random] = o.random
 		mods.Values[modmatrix.Key] = max(-1, min(float64(o.lastPitch-60)/60, 1))
 	}
+	seenPitch, seenVel, seenRandom := o.lastPitch, o.velocity, o.random // a key that sounds in the run moves the filter from there, not from the start of the run
 	lastFreq := 440 * math.Exp2(float64(o.lastPitch-69)/12)
 	decay := 1.0
 	if cfg.PercFast {
@@ -679,6 +680,15 @@ func (o *Organ) synthesize() {
 			}
 			o.apply(event{pitch: o.timers[t].pitch})
 			o.timers = slices.Delete(o.timers, t, t+1)
+		}
+		if o.lastPitch != seenPitch || o.velocity != seenVel || o.random != seenRandom { // a key started in this run: what follows it is from there
+			seenPitch, seenVel, seenRandom = o.lastPitch, o.velocity, o.random
+			lastFreq = 440 * math.Exp2(float64(seenPitch-69)/12)
+			if modded {
+				mods.Values[modmatrix.Velocity] = o.velocity
+				mods.Values[modmatrix.Random] = o.random
+				mods.Values[modmatrix.Key] = max(-1, min(float64(seenPitch-60)/60, 1))
+			}
 		}
 		o.expr.Tick(sr)
 		bend := o.expr.Ratio()

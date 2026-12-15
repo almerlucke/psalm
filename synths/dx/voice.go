@@ -49,6 +49,10 @@ type Voice struct {
 	modScale    float64 // brightness, value input 1
 	curModScale float64 // glides to modScale over a buffer
 	modGlide    psalm.Glide
+	// the end of a voice: it fades out over a few ms from the sample its envelopes are done, not cut
+	// where a run happens to end
+	fade     int // 0 not yet, 1 fading, 2 done
+	fadeLeft int
 
 	noteOffSamps int
 	waitSamps    int
@@ -354,6 +358,7 @@ func (v *Voice) start(duration float64, amplitude float64, message psalm.Message
 		v.lfoTime = 0.0
 		v.lfoSH = v.Rand().Float64()*2.0 - 1.0
 	}
+	v.fade = 0
 	if !wasActive {
 		v.curModScale = v.modScale
 		v.modGlide.Done()
@@ -388,6 +393,7 @@ func (v *Voice) Clear() {
 		e.Clear()
 	}
 	v.filter.Clear()
+	v.fade = 0
 	v.Output(0).Clear()
 }
 
@@ -401,8 +407,21 @@ func (v *Voice) IsActive() bool {
 			return true
 		}
 	}
-	return false
+	return v.fade == 1
 }
+
+// carriersDone says whether the envelopes of the carriers are all done
+func (v *Voice) carriersDone() bool {
+	for i := range v.envs {
+		if v.isCarrier[i] && (v.patch.Ops[i].FreeOn && !v.freeEnv[i].Done() || !v.patch.Ops[i].FreeOn && !v.envs[i].idle()) {
+			return false
+		}
+	}
+	return true
+}
+
+// fadeTime is how long a voice fades out after its envelopes are done (seconds)
+const fadeTime = 0.01
 
 // lfo returns the LFO value (-1 to 1) for the current phase
 func (v *Voice) lfo() float64 {
@@ -635,13 +654,27 @@ func (v *Voice) Synthesize() {
 			v.dcX = x
 		}
 
+		// the end of the voice: from the sample the envelopes are done it fades out, so what rings on (a
+		// filter, the last of the amplitudes catching up) is not cut where a run happens to end
+		gain := 1.0
+		if v.fade == 0 && v.carriersDone() {
+			v.fade, v.fadeLeft = 1, max(1, int(fadeTime*sr))
+		}
+		if v.fade == 1 {
+			gain = float64(v.fadeLeft) / max(1, fadeTime*sr)
+			if v.fadeLeft--; v.fadeLeft <= 0 {
+				v.fade = 2
+			}
+		} else if v.fade == 2 {
+			gain = 0
+		}
 		if filtered {
 			v.filter.Tick(freq, mods.Mod(dCutoff), mods.Mod(dResonance))
 			for c, ch := range outs {
-				ch[i] = float32(v.filter.Process(c, v.dcY))
+				ch[i] = float32(v.filter.Process(c, v.dcY) * gain)
 			}
 		} else {
-			val := float32(v.dcY)
+			val := float32(v.dcY * gain)
 			for _, ch := range outs {
 				ch[i] = val
 			}

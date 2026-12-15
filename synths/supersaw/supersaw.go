@@ -154,6 +154,8 @@ type Voice struct {
 	ampEnv    *adsr.ADSR
 	count     int
 	lfoPhase  float64
+	lfoVal    float64 // the LFOs as last worked out (every few samples): they hold over the runs
+	lfo2Val   float64
 	expr      expression.Expression // the pitch bend; the mod wheel opens the filter
 	waitSamps int
 	rng       uint64
@@ -333,7 +335,7 @@ func (v *Voice) note(mode adsr.ReleaseMode, duration, amplitude float64, message
 		v.ens[1].clear()
 	}
 	v.waitSamps = tick.SampleOffset
-	v.lfoPhase, v.lfo2Phase = 0, 0
+	v.lfoPhase, v.lfo2Phase, v.lfoVal, v.lfo2Val = 0, 0, 0, 0
 	v.filterEnv.TriggerFull(duration*1000, 1, &v.cfg.FilterEnv, mode)
 	v.ampEnv.TriggerFull(duration*1000, amplitude, &v.cfg.AmpEnv, mode)
 }
@@ -384,7 +386,7 @@ func (v *Voice) Synthesize() {
 	lfoOn := lfoInc > 0 && (cfg.LFOCutoff != 0 || cfg.LFODetune != 0 || mods.Uses(modmatrix.LFO1))
 	lfo2On := modded && mods.Uses(modmatrix.LFO2) && cfg.LFO2Rate > 0
 	lfo2Inc := cfg.LFO2Rate / sr
-	lfo, lfo2 := 0.0, 0.0
+	lfo, lfo2 := v.lfoVal, v.lfo2Val
 	center, side := mixLevels(cfg.Mix)
 	// the level of the sum: the saws add up as noise does (they are not in phase), but every so
 	// often they line up: room for that
@@ -424,9 +426,12 @@ func (v *Voice) Synthesize() {
 		}
 		fenv := v.filterEnv.Generate()
 		amp := v.ampEnv.Generate()
-		if lfoOn {
+		if !lfoOn {
+			lfo, v.lfoVal = 0, 0
+		} else {
 			if v.count == 0 {
 				lfo = math.Sin(2 * math.Pi * v.lfoPhase)
+				v.lfoVal = lfo
 			}
 			inc := lfoInc
 			if modded && mods.Targets(dLFORate) {
@@ -435,7 +440,9 @@ func (v *Voice) Synthesize() {
 			v.lfoPhase += inc
 			v.lfoPhase -= math.Floor(v.lfoPhase)
 		}
-		if lfo2On {
+		if !lfo2On {
+			lfo2, v.lfo2Val = 0, 0
+		} else {
 			if v.count == 0 {
 				if cfg.LFO2Shape == 1 {
 					t := v.lfo2Phase + 0.25
@@ -444,6 +451,7 @@ func (v *Voice) Synthesize() {
 				} else {
 					lfo2 = math.Sin(2 * math.Pi * v.lfo2Phase)
 				}
+				v.lfo2Val = lfo2
 			}
 			v.lfo2Phase += lfo2Inc
 			v.lfo2Phase -= math.Floor(v.lfo2Phase)

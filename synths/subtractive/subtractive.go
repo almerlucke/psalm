@@ -512,7 +512,6 @@ func (v *Voice) Synthesize() {
 	outChannels := outSocket.Channels
 	bufferSize := v.Frames()
 	v.syncDriveOversample()
-	keyTrackMult := math.Pow(v.glideFreq/middleC, cfg.KeyTrack)
 	// cutoff, resonance and vowel glide over the buffer, so changing them (for example from an LFO
 	// on the value inputs) doesn't step and click
 	n := float64(bufferSize - v.waitSamps)
@@ -538,18 +537,18 @@ func (v *Voice) Synthesize() {
 	filter2 := cfg.Filter2Mode != Filter2Off
 	svf2Mode := [...]svf.Mode{svf.LowPass, svf.LowPass, svf.BandPass, svf.HighPass, svf.Notch}[cfg.Filter2Mode]
 	unison := max(1, min(cfg.Unison, maxUnison))
-	uniDetune := cfg.UnisonDetune
-	if modded {
-		uniDetune = max(0, uniDetune+mods.Mod(dUnisonDetune))
-	}
 	var uniMul [maxUnison - 1]float64
-	for k := range unison - 1 { // alternately above and below, evenly over the detune
-		off := float64(k/2+1) / float64(unison/2)
-		if k%2 == 1 {
-			off = -off
+	setUnison := func(detune float64) {
+		for k := range unison - 1 { // alternately above and below, evenly over the detune
+			off := float64(k/2+1) / float64(unison/2)
+			if k%2 == 1 {
+				off = -off
+			}
+			uniMul[k] = math.Exp2(off * detune / 2 / 1200)
 		}
-		uniMul[k] = math.Exp2(off * uniDetune / 2 / 1200)
 	}
+	setUnison(cfg.UnisonDetune)
+	uniModded := unison > 1 && modded && mods.Targets(dUnisonDetune) // moved by a source: at every sample, not as it was at the start of the run
 	uniGain := 1 / math.Sqrt(float64(unison))
 	drive := cfg.Drive
 	if drive <= 0.0 {
@@ -605,6 +604,9 @@ func (v *Voice) Synthesize() {
 			mv[modmatrix.LFO1], mv[modmatrix.LFO2] = l1, l2
 			mv[modmatrix.Wheel] = v.expr.Wheel()
 			mods.Eval(sr)
+			if uniModded {
+				setUnison(max(0, cfg.UnisonDetune+mods.Mod(dUnisonDetune)))
+			}
 		}
 
 		// Pitch: glide, LFO vibrato and filter envelope pitch sweep
@@ -705,6 +707,7 @@ func (v *Voice) Synthesize() {
 		v.res += resInc
 		v.vowel += vowelInc
 		if v.formCount == 0 {
+			keyTrackMult := math.Pow(v.glideFreq/middleC, cfg.KeyTrack) // where the glide is now, not at the start of the run
 			mod := cfg.FilterEnvAmount*fenv + cfg.LFO1.Cutoff*l1 + cfg.LFO2.Cutoff*l2 + 2*v.expr.Wheel() + mods.Mod(dCutoff)
 			v.setFilter(v.cutoff*keyTrackMult*math.Exp2(mod), mod, max(0, min(v.res+mods.Mod(dResonance), 1)), v.vowel+mods.Mod(dVowel))
 			if filter2 {
