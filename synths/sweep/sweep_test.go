@@ -3,8 +3,10 @@
 package sweep
 
 import (
+	"fmt"
 	"math"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/almerlucke/psalm"
@@ -121,28 +123,40 @@ func render(s synth, lengths []int) (out []float32, panicked any) {
 	return out, nil
 }
 
+// invalid is the start of what check says of a config that goes out of range (a choice past the last one) the same in every run: not a setting that works. A test bounds how many
+const invalid = "invalid: "
+
+// check plays a synth in whole runs and in the cycle of run lengths, and says what differs ("" when it sounds the same)
+func check(s synth) string {
+	whole, pw := render(s, nil)
+	short, ps := render(s, cycle)
+	if pw != nil && fmt.Sprint(pw) == fmt.Sprint(ps) && strings.Contains(fmt.Sprint(pw), "index out of range") {
+		return fmt.Sprintf("%spanics (%v)", invalid, pw)
+	}
+	if pw != nil || ps != nil {
+		return fmt.Sprintf("panic (whole %v, short %v)", pw, ps)
+	}
+	peak, worst, at := 0.0, 0.0, 0
+	for i := range min(len(whole), len(short)) {
+		x := float64(whole[i])
+		if math.IsNaN(x) || math.IsNaN(float64(short[i])) {
+			return fmt.Sprintf("NaN at %d", i)
+		}
+		peak = max(peak, math.Abs(x))
+		if d := math.Abs(x - float64(short[i])); d > worst {
+			worst, at = d, i
+		}
+	}
+	if worst > 2e-3*max(1, peak) {
+		return fmt.Sprintf("differs by %.3g (peak %.3g), first worst at %d", worst, peak, at)
+	}
+	return ""
+}
+
 func TestEveryPresetDoesNotDependOnTheRuns(t *testing.T) {
 	for _, s := range synths() {
-		whole, pw := render(s, nil)
-		short, ps := render(s, cycle)
-		if pw != nil || ps != nil {
-			t.Errorf("%s: panic (whole %v, short %v)", s.name, pw, ps)
-			continue
-		}
-		peak, worst, at := 0.0, 0.0, 0
-		for i := range min(len(whole), len(short)) {
-			x := float64(whole[i])
-			if math.IsNaN(x) || math.IsNaN(float64(short[i])) {
-				t.Errorf("%s: NaN at %d", s.name, i)
-				break
-			}
-			peak = max(peak, math.Abs(x))
-			if d := math.Abs(x - float64(short[i])); d > worst {
-				worst, at = d, i
-			}
-		}
-		if worst > 2e-3*max(1, peak) {
-			t.Errorf("%s: differs by %.3g (peak %.3g), first worst at %d", s.name, worst, peak, at)
+		if msg := check(s); msg != "" {
+			t.Errorf("%s: %s", s.name, msg)
 		}
 	}
 }

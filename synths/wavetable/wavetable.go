@@ -530,8 +530,9 @@ func (v *Voice) Synthesize() {
 	if modded {
 		mods.Values[modmatrix.Velocity] = v.velocity
 		mods.Values[modmatrix.Random] = v.random
-		mods.Values[modmatrix.Key] = max(-1, min(math.Log2(v.glideFreq/middleC)/5, 1))
 	}
+	keyUsed := mods.Uses(modmatrix.Key)
+	keyFreq := 0.0 // the pitch the Key source was worked out for: it follows the glide, sample by sample
 
 	glideCoef := 1.0
 	if cfg.Glide > 0 {
@@ -577,6 +578,10 @@ func (v *Voice) Synthesize() {
 			mv[modmatrix.FilterEnv], mv[modmatrix.AmpEnv] = fenv, amp
 			mv[modmatrix.LFO1], mv[modmatrix.LFO2] = l1, l2
 			mv[modmatrix.Wheel] = v.expr.Wheel()
+			if keyUsed && v.glideFreq != keyFreq {
+				keyFreq = v.glideFreq
+				mv[modmatrix.Key] = max(-1, min(math.Log2(keyFreq/middleC)/5, 1))
+			}
 			mods.Eval(sr)
 		}
 
