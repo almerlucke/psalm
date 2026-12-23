@@ -136,7 +136,7 @@ func (r *Runtime) RenderPress(code string, seed uint64, held []HeldNote, key int
 		return Piece{Log: logs}, cleanError(err)
 	}
 	f, _ := goja.AssertFunction(wrapper)
-	res, err := r.call(RenderBudget, f, api, r.shared, r.genny)
+	res, err := r.call(renderBudget(), f, api, r.shared, r.genny)
 	if err != nil {
 		return Piece{Log: logs}, err
 	}
@@ -164,7 +164,7 @@ func (r *Runtime) RenderPress(code string, seed uint64, held []HeldNote, key int
 		ps[i] = h.Pitch
 	}
 	_ = arg.Set("chord", r.chordOf(ps)) // what the notes held are, or null (see genny.identify)
-	out, err := r.call(RenderBudget, render, arg)
+	out, err := r.call(renderBudget(), render, arg)
 	if err != nil {
 		return Piece{Log: logs}, err
 	}

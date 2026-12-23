@@ -10,9 +10,9 @@ import (
 
 	"github.com/almerlucke/psalm"
 	"github.com/almerlucke/psalm/blocks/shapechain"
-	"github.com/almerlucke/psalm/modules/controls/panel"
-	"github.com/almerlucke/psalm/modules/controls/panel/patcher"
-	"github.com/almerlucke/psalm/modules/controls/panel/patcher/script"
+	"github.com/almerlucke/psalm/modules/patchbay"
+	"github.com/almerlucke/psalm/modules/patchbay/generators"
+	"github.com/almerlucke/psalm/modules/patchbay/script"
 )
 
 // played keeps the notes a synth gets: their pitch, the sample they start on, how long they are
@@ -40,7 +40,7 @@ func (r *played) ReceiveMessage(m psalm.Message) {
 type rig struct {
 	t   *testing.T
 	p   *psalm.Psalm
-	pt  *patcher.Patcher
+	pt  *patchbay.Bay
 	rec *played
 }
 
@@ -50,9 +50,9 @@ func newRig(t *testing.T) *rig {
 	p := psalm.New(nil)
 	rec := &played{Module: psalm.NewControl()}
 	rec.SetSelf(rec)
-	kinds := append(patcher.Generators(), script.Kind(script.NewRuntime()), patcher.Kind{Name: "rec", Ins: []patcher.Port{{Name: "notes", Type: patcher.Notes}},
-		Make: func(string) (*patcher.Made, error) { return &patcher.Made{Module: rec}, nil }})
-	return &rig{t: t, p: p, pt: patcher.New(p, panel.New(p, "Test"), "Patch", kinds), rec: rec}
+	kinds := append(generators.Generators(), script.Kind(script.NewRuntime()), patchbay.Kind{Name: "rec", Ins: []patchbay.Port{{Name: "notes", Type: patchbay.Notes}},
+		Make: func(string) (*patchbay.Made, error) { return &patchbay.Made{Module: rec}, nil }})
+	return &rig{t: t, p: p, pt: patchbay.New(p, kinds), rec: rec}
 }
 
 func (r *rig) add(kind, preset string) string {
@@ -64,7 +64,7 @@ func (r *rig) add(kind, preset string) string {
 	return id
 }
 
-func (r *rig) connect(c patcher.Cable) {
+func (r *rig) connect(c patchbay.Cable) {
 	r.t.Helper()
 	if _, err := r.pt.Connect(c); err != nil {
 		r.t.Fatal(err)
@@ -108,8 +108,8 @@ function trigger(ev) {
   note(minor.snap(notes.next()), 0.8, 2)
   if (ev.step === 1) note(["C2", 43])
 }`)
-	r.connect(patcher.Cable{From: clock, To: s})
-	r.connect(patcher.Cable{From: s, To: syn, Type: patcher.Notes})
+	r.connect(patchbay.Cable{From: clock, To: s})
+	r.connect(patchbay.Cable{From: s, To: syn, Type: patchbay.Notes})
 	r.run(2)
 	if st := r.status(s); st != "" {
 		t.Fatalf("status %q", st)
@@ -134,8 +134,8 @@ func TestPresets(t *testing.T) {
 		t.Run(preset, func(t *testing.T) {
 			r := newRig(t)
 			clock, s, syn := r.add("clock", ""), r.add("script", preset), r.add("rec", "")
-			r.connect(patcher.Cable{From: clock, To: s})
-			r.connect(patcher.Cable{From: s, To: syn, Type: patcher.Notes})
+			r.connect(patchbay.Cable{From: clock, To: s})
+			r.connect(patchbay.Cable{From: s, To: syn, Type: patchbay.Notes})
 			r.run(1)
 			if st := r.status(s); strings.HasPrefix(st, "error") {
 				t.Fatal(st)
@@ -155,8 +155,8 @@ func TestScriptErrors(t *testing.T) {
 	script.RenderBudget = script.CallBudget
 	r := newRig(t)
 	clock, s, syn := r.add("clock", ""), r.add("script", ""), r.add("rec", "")
-	r.connect(patcher.Cable{From: clock, To: s})
-	r.connect(patcher.Cable{From: s, To: syn, Type: patcher.Notes})
+	r.connect(patchbay.Cable{From: clock, To: s})
+	r.connect(patchbay.Cable{From: s, To: syn, Type: patchbay.Notes})
 
 	r.code(s, "function trigger(ev) {\n  note(48\n}")
 	if err := r.pt.TextError(s, "code"); !strings.HasPrefix(err, "line 3") {
@@ -221,13 +221,13 @@ function trigger(ev) {
 let fired = 0
 function value(v, port) { if (port === "b") log("b", v, "a", input("a"), "count", shared.count, "fired", fired) }
 function trigger() { fired++ }`)
-	r.connect(patcher.Cable{From: clock, To: a})
-	r.connect(patcher.Cable{From: a, Out: 1, To: b, In: 1})             // a → a
-	r.connect(patcher.Cable{From: a, Out: 2, To: b, In: 2})             // b → b
-	r.connect(patcher.Cable{From: a, Out: 3, To: b, In: 0})             // trigger
-	r.connect(patcher.Cable{From: a, Out: 1, To: notes, In: 1})         // a → the pitch of notes
-	r.connect(patcher.Cable{From: a, Out: 3, To: notes, In: 0})         // the trigger of notes
-	r.connect(patcher.Cable{From: notes, To: syn, Type: patcher.Notes}) // notes
+	r.connect(patchbay.Cable{From: clock, To: a})
+	r.connect(patchbay.Cable{From: a, Out: 1, To: b, In: 1})              // a → a
+	r.connect(patchbay.Cable{From: a, Out: 2, To: b, In: 2})              // b → b
+	r.connect(patchbay.Cable{From: a, Out: 3, To: b, In: 0})              // trigger
+	r.connect(patchbay.Cable{From: a, Out: 1, To: notes, In: 1})          // a → the pitch of notes
+	r.connect(patchbay.Cable{From: a, Out: 3, To: notes, In: 0})          // the trigger of notes
+	r.connect(patchbay.Cable{From: notes, To: syn, Type: patchbay.Notes}) // notes
 	r.run(1)
 	st := r.logged()
 	var step, count, fired int
@@ -256,8 +256,8 @@ function trigger(ev) {
   if (ev.step === 1) set({cutoff: 900, chainB: "mult 3 | sin", on: true, steps: ev.step})
   note(48)
 }`)
-	r.connect(patcher.Cable{From: clock, To: s})
-	r.connect(patcher.Cable{From: s, To: syn, Type: patcher.Notes})
+	r.connect(patchbay.Cable{From: clock, To: s})
+	r.connect(patchbay.Cable{From: s, To: syn, Type: patchbay.Notes})
 	r.run(0.4)
 	if st := r.status(s); strings.HasPrefix(st, "error") {
 		t.Fatal(st)
@@ -313,8 +313,8 @@ function trigger(ev) {
   log(JSON.stringify([c.close(50), c.bass(40), c.tones(60, 70), c.contains(62), c.contains(61), g.bass(40), c.voiceLead([57, 60, 64, 67]), c.name, c.root]))
   note(c.close(50), 0.5, 1)
 }`)
-	r.connect(patcher.Cable{From: clock, To: s})
-	r.connect(patcher.Cable{From: s, To: syn, Type: patcher.Notes})
+	r.connect(patchbay.Cable{From: clock, To: s})
+	r.connect(patchbay.Cable{From: s, To: syn, Type: patchbay.Notes})
 	r.run(0.3)
 	// Dm7 from D3 (50): D F A C; its bass at or above 40 is D (50); the tones from 60 to 70: C D F A; D is in
 	// it, C# is not; Bb/D has D in the bass; voice led from A C E G: A C D F
@@ -336,8 +336,8 @@ function trigger(ev) {
 func TestScriptRenderHasNoDeadline(t *testing.T) {
 	r := newRig(t)
 	clock, s, syn := r.add("clock", ""), r.add("script", ""), r.add("rec", "")
-	r.connect(patcher.Cable{From: clock, To: s})
-	r.connect(patcher.Cable{From: s, To: syn, Type: patcher.Notes})
+	r.connect(patchbay.Cable{From: clock, To: s})
+	r.connect(patchbay.Cable{From: s, To: syn, Type: patchbay.Notes})
 	r.code(s, "function trigger(ev) { const t = Date.now(); while (Date.now() - t < 3 * 5) {} note(60) }") // three times the budget
 	r.run(0.3)
 	if st := r.status(s); st != "" {
@@ -355,7 +355,7 @@ func TestScriptOwnClock(t *testing.T) {
 	r.code(s, `
 clock("1/8")
 function trigger(ev) { note(60, 0.8, 1) }`)
-	r.connect(patcher.Cable{From: s, To: syn, Type: patcher.Notes})
+	r.connect(patchbay.Cable{From: s, To: syn, Type: patchbay.Notes})
 	r.run(2.1)
 	// 120 bpm: an eighth is a quarter of a second, 11025 samples
 	if n := len(r.rec.at); n < 8 || n > 9 {
@@ -388,9 +388,9 @@ func TestScriptFireLaterAndRatchet(t *testing.T) {
 clock("1/4")
 function trigger(ev) { note(60, 0.8, 1); if (ev.step % 2 === 0) fire(0.5); else fire(0, 3) }`)
 	r.code(b, `function trigger(ev) { note(72, 0.8, 1) }`)
-	r.connect(patcher.Cable{From: a, Out: 3, To: b, In: 0})
-	r.connect(patcher.Cable{From: a, To: syn, Type: patcher.Notes})
-	r.connect(patcher.Cable{From: b, To: syn, Type: patcher.Notes})
+	r.connect(patchbay.Cable{From: a, Out: 3, To: b, In: 0})
+	r.connect(patchbay.Cable{From: a, To: syn, Type: patchbay.Notes})
+	r.connect(patchbay.Cable{From: b, To: syn, Type: patchbay.Notes})
 	r.run(2.1)
 	var base, extra []int64
 	for i, p := range r.rec.pitches {
@@ -420,7 +420,7 @@ func TestScriptNoteDelay(t *testing.T) {
 	r.code(s, `
 clock("1/4")
 function trigger(ev) { note(60, 0.8, 1); note(72, 0.8, 1, 0.5); note(84, 0.8, 1, -1) }`)
-	r.connect(patcher.Cable{From: s, To: syn, Type: patcher.Notes})
+	r.connect(patchbay.Cable{From: s, To: syn, Type: patchbay.Notes})
 	r.run(2.1)
 	var base, late []int64
 	for i, p := range r.rec.pitches {

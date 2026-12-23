@@ -1,4 +1,4 @@
-// Package script is the Script module of the patcher (modules/controls/panel/patcher): JavaScript
+// Package script is the Script module of the patchbay (modules/patchbay): JavaScript
 // (goja) that makes music in a patch. A script gets a trigger (and values on its inputs), and plays
 // notes, sends values and triggers; it builds generators with genny (genny.sequence, bucket,
 // arpeggio, repeat, and, or, rand, rwalk, from a function or a function*), quantizes with scales,
@@ -27,21 +27,55 @@ import (
 
 // Budgets are how long a script may take: to start (its top level, making its generators) and on
 // every trigger or value
-var (
-	StartBudget = 50 * time.Millisecond
-	CallBudget  = 5 * time.Millisecond
-	// RenderBudget is what a call may take when the patch renders and does not play: there is no deadline, so the budget
-	// only stops a script that never ends (a busy machine or a pause of the garbage collector must not stop one)
-	RenderBudget = 20 * time.Second
+const (
+	defaultStart  = 50 * time.Millisecond
+	defaultCall   = 5 * time.Millisecond
+	defaultRender = 20 * time.Second
 )
 
-// budget is the time a call of a script may take: the budget given when the patch plays, RenderBudget when it renders
+var (
+	StartBudget = defaultStart
+	CallBudget  = defaultCall
+	// RenderBudget is what a call may take when the patch renders and does not play: there is no deadline, so the budget
+	// only stops a script that never ends (a busy machine or a pause of the garbage collector must not stop one)
+	RenderBudget = defaultRender
+)
+
+// LegacyBudgets is set by the package at the old import path (modules/controls/panel/patcher/script), whose budget variables are
+// copies: what a program wrote there counts when the budget here is still the default
+var LegacyBudgets func() (start, call, render time.Duration)
+
+// budgets are the budgets in force: the ones here, or the ones written through the old import path
+func budgets() (start, call, render time.Duration) {
+	start, call, render = StartBudget, CallBudget, RenderBudget
+	if LegacyBudgets != nil {
+		ls, lc, lr := LegacyBudgets()
+		if start == defaultStart {
+			start = ls
+		}
+		if call == defaultCall {
+			call = lc
+		}
+		if render == defaultRender {
+			render = lr
+		}
+	}
+	return
+}
+
+// budget is the time a call of a script may take: the budget given when the patch plays, the render budget when it renders
 func budget(live bool, b time.Duration) time.Duration {
 	if live {
 		return b
 	}
-	return max(b, RenderBudget)
+	_, _, render := budgets()
+	return max(b, render)
 }
+
+// startBudget, callBudget and renderBudget are the budgets in force
+func startBudget() time.Duration  { s, _, _ := budgets(); return s }
+func callBudget() time.Duration   { _, c, _ := budgets(); return c }
+func renderBudget() time.Duration { _, _, r := budgets(); return r }
 
 // Runtime is the JavaScript of a patch: every script in it, each in a scope of its own; a shared
 // object they can all see. It is used on one goroutine (the audio thread), but for Compile
