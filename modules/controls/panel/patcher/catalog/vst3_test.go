@@ -13,6 +13,7 @@ import (
 	"github.com/almerlucke/psalm"
 	"github.com/almerlucke/psalm/modules/controls/panel"
 	"github.com/almerlucke/psalm/modules/controls/panel/patcher"
+	pk "github.com/almerlucke/psalm/modules/patchbay/kinds"
 )
 
 // testVST3 compiles the test plugins of modules/vst3 into a bundle in a directory
@@ -40,7 +41,7 @@ func testVST3(t *testing.T) string {
 func TestVST3Kinds(t *testing.T) {
 	dir := testVST3(t)
 	byName := map[string]patcher.Kind{}
-	for _, k := range vst3Kinds(dir) {
+	for _, k := range pk.VST3(dir) {
 		byName[k.Name] = k
 	}
 	synth, fx := byName["vst3"], byName["vst3 fx"]
@@ -78,7 +79,7 @@ func TestVST3StateInPatch(t *testing.T) {
 	defer psalm.PopConfig()
 	newPatcher := func(keep string) (*patcher.Patcher, *psalm.Psalm) {
 		p := psalm.New(nil)
-		pt := patcher.New(p, panel.New(p, "Test"), "Patch", vst3Kinds(dir), patcher.Keep(keep))
+		pt := patcher.New(p, panel.New(p, "Test"), "Patch", pk.VST3(dir), patcher.Keep(keep))
 		p.Out(pt.Out())
 		return pt, p
 	}
@@ -142,7 +143,7 @@ func TestVST3RealPlugins(t *testing.T) {
 		t.Skip("VST3_TEST_DIR is not set")
 	}
 	byName := map[string]patcher.Kind{}
-	for _, k := range vst3Kinds(dir) {
+	for _, k := range pk.VST3(dir) {
 		byName[k.Name] = k
 	}
 	synth, err := byName["vst3"].Make("Surge XT")

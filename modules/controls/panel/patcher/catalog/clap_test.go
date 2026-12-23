@@ -15,6 +15,7 @@ import (
 	"github.com/almerlucke/psalm/modules/clap"
 	"github.com/almerlucke/psalm/modules/controls/panel"
 	"github.com/almerlucke/psalm/modules/controls/panel/patcher"
+	pk "github.com/almerlucke/psalm/modules/patchbay/kinds"
 )
 
 // the kinds of the plugins in a directory: an instrument that plays the notes it is sent, an effect, their settings described, and the plugin let go again
@@ -29,7 +30,7 @@ func TestClapKinds(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	byName := map[string]patcher.Kind{}
-	for _, k := range clapKinds(dir) {
+	for _, k := range pk.Clap(dir) {
 		byName[k.Name] = k
 	}
 	synth, fx := byName["clap"], byName["clap fx"]
@@ -85,7 +86,7 @@ func TestClapRealPlugins(t *testing.T) {
 		t.Skip("CLAP_TEST_DIR is not set")
 	}
 	byName := map[string]patcher.Kind{}
-	for _, k := range clapKinds(dir) {
+	for _, k := range pk.Clap(dir) {
 		byName[k.Name] = k
 	}
 	synth, err := byName["clap"].Make("Surge XT")
@@ -155,7 +156,7 @@ func TestClapStateInPatch(t *testing.T) {
 	defer psalm.PopConfig()
 	newPatcher := func(keep string) (*patcher.Patcher, *psalm.Psalm) {
 		p := psalm.New(nil)
-		pt := patcher.New(p, panel.New(p, "Test"), "Patch", clapKinds(dir), patcher.Keep(keep))
+		pt := patcher.New(p, panel.New(p, "Test"), "Patch", pk.Clap(dir), patcher.Keep(keep))
 		p.Out(pt.Out())
 		return pt, p
 	}
@@ -243,7 +244,7 @@ func TestClapWindow(t *testing.T) {
 	psalm.PushConfig(psalm.Config{BPM: 100, PPQ: 240, SampleRate: 44100, BufferSize: 256})
 	defer psalm.PopConfig()
 	byName := map[string]patcher.Kind{}
-	for _, k := range clapKinds(dir) {
+	for _, k := range pk.Clap(dir) {
 		byName[k.Name] = k
 	}
 	made, err := byName["clap"].Make("OB-Xf")
