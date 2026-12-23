@@ -125,6 +125,40 @@ func (t *Transport) SetJump(at JumpAt) *Transport {
 	return t
 }
 
+// State returns what a view of the transport shows: the index of the section playing and of the one
+// queued (-1 for none), how far the one playing is (0-1), and which sections are on
+func (t *Transport) State() TransportState {
+	st := TransportState{Playing: int(t.playing.Load()), Queued: int(t.queued.Load()), Enabled: make([]bool, len(t.off))}
+	if st.Playing >= 0 {
+		_, st.Progress = t.Playing()
+	}
+	for i := range t.off {
+		st.Enabled[i] = !t.off[i].Load()
+	}
+	return st
+}
+
+// TransportState is what State returns
+type TransportState struct {
+	Playing, Queued int
+	Progress        float64
+	Enabled         []bool
+}
+
+// QueueAt asks for the section with this index to play next, like Queue (from any goroutine); -1 takes the request back, an index the form doesn't have is ignored
+func (t *Transport) QueueAt(i int) {
+	if i >= -1 && i < len(t.off) { // -1 takes the request back
+		t.queued.Store(int32(i))
+	}
+}
+
+// EnableAt switches the section with this index on or off, like SetEnabled; an index the form doesn't have is ignored
+func (t *Transport) EnableAt(i int, on bool) {
+	if i >= 0 && i < len(t.off) {
+		t.off[i].Store(!on)
+	}
+}
+
 // Jump returns when a queued section starts
 func (t *Transport) Jump() JumpAt { return JumpAt(t.jumpAt.Load()) }
 

@@ -451,7 +451,7 @@ tr.SetEnabled("Bridge", false) // switched off: skipped, until it is on again (o
 tr.Queue("Chorus")             // play the chorus next; Queue("") takes it back
 tr.SetRepeat(true)             // the section playing again and again
 tr.SetJump(arrange.AtBar)      // a queued section starts at the next bar, not at the end of the section
-tr.Controls(ctl, "Song")       // all of it on a panel
+arrangeui.Transport(ctl, tr, "Song") // all of it on a panel (package arrange/ui)
 ```
 
 A queued section starts from its first bar, on a bar line, so the song stays in time; going back
@@ -465,13 +465,13 @@ plays the song without them). All of it can be called from any goroutine.
 song plays, like the channels of a mixer but in time: a part that is off starts no new notes (what
 sounds rings out) and keeps its place, so it comes back on the beat; it stays off through the
 sections until it is switched on. `form.Parts()` lists them, `form.SetPartEnabled("bass", false)`,
-`PartEnabled`, `PartPlaying` (it has notes in the section playing). `form.PartControls(ctl, name)`
+`PartEnabled`, `PartPlaying` (it has notes in the section playing). `arrangeui.Parts(ctl, form, name)`
 puts them on a panel: a tile per part, tap it to switch the part (the parts playing in the section
 light up, a part that is off says so); which parts are on is kept in presets. A playlist shows the
 parts of the song playing: `list.PartControls(ctl, name)`. (`score.Sequencer.SetEnabled` and
 `Streamer.SetEnabled` do it for one part.)
 
-`tr.Controls(ctl, name)` adds a cue list to a panel (a tile per section: tap to play it next, the
+`arrangeui.Transport(ctl, tr, name)` adds a cue list to a panel (a tile per section: tap to play it next, the
 dot turns it on or off, the section playing shows how far it is), a Repeat switch (`"<name>
 repeat"`) and a Jump at choice (`"<name> jump"`). They are kept in presets. Every tile is a button
 named `"<name>/<section>"` that a MIDI pad can play (MIDI learn on the page, or `BindNote`).
@@ -530,7 +530,7 @@ playing and one asked for next (a `panel.Cuer`: `CueNames`, `CueState`, `QueueCu
 Tap a tile to ask for it next, tap its dot to turn it on or off. Which cues are on is in snapshots
 (as `name/cue`, 1 or 0). Every tile is a button too, named `"<list>/<cue>"`: tap a tile in MIDI
 learn mode and hit a pad, or `ctl.Param("Song/Chorus").BindNote(0, 36)` (`cues.Tile(i)` is the
-same button). The song transport of `arrange` is one (`Transport.Controls`). With
+same button). The song transport of `arrange` is one (`arrangeui.Transport`). With
 `panel.CueSlots(n)` the cues can change while it plays (the sections of the song a playlist plays):
 the page redraws the tiles when they change, the buttons are named by position (`"Sections/1"` to
 `"Sections/<n>"`) and which cues are on is not in snapshots. With `panel.CueToggles()` the cues

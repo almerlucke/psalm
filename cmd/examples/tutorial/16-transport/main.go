@@ -10,14 +10,14 @@
 //	tr.SetRepeat(true)               play the section playing again and again
 //	tr.SetJump(arrange.AtBar)        a queued section starts at the next bar (instead of when the
 //	                                 section playing ends)
-//	tr.Controls(ctl, "Song")         all of it on the panel (step 14)
+//	arrangeui.Transport(ctl, tr, "Song")         all of it on the panel (step 14)
 //
 // The parts of the song can be switched off and on while it plays, the way a mixer's channels are
 // muted, but in time: a part that is off starts no new notes (what sounds rings out), and keeps its
 // place, so it comes back on the beat. It stays off until it is switched on again.
 //
 //	form.SetPartEnabled("bass", false)
-//	form.PartControls(ctl, "Parts")  a tile per part: tap to switch it; the ones playing in this section light up
+//	arrangeui.Parts(ctl, form, "Parts")  a tile per part: tap to switch it; the ones playing in this section light up
 //
 // On the page a tile per section: tap one to play it next (tap it again to take that back), tap its
 // dot to turn it on or off. The section playing shows how far it is, the one queued blinks. Repeat
@@ -50,6 +50,7 @@ import (
 	"github.com/almerlucke/psalm/cmd/examples/tutorial/tutorial"
 	"github.com/almerlucke/psalm/midi"
 	"github.com/almerlucke/psalm/modules/controls/arrange"
+	arrangeui "github.com/almerlucke/psalm/modules/controls/arrange/ui"
 	"github.com/almerlucke/psalm/modules/controls/keyboard"
 	"github.com/almerlucke/psalm/modules/controls/panel"
 	"github.com/almerlucke/psalm/modules/controls/score"
@@ -167,14 +168,14 @@ func main() {
 
 	ctl := panel.New(p, "Transport")
 	ctl.Section("Song")
-	tr.Controls(ctl, "Song")
+	arrangeui.Transport(ctl, tr, "Song")
 	ctl.Button("Again", func() { // the song from its first section that is on, at the jump of Jump at
 		if order := tr.Order(); len(order) > 0 {
 			tr.Queue(order[0].Name)
 		}
 	})
 	ctl.Section("Parts")
-	form.PartControls(ctl, "Parts")
+	arrangeui.Parts(ctl, form, "Parts")
 	ctl.Section("Mix")
 	ctl.Fader("Volume", -40, 6, panel.Linear, panel.Message(mix.Master(), "volume"), panel.Default(0), panel.Unit("dB"), panel.Smooth(0.03))
 	ctl.Meter("Master", mix.Master())

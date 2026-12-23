@@ -69,7 +69,7 @@ from a MIDI controller (MIDI learn), with presets (`Save`, `Load`).
 played on the patch's clock; every step has a velocity, chance, roll, nudge, pitch and condition.
 
 **The transport** (`form.Transport()`): the song clock of a form, deciding which section comes next:
-sections switched on and off, queued, repeated, live from code or from the panel (`tr.Controls`).
+sections switched on and off, queued, repeated, live from code or from the panel (`arrangeui.Transport`, package `arrange/ui`).
 
 **The playlist** (`modules/playlist`): songs one after the other, every song built in a patch of
 its own (`playlist.Song`, a `Build` function returning what to hear and how long it plays).

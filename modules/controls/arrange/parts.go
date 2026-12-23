@@ -1,10 +1,6 @@
 package arrange
 
-import (
-	"fmt"
-
-	"github.com/almerlucke/psalm/modules/controls/panel"
-)
+import "fmt"
 
 // part is a part of the form, written (Part) or a stream (Stream), that can be switched on and off
 // while the song plays
@@ -62,49 +58,27 @@ func (f *Form) PartEnabled(name string) bool { return f.part(name).enabled() }
 // PartPlaying tells whether a part plays in the section playing (it has notes there, or a stream)
 func (f *Form) PartPlaying(name string) bool { return f.part(name).active() }
 
-// PartControls puts the parts on a panel: a tile per part, tap it to switch the part off or on; the
-// parts that play in the section playing light up. Which parts are on is kept in presets. Every tile
-// is a button too, "<name>/<part>", for a pad of a MIDI controller
-func (f *Form) PartControls(ctl *panel.Panel, name string) *Form {
-	ctl.Cues(name, PartCues(func() *Form { return f }), panel.CueToggles())
-	return f
+// PartState is a part of the form as a view shows it: whether it is on, and whether it plays in
+// the section playing
+type PartState struct {
+	Name    string
+	Enabled bool
+	Active  bool
 }
 
-// PartCues shows the parts of a form as a cue list of toggles (panel.Cuer); form gives the form, nil
-// for none (a playlist gives the form of the song playing)
-func PartCues(form func() *Form) panel.Cuer { return partCuer{form} }
-
-// partCuer is the parts of a form as a cue list: every cue on or off, the ones playing active
-type partCuer struct{ form func() *Form }
-
-func (c partCuer) parts() []*part {
-	if f := c.form(); f != nil {
-		return f.partList()
+// PartStates returns the state of every part, in the order they were added
+func (f *Form) PartStates() []PartState {
+	var out []PartState
+	for _, p := range f.partList() {
+		out = append(out, PartState{Name: p.name, Enabled: p.enabled(), Active: p.active()})
 	}
-	return nil
+	return out
 }
 
-func (c partCuer) CueNames() []string {
-	var names []string
-	for _, p := range c.parts() {
-		names = append(names, p.name)
-	}
-	return names
-}
-
-func (c partCuer) CueState() panel.CueState {
-	st := panel.CueState{Playing: -1, Queued: -1}
-	for _, p := range c.parts() {
-		st.Enabled = append(st.Enabled, p.enabled())
-		st.Active = append(st.Active, p.active())
-	}
-	return st
-}
-
-func (c partCuer) QueueCue(int) {} // parts are switched, not asked for
-
-func (c partCuer) EnableCue(i int, on bool) {
-	if ps := c.parts(); i >= 0 && i < len(ps) {
+// EnablePartAt switches the part with this index on or off, like SetPartEnabled; an index the form
+// doesn't have is ignored
+func (f *Form) EnablePartAt(i int, on bool) {
+	if ps := f.partList(); i >= 0 && i < len(ps) {
 		ps[i].enable(on)
 	}
 }

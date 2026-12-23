@@ -1,33 +1,24 @@
-package patcher
+package generators
 
 import (
 	"fmt"
 	"strings"
-	"sync"
 
 	"github.com/almerlucke/psalm"
-	"github.com/almerlucke/psalm/modules/controls/panel"
 	"github.com/almerlucke/psalm/modules/controls/panel/chordmodel"
+	"github.com/almerlucke/psalm/modules/patchbay"
 )
-
-// patchers are the patches by the environment of their modules, for a module to find the patch it is in (to write into another of its modules)
-var patchers sync.Map // *psalm.Env -> *Patcher
 
 // ChordModelKind is the chord model: a matrix of how likely each chord is to follow another, a progression drawn from it, and a button that writes it into the harmony of
 // the patch; it plays the progression through the synths its notes output is cabled to
-func ChordModelKind() Kind {
-	return Kind{Name: "chordmodel", Group: "Song", Outs: []Port{{Name: "notes", Type: Notes}},
-		Make: func(string) (*Made, error) {
+func ChordModelKind() patchbay.Kind {
+	return patchbay.Kind{Name: "chordmodel", Group: "Song", Outs: []patchbay.Port{{Name: "notes", Type: patchbay.Notes}},
+		Make: func(string) (*patchbay.Made, error) {
 			m := newChordModel()
-			return &Made{Module: m,
+			return &patchbay.Made{Module: m,
 				State:    func() (string, error) { return m.StateText(), nil },
 				SetState: m.SetStateText,
-				Notes:    func(targets []psalm.Receiver) { m.SetTargets(targets...) },
-				Edit: func(page *panel.Panel, name, _ string) Settings {
-					page.Section("Chords")
-					chordmodel.Add(page, name, m)
-					return noSettings{}
-				}}, nil
+				Notes:    func(targets []psalm.Receiver) { m.SetTargets(targets...) }}, nil
 		}}
 }
 
@@ -58,36 +49,30 @@ func newChordModel() *chordmodel.Module {
 	return m
 }
 
-// noSettings is the settings of a module that keeps its sound as a state
-type noSettings struct{}
+// NoSettings is the settings of a module that keeps its sound as a state
+type NoSettings struct{}
 
-func (noSettings) Values() map[string]float64 { return map[string]float64{} }
-func (noSettings) Apply(map[string]float64)   {}
+// Values returns none
+func (NoSettings) Values() map[string]float64 { return map[string]float64{} }
+
+// Apply takes none
+func (NoSettings) Apply(map[string]float64) {}
 
 // bakeChords writes chords into the harmony of the patch: the line of a section (the others keep theirs), or what is not a section's line
 func bakeChords(env *psalm.Env, section, chords string) error {
-	v, ok := patchers.Load(env)
+	pt, ok := patchbay.Of(env)
 	if !ok {
 		return fmt.Errorf("this module is not in a patch")
 	}
-	pt := v.(*Patcher)
-	pt.mu.Lock()
+	nodes, _ := pt.View()
 	id, text := "", ""
-	for _, n := range pt.nodes { // a harmony of its own first, else the chords of the song
-		if _, has := n.texts["chords"]; has && n.Kind == "harmony" {
-			id, text = n.ID, n.texts["chords"]
-			break
-		}
-	}
-	if id == "" {
-		for _, n := range pt.nodes {
-			if _, has := n.texts["chords"]; has && n.Kind == "song" {
-				id, text = n.ID, n.texts["chords"]
-				break
+	for _, kind := range []string{"harmony", "song"} { // a harmony of its own first, else the chords of the song
+		for _, n := range nodes {
+			if t, has := n.Texts["chords"]; has && n.Kind == kind && id == "" {
+				id, text = n.ID, t
 			}
 		}
 	}
-	pt.mu.Unlock()
 	if id == "" {
 		return fmt.Errorf("the patch has no song or harmony to write the chords to: add one")
 	}

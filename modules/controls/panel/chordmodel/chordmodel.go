@@ -1,11 +1,10 @@
 // Package chordmodel is the editor of a Markov model of chord progressions (tools/chordmodel) and the module that holds it: a matrix of how likely each chord is to follow
 // another, to drag with the mouse; a progression drawn from it, a bar or two a chord, whose chords can be locked while the others are drawn again, set by hand, or heard
 // (it plays them through the synths it is cabled to); and a button that writes the progression into the harmony of the patch. The editor is a plugin of the panel
-// (modules/controls/panel).
+// (modules/controls/panel), in the subpackage page.
 package chordmodel
 
 import (
-	_ "embed"
 	"encoding/json"
 	"math"
 	"math/rand/v2"
@@ -15,22 +14,9 @@ import (
 	"sync/atomic"
 
 	"github.com/almerlucke/psalm"
-	"github.com/almerlucke/psalm/modules/controls/panel"
 	cm "github.com/almerlucke/psalm/tools/chordmodel"
 	"github.com/almerlucke/psalm/tools/harmony"
 )
-
-//go:embed chordmodel.js
-var script string
-
-//go:embed chordmodel.css
-var styles string
-
-// Plugin is the plugin (Add uses it)
-var Plugin = panel.Plugin{Name: "chordmodel", JS: script, CSS: styles}
-
-// Kind is the kind of its controls
-const Kind panel.Kind = "chordmodel"
 
 // Keys and Scales are the keys the chords are put in, and the scales the numerals are read in
 var (
@@ -411,13 +397,11 @@ func (m *Module) view() view {
 	return v
 }
 
-// Add adds the editor of a model to a panel (and the plugin to its page)
-func Add(ctl *panel.Panel, name string, m *Module) *panel.Param {
-	ctl.Use(Plugin)
-	return ctl.Custom(Kind, name, nil, panel.NoDefault(),
-		panel.Live(func() any { return m.view() }),
-		panel.OnMessage(func(raw json.RawMessage) { m.message(raw) }))
-}
+// View is what the editor of the model shows (the editor in chordmodel/page puts it on a panel)
+func (m *Module) View() any { return m.view() }
+
+// Message is what the editor sends: an edit of the model or the progression, a new progression, a preset, teaching, writing to the harmony
+func (m *Module) Message(raw json.RawMessage) { m.message(raw) }
 
 // message is what the page asks: an edit of the model or the progression, a new progression, a preset, teaching, writing to the harmony
 func (m *Module) message(raw json.RawMessage) {

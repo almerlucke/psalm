@@ -355,7 +355,7 @@ func LooperKind() Kind {
 		Make: func(string) (*Made, error) {
 			l := NewLooper()
 			return &Made{Module: l, Describe: func(string) params.Set { return l.Describe() },
-				Edit:  func(page *panel.Panel, name, _ string) Settings { return l.edit(page, name, l.Describe()) },
+				Front: Page{Edit: func(page *panel.Panel, name, _ string) Settings { return l.edit(page, name, l.Describe()) }},
 				Notes: l.SetTargets, Late: l.late,
 				Attach: func(j *Journal, name string) { l.OnEvent(func(s string) { j.Add(name, s) }) }}, nil
 		}}

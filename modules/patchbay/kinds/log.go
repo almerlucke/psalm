@@ -1,4 +1,4 @@
-package patcher
+package kinds
 
 import (
 	"fmt"
@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/almerlucke/psalm"
+	"github.com/almerlucke/psalm/modules/patchbay"
 )
 
 // logLines is how many lines a log module keeps
@@ -39,7 +40,7 @@ func (l *Log) SetLabel(label string) {
 func (l *Log) Receive(v any, index int) {
 	var text string
 	switch x := v.(type) {
-	case Event:
+	case patchbay.Event:
 		text = fmt.Sprintf("trigger step %d", x.Step)
 	case []float64:
 		parts := make([]string, len(x))
@@ -85,14 +86,14 @@ func (l *Log) Clear() {
 }
 
 // LogKind is the log module: a value and a trigger in, the same out, and what came in shown
-func LogKind() Kind {
-	return Kind{Name: "log", Group: "Tools",
-		Ins:  []Port{{Name: "value", Type: Value}, {Name: "trigger", Type: Trigger, Index: 1}},
-		Outs: []Port{{Name: "value", Type: Value}, {Name: "trigger", Type: Trigger, Index: 1}},
-		Make: func(string) (*Made, error) {
+func LogKind() patchbay.Kind {
+	return patchbay.Kind{Name: "log", Group: "Tools",
+		Ins:  []patchbay.Port{{Name: "value", Type: patchbay.Value}, {Name: "trigger", Type: patchbay.Trigger, Index: 1}},
+		Outs: []patchbay.Port{{Name: "value", Type: patchbay.Value}, {Name: "trigger", Type: patchbay.Trigger, Index: 1}},
+		Make: func(string) (*patchbay.Made, error) {
 			l := NewLog()
-			return &Made{Module: l, Log: l.Status,
-				Texts: []Text{{Key: "label", Label: "label (starts every line)", Value: "", Help: LogHelp}},
+			return &patchbay.Made{Module: l, Log: l.Status,
+				Texts: []patchbay.Text{{Key: "label", Label: "label (starts every line)", Value: "", Help: LogHelp}},
 				SetText: func(_, v string) error {
 					l.SetLabel(v)
 					return nil

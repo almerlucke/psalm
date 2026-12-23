@@ -1,7 +1,7 @@
 package script
 
 import (
-	"github.com/almerlucke/psalm/modules/controls/panel/patcher"
+	"github.com/almerlucke/psalm/modules/patchbay"
 )
 
 // Presets are scripts to start from
@@ -104,19 +104,19 @@ func Code(preset string) string {
 }
 
 // Kind is the kind of script modules of a patch: all of them in rt
-func Kind(rt *Runtime) patcher.Kind {
-	return patcher.Kind{Name: "script", Group: "Generators", Presets: Presets,
-		Ins: []patcher.Port{{Name: "trigger", Type: patcher.Trigger}, {Name: "a", Type: patcher.Value, Index: 1}, {Name: "b", Type: patcher.Value, Index: 2}},
-		Outs: []patcher.Port{{Name: "notes", Type: patcher.Notes}, {Name: "a", Type: patcher.Value}, {Name: "b", Type: patcher.Value, Index: 1},
-			{Name: "trigger", Type: patcher.Trigger, Index: 2}, {Name: "mod", Type: patcher.Mod}},
-		Make: func(preset string) (*patcher.Made, error) {
+func Kind(rt *Runtime) patchbay.Kind {
+	return patchbay.Kind{Name: "script", Group: "Generators", Presets: Presets,
+		Ins: []patchbay.Port{{Name: "trigger", Type: patchbay.Trigger}, {Name: "a", Type: patchbay.Value, Index: 1}, {Name: "b", Type: patchbay.Value, Index: 2}},
+		Outs: []patchbay.Port{{Name: "notes", Type: patchbay.Notes}, {Name: "a", Type: patchbay.Value}, {Name: "b", Type: patchbay.Value, Index: 1},
+			{Name: "trigger", Type: patchbay.Trigger, Index: 2}, {Name: "mod", Type: patchbay.Mod}},
+		Make: func(preset string) (*patchbay.Made, error) {
 			s := New(rt)
 			code := Code(preset)
 			if err := s.SetCode(code); err != nil {
 				return nil, err
 			}
-			return &patcher.Made{Module: s,
-				Texts:   []patcher.Text{{Key: "code", Label: "script", Value: code, Lines: 12, Help: Help}},
+			return &patchbay.Made{Module: s,
+				Texts:   []patchbay.Text{{Key: "code", Label: "script", Value: code, Lines: 12, Help: Help}},
 				SetText: func(_, v string) error { return s.SetCode(v) },
 				Notes:   s.SetTargets, Late: s.late, Status: s.Status, Attach: s.Attach,
 				Mod: func(int) func() float64 { return s.Mod }}, nil

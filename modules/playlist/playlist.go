@@ -16,6 +16,7 @@ import (
 	"github.com/almerlucke/psalm"
 	"github.com/almerlucke/psalm/blocks/filters/biquad"
 	"github.com/almerlucke/psalm/modules/controls/arrange"
+	arrangeui "github.com/almerlucke/psalm/modules/controls/arrange/ui"
 	"github.com/almerlucke/psalm/modules/controls/panel"
 )
 
@@ -969,7 +970,7 @@ func (pl *Playlist) SetSectionJump(at arrange.JumpAt) *Playlist {
 // buttons are named by position ("<name>/1", ...) for MIDI pads. A song played again is built again:
 // its parts start on, as written
 func (pl *Playlist) PartControls(ctl *panel.Panel, name string) *Playlist {
-	ctl.Cues(name, arrange.PartCues(func() *arrange.Form {
+	ctl.Cues(name, arrangeui.PartCues(func() *arrange.Form {
 		if tr := pl.sections.Load(); tr != nil {
 			return tr.Form()
 		}

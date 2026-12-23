@@ -1,4 +1,4 @@
-package patcher
+package patchbay
 
 import (
 	"strings"

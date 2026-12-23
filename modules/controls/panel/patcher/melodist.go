@@ -14,6 +14,7 @@ import (
 	"github.com/almerlucke/psalm/modules/controls/panel"
 	"github.com/almerlucke/psalm/modules/controls/panel/melodyui"
 	"github.com/almerlucke/psalm/modules/controls/panel/noteroll"
+	"github.com/almerlucke/psalm/modules/patchbay"
 	"github.com/almerlucke/psalm/params"
 	"github.com/almerlucke/psalm/tools/harmony"
 	"github.com/almerlucke/psalm/tools/melody"
@@ -434,20 +435,18 @@ func (m *Melodist) Keep() error {
 	if len(notes) == 0 {
 		return fmt.Errorf("nothing has played yet")
 	}
-	v, ok := patchers.Load(m.Env())
+	pt, ok := patchbay.Of(m.Env())
 	if !ok {
 		return fmt.Errorf("this module is not in a patch")
 	}
-	pt := v.(*Patcher)
-	pt.mu.Lock()
+	nodes, _ := pt.View()
 	var roll *noteroll.Roll
-	for _, n := range pt.nodes {
-		if r, ok := n.made.Module.(*noteroll.Roll); ok {
+	for _, n := range nodes {
+		if r, ok := n.Made.Module.(*noteroll.Roll); ok {
 			roll = r
 			break
 		}
 	}
-	pt.mu.Unlock()
 	if roll == nil {
 		return fmt.Errorf("the patch has no note editor to keep the melody in: add one")
 	}
@@ -472,11 +471,11 @@ func melodistKind() Kind {
 			return &Made{Module: m, Describe: func(string) params.Set { return m.Describe() },
 				State:    func() (string, error) { return m.StateText(), nil },
 				SetState: m.SetStateText,
-				Edit: func(page *panel.Panel, name, _ string) Settings {
+				Front: Page{Edit: func(page *panel.Panel, name, _ string) Settings {
 					page.Section("Melody")
 					melodyui.Add(page, name, m)
 					return m
-				},
+				}},
 				Notes:  m.SetTargets,
 				Status: m.Status,
 				Close: func() {

@@ -1,16 +1,15 @@
 // Package noteroll is a note editor, a piano roll to draw notes on, and the module that plays
 // them: a loop of notes of a length in beats that plays with the tempo of the patch and sends its
 // notes to the synths it is given (psalm.Receiver, as a keyboard does). The roll is a plugin of
-// the panel (modules/controls/panel): click to put a note, drag its end to make it longer, drag it
+// the panel (modules/controls/panel/noteroll/page; the roll itself needs no panel): click to put a note, drag its end to make it longer, drag it
 // to move it, right click (or Delete) to take it away.
 //
 //	roll := noteroll.New(p)
 //	roll.SetTargets(synth)
-//	noteroll.Add(ctl, "Notes", roll)
+//	page.Add(ctl, "Notes", roll) // noteroll/page
 package noteroll
 
 import (
-	_ "embed"
 	"encoding/json"
 	"maps"
 	"math"
@@ -20,23 +19,10 @@ import (
 	"sync/atomic"
 
 	"github.com/almerlucke/psalm"
-	"github.com/almerlucke/psalm/modules/controls/panel"
 	"github.com/almerlucke/psalm/tools/harmony"
 	"github.com/almerlucke/psalm/tools/melody"
 	"github.com/almerlucke/psalm/tools/rhythm"
 )
-
-//go:embed noteroll.js
-var script string
-
-//go:embed noteroll.css
-var styles string
-
-// Plugin is the plugin (Add uses it)
-var Plugin = panel.Plugin{Name: "noteroll", JS: script, CSS: styles}
-
-// Kind is the kind of its controls
-const Kind panel.Kind = "noteroll"
 
 // MaxBeats is the longest a loop can be
 const MaxBeats = 64
@@ -634,90 +620,88 @@ func (r *Roll) SetStateText(text string) error {
 	return nil
 }
 
-// Add adds the editor of a roll to a panel (and the plugin to its page)
-func Add(ctl *panel.Panel, name string, roll *Roll) *panel.Param {
-	ctl.Use(Plugin)
-	return ctl.Custom(Kind, name, nil, panel.NoDefault(),
-		panel.Live(func() any { return roll.state() }),
-		panel.OnMessage(func(raw json.RawMessage) {
-			var m struct {
-				Set *struct {
-					Clip   *string      `json:"clip"`
-					Notes  [][4]float64 `json:"notes"`
-					Length float64      `json:"length"`
-				} `json:"set"`
-				View *string `json:"view"`
-				Copy *struct {
-					From string   `json:"from"`
-					To   []string `json:"to"`
-				} `json:"copy"`
-				Drop *string `json:"drop"`
-				Play *struct {
-					Key int     `json:"key"`
-					Vel float64 `json:"vel"`
-				} `json:"play"`
-				Gen *struct {
-					ID     int       `json:"id"`
-					From   float64   `json:"from"`
-					To     float64   `json:"to"`
-					Count  int       `json:"count"`
-					Seed   uint64    `json:"seed"`
-					Params GenParams `json:"params"`
-				} `json:"gen"`
-				Counter *struct {
-					ID     int          `json:"id"`
-					From   float64      `json:"from"`
-					To     float64      `json:"to"`
-					Notes  [][4]float64 `json:"notes"`
-					Every  float64      `json:"every"`
-					Motion float64      `json:"motion"`
-					Params GenParams    `json:"params"`
-				} `json:"counter"`
-				GenAll *struct {
-					Seed   uint64    `json:"seed"`
-					Params GenParams `json:"params"`
-				} `json:"genall"`
-				Preview *struct {
-					Notes  [][4]float64 `json:"notes"`
-					Length float64      `json:"length"`
-				} `json:"preview"`
-			}
-			if json.Unmarshal(raw, &m) != nil {
-				return
-			}
-			switch {
-			case m.View != nil:
-				roll.view.Store(m.View)
-			case m.Copy != nil:
-				roll.CopyClip(m.Copy.From, m.Copy.To...)
-			case m.Drop != nil:
-				roll.DropClip(*m.Drop)
-			case m.Play != nil:
-				roll.Audition(m.Play.Key, m.Play.Vel, 0.5)
-			case m.Gen != nil:
-				roll.Generate(m.Gen.ID, m.Gen.From, m.Gen.To, m.Gen.Count, m.Gen.Seed, m.Gen.Params)
-			case m.Counter != nil:
-				roll.Counter(m.Counter.ID, m.Counter.From, m.Counter.To, m.Counter.Notes, m.Counter.Every, m.Counter.Motion, m.Counter.Params)
-			case m.GenAll != nil:
-				roll.GenerateSections(m.GenAll.Seed, m.GenAll.Params)
-			case m.Preview != nil:
-				notes := make([]Note, 0, len(m.Preview.Notes))
-				for _, n := range m.Preview.Notes {
-					notes = append(notes, Note{Start: n[0], Length: n[1], Key: int(math.Round(n[2])), Velocity: n[3]})
-				}
-				roll.Preview(notes, m.Preview.Length)
-			case m.Set != nil:
-				notes := make([]Note, 0, len(m.Set.Notes))
-				for _, n := range m.Set.Notes {
-					notes = append(notes, Note{Start: n[0], Length: n[1], Key: int(math.Round(n[2])), Velocity: n[3]})
-				}
-				name := *roll.view.Load()
-				if m.Set.Clip != nil {
-					name = *m.Set.Clip
-				}
-				roll.SetClip(name, notes, m.Set.Length)
-			}
-		}))
+// View is what the editor of the roll shows (the editor in noteroll/page puts it on a panel)
+func (r *Roll) View() any { return r.state() }
+
+// Message handles what the editor of the roll sends: an edit of a clip, a copy, a generator, a note to hear
+func (r *Roll) Message(raw json.RawMessage) {
+	var m struct {
+		Set *struct {
+			Clip   *string      `json:"clip"`
+			Notes  [][4]float64 `json:"notes"`
+			Length float64      `json:"length"`
+		} `json:"set"`
+		View *string `json:"view"`
+		Copy *struct {
+			From string   `json:"from"`
+			To   []string `json:"to"`
+		} `json:"copy"`
+		Drop *string `json:"drop"`
+		Play *struct {
+			Key int     `json:"key"`
+			Vel float64 `json:"vel"`
+		} `json:"play"`
+		Gen *struct {
+			ID     int       `json:"id"`
+			From   float64   `json:"from"`
+			To     float64   `json:"to"`
+			Count  int       `json:"count"`
+			Seed   uint64    `json:"seed"`
+			Params GenParams `json:"params"`
+		} `json:"gen"`
+		Counter *struct {
+			ID     int          `json:"id"`
+			From   float64      `json:"from"`
+			To     float64      `json:"to"`
+			Notes  [][4]float64 `json:"notes"`
+			Every  float64      `json:"every"`
+			Motion float64      `json:"motion"`
+			Params GenParams    `json:"params"`
+		} `json:"counter"`
+		GenAll *struct {
+			Seed   uint64    `json:"seed"`
+			Params GenParams `json:"params"`
+		} `json:"genall"`
+		Preview *struct {
+			Notes  [][4]float64 `json:"notes"`
+			Length float64      `json:"length"`
+		} `json:"preview"`
+	}
+	if json.Unmarshal(raw, &m) != nil {
+		return
+	}
+	switch {
+	case m.View != nil:
+		r.view.Store(m.View)
+	case m.Copy != nil:
+		r.CopyClip(m.Copy.From, m.Copy.To...)
+	case m.Drop != nil:
+		r.DropClip(*m.Drop)
+	case m.Play != nil:
+		r.Audition(m.Play.Key, m.Play.Vel, 0.5)
+	case m.Gen != nil:
+		r.Generate(m.Gen.ID, m.Gen.From, m.Gen.To, m.Gen.Count, m.Gen.Seed, m.Gen.Params)
+	case m.Counter != nil:
+		r.Counter(m.Counter.ID, m.Counter.From, m.Counter.To, m.Counter.Notes, m.Counter.Every, m.Counter.Motion, m.Counter.Params)
+	case m.GenAll != nil:
+		r.GenerateSections(m.GenAll.Seed, m.GenAll.Params)
+	case m.Preview != nil:
+		notes := make([]Note, 0, len(m.Preview.Notes))
+		for _, n := range m.Preview.Notes {
+			notes = append(notes, Note{Start: n[0], Length: n[1], Key: int(math.Round(n[2])), Velocity: n[3]})
+		}
+		r.Preview(notes, m.Preview.Length)
+	case m.Set != nil:
+		notes := make([]Note, 0, len(m.Set.Notes))
+		for _, n := range m.Set.Notes {
+			notes = append(notes, Note{Start: n[0], Length: n[1], Key: int(math.Round(n[2])), Velocity: n[3]})
+		}
+		name := *r.view.Load()
+		if m.Set.Clip != nil {
+			name = *m.Set.Clip
+		}
+		r.SetClip(name, notes, m.Set.Length)
+	}
 }
 
 // Values returns the notes and length as numbers to keep in a patch ("length", and "n/<i>/start",

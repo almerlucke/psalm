@@ -1,4 +1,4 @@
-package catalog
+package kinds
 
 import (
 	"encoding/base64"
@@ -7,38 +7,38 @@ import (
 	"sync"
 
 	"github.com/almerlucke/psalm"
-	"github.com/almerlucke/psalm/modules/clap"
-	"github.com/almerlucke/psalm/modules/controls/panel/patcher"
+	"github.com/almerlucke/psalm/modules/patchbay"
+	"github.com/almerlucke/psalm/modules/vst3"
 	"github.com/almerlucke/psalm/params"
 )
 
-// the CLAP plugins on this computer, searched for once (see clap.SearchPath)
-var scanned = sync.OnceValue(func() []clap.Descriptor { return clap.Scan() })
+// the VST3 plugins on this computer, searched for once (see vst3.SearchPath)
+var scannedVST3 = sync.OnceValue(func() []vst3.Descriptor { return vst3.Scan() })
 
-// clapKinds are the kinds of the CLAP plugins in dirs (the usual places when there are none): "clap" for the instruments (a synth of the patcher: it takes notes)
-// and "clap fx" for the effects, each with the plugins as its presets. A kind with no plugin is left out
-func clapKinds(dirs ...string) []patcher.Kind {
-	ds := scanned()
+// VST3 are the kinds of the VST3 plugins in dirs (the usual places when there are none): "vst3" for the instruments (a synth of the patcher: it takes notes)
+// and "vst3 fx" for the effects, each with the plugins as its presets. A kind with no plugin is left out
+func VST3(dirs ...string) []patchbay.Kind {
+	ds := scannedVST3()
 	if len(dirs) > 0 {
-		ds = clap.Scan(dirs...)
+		ds = vst3.Scan(dirs...)
 	}
-	var kinds []patcher.Kind
+	var kinds []patchbay.Kind
 	for _, k := range []struct {
 		name, group string
-		ins         []patcher.Port
-		wants       func(clap.Descriptor) bool
+		ins         []patchbay.Port
+		wants       func(vst3.Descriptor) bool
 	}{
-		{"clap", "Synths", note, clap.Descriptor.Instrument},
-		{"clap fx", "Effects", ins, clap.Descriptor.Effect},
+		{"vst3", "Synths", note, vst3.Descriptor.Instrument},
+		{"vst3 fx", "Effects", ins, vst3.Descriptor.Effect},
 	} {
-		byName := map[string]clap.Descriptor{}
+		byName := map[string]vst3.Descriptor{}
 		for _, d := range ds {
 			if !k.wants(d) {
 				continue
 			}
 			name := d.Name
 			if _, dup := byName[name]; dup {
-				name = fmt.Sprintf("%s (%s)", d.Name, d.ID)
+				name = fmt.Sprintf("%s (%s)", d.Name, d.CID[:8])
 			}
 			byName[name] = d
 		}
@@ -50,17 +50,17 @@ func clapKinds(dirs ...string) []patcher.Kind {
 			presets = append(presets, n)
 		}
 		slices.Sort(presets)
-		kinds = append(kinds, patcher.Kind{Name: k.name, Group: k.group, Presets: presets, Ins: k.ins, Outs: outs,
-			Make: func(preset string) (*patcher.Made, error) {
+		kinds = append(kinds, patchbay.Kind{Name: k.name, Group: k.group, Presets: presets, Ins: k.ins, Outs: outs,
+			Make: func(preset string) (*patchbay.Made, error) {
 				d, ok := byName[preset]
 				if !ok {
 					return nil, fmt.Errorf("no plugin %q", preset)
 				}
-				pl, err := clap.New(d)
+				pl, err := vst3.New(d)
 				if err != nil {
 					return nil, err
 				}
-				made := &patcher.Made{Module: pl, Describe: func(string) params.Set { return pl.Describe() }, Close: pl.Close,
+				made := &patchbay.Made{Module: pl, Describe: func(string) params.Set { return pl.Describe() }, Close: pl.Close,
 					State: func() (string, error) {
 						st, err := pl.SaveState()
 						return base64.StdEncoding.EncodeToString(st), err
@@ -92,11 +92,11 @@ func clapKinds(dirs ...string) []patcher.Kind {
 						if i == 0 {
 							name = "out"
 						}
-						made.Outs = append(made.Outs, patcher.Port{Name: name, Type: patcher.Audio})
+						made.Outs = append(made.Outs, patchbay.Port{Name: name, Type: patchbay.Audio})
 					}
 				}
 				if pl.NumInputs() > 1 && len(insN) > 1 && k.wants(d) && d.Effect() {
-					made.Ins = []patcher.Port{{Name: "in", Type: patcher.Audio}, {Name: insN[1], Type: patcher.Audio}}
+					made.Ins = []patchbay.Port{{Name: "in", Type: patchbay.Audio}, {Name: insN[1], Type: patchbay.Audio}}
 				}
 				return made, nil
 			}})
