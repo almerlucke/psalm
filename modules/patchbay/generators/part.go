@@ -1,4 +1,4 @@
-package patcher
+package generators
 
 import (
 	"fmt"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/almerlucke/psalm"
 	"github.com/almerlucke/psalm/modules/controls/score"
+	"github.com/almerlucke/psalm/modules/patchbay"
 	"github.com/almerlucke/psalm/params"
 	"github.com/almerlucke/psalm/tools/harmony"
 	"github.com/almerlucke/psalm/tools/rhythm"
@@ -453,12 +454,12 @@ const PartHelp = "notes a step each: `C3 Eb3 G3 Bb3` (C3 is 48; F#4, Bb2, 60 too
 	"its notes cable to a synth; Ctrl+Enter (or Run) takes them"
 
 // partKind is the kind of parts
-func partKind() Kind {
-	return Kind{Name: "part", Group: "Song", Outs: []Port{{Name: "notes", Type: Notes}},
-		Make: func(string) (*Made, error) {
+func partKind() patchbay.Kind {
+	return patchbay.Kind{Name: "part", Group: "Song", Outs: []patchbay.Port{{Name: "notes", Type: patchbay.Notes}},
+		Make: func(string) (*patchbay.Made, error) {
 			p := NewPart()
-			return &Made{Module: p, Describe: func(string) params.Set { return p.Describe() },
-				Texts: []Text{{Key: "notes", Label: "notes", Value: DefaultPart, Help: PartHelp}, {Key: "lanes", Label: "lanes", Value: "", Help: LanesHelp}},
+			return &patchbay.Made{Module: p, Describe: func(string) params.Set { return p.Describe() },
+				Texts: []patchbay.Text{{Key: "notes", Label: "notes", Value: DefaultPart, Help: PartHelp}, {Key: "lanes", Label: "lanes", Value: "", Help: LanesHelp}},
 				SetText: func(k, v string) error {
 					if k == "lanes" {
 						return p.SetLanes(v)

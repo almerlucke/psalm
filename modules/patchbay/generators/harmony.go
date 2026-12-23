@@ -1,4 +1,4 @@
-package patcher
+package generators
 
 import (
 	"fmt"
@@ -10,6 +10,7 @@ import (
 
 	"github.com/almerlucke/psalm"
 	"github.com/almerlucke/psalm/modules/controls/panel/noteroll"
+	"github.com/almerlucke/psalm/modules/patchbay"
 	"github.com/almerlucke/psalm/params"
 	"github.com/almerlucke/psalm/tools/harmony"
 )
@@ -299,7 +300,7 @@ func (h *Harmony) CtrlTick(tick psalm.CtrlTick) {
 		h.Send(h.Voiced(c), 0)
 		h.Send(c.BassPitch(h.Low-12), 1)
 	}
-	h.Send(Event{Tick: tick}, 2)
+	h.Send(patchbay.Event{Tick: tick}, 2)
 }
 
 // Current is the chord at the last tick, "" for none (from any goroutine)
@@ -326,13 +327,13 @@ const ChordsHelp = "chords as symbols (`Dm7`, `F#m7b5`, `Bb/D`, `Csus4`) or roma
 	"parts with chord notes (`@1 @3 @5`, `@b` the bass, `@c` the chord) follow them; the outputs: the chord (an array of pitches), its bass and a trigger when it changes"
 
 // harmonyKind is the kind of harmonies
-func harmonyKind() Kind {
-	return Kind{Name: "harmony", Group: "Song",
-		Outs: []Port{{Name: "chord", Type: Value}, {Name: "bass", Type: Value, Index: 1}, {Name: "change", Type: Trigger, Index: 2}},
-		Make: func(string) (*Made, error) {
+func harmonyKind() patchbay.Kind {
+	return patchbay.Kind{Name: "harmony", Group: "Song",
+		Outs: []patchbay.Port{{Name: "chord", Type: patchbay.Value}, {Name: "bass", Type: patchbay.Value, Index: 1}, {Name: "change", Type: patchbay.Trigger, Index: 2}},
+		Make: func(string) (*patchbay.Made, error) {
 			h := NewHarmony()
-			return &Made{Module: h, Describe: func(string) params.Set { return h.Describe() },
-				Texts:   []Text{{Key: "chords", Label: "chords", Value: DefaultChords, Help: ChordsHelp}},
+			return &patchbay.Made{Module: h, Describe: func(string) params.Set { return h.Describe() },
+				Texts:   []patchbay.Text{{Key: "chords", Label: "chords", Value: DefaultChords, Help: ChordsHelp}},
 				SetText: func(_, v string) error { return h.SetChords(v) },
 				Status:  h.Current}, nil
 		}}

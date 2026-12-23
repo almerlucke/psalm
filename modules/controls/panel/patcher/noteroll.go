@@ -6,6 +6,7 @@ import (
 	"github.com/almerlucke/psalm"
 	"github.com/almerlucke/psalm/modules/controls/panel"
 	"github.com/almerlucke/psalm/modules/controls/panel/noteroll"
+	nrpage "github.com/almerlucke/psalm/modules/controls/panel/noteroll/page"
 	"github.com/almerlucke/psalm/tools/harmony"
 )
 
@@ -22,7 +23,7 @@ func NoteRollKind() Kind {
 				Notes:    func(targets []psalm.Receiver) { roll.SetTargets(targets...) },
 				Front: Page{Edit: func(page *panel.Panel, name, _ string) Settings {
 					page.Section("Notes")
-					noteroll.Add(page, name, roll)
+					nrpage.Add(page, name, roll)
 					return roll
 				}}}, nil
 		}}

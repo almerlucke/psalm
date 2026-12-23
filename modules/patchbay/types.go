@@ -5,6 +5,9 @@
 package patchbay
 
 import (
+	"math"
+	"sync/atomic"
+
 	"github.com/almerlucke/psalm"
 	"github.com/almerlucke/psalm/params"
 )
@@ -171,3 +174,12 @@ type Cable struct {
 	Lo   float64  `json:"lo,omitempty"`
 	Hi   float64  `json:"hi,omitempty"`
 }
+
+// AtomicFloat is a float64 the audio thread writes and anything reads
+type AtomicFloat struct{ bits atomic.Uint64 }
+
+// Store sets the value
+func (a *AtomicFloat) Store(v float64) { a.bits.Store(math.Float64bits(v)) }
+
+// Load returns the value
+func (a *AtomicFloat) Load() float64 { return math.Float64frombits(a.bits.Load()) }

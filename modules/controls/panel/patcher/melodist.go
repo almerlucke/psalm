@@ -14,6 +14,7 @@ import (
 	"github.com/almerlucke/psalm/modules/controls/panel"
 	"github.com/almerlucke/psalm/modules/controls/panel/melodyui"
 	"github.com/almerlucke/psalm/modules/controls/panel/noteroll"
+	"github.com/almerlucke/psalm/modules/patchbay"
 	"github.com/almerlucke/psalm/params"
 	"github.com/almerlucke/psalm/tools/harmony"
 	"github.com/almerlucke/psalm/tools/melody"
@@ -434,11 +435,10 @@ func (m *Melodist) Keep() error {
 	if len(notes) == 0 {
 		return fmt.Errorf("nothing has played yet")
 	}
-	v, ok := patchers.Load(m.Env())
+	pt, ok := patchbay.Of(m.Env())
 	if !ok {
 		return fmt.Errorf("this module is not in a patch")
 	}
-	pt := v.(*Patcher)
 	nodes, _ := pt.View()
 	var roll *noteroll.Roll
 	for _, n := range nodes {

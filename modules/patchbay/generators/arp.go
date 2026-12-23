@@ -1,9 +1,10 @@
-package patcher
+package generators
 
 import (
 	"slices"
 
 	"github.com/almerlucke/psalm"
+	"github.com/almerlucke/psalm/modules/patchbay"
 	"github.com/almerlucke/psalm/params"
 )
 
@@ -33,7 +34,7 @@ type Arp struct {
 	held    []arpNote
 	latched bool // hold: the held notes are to be replaced by the next ones played
 	pos     int
-	pending []Event
+	pending []patchbay.Event
 	targets []psalm.Receiver
 	now     int64 // the latest sample timestamp seen
 }
@@ -132,7 +133,7 @@ func (a *Arp) Receive(v any, index int) {
 		a.ReceiveMessage(m)
 		return
 	}
-	if ev, ok := v.(Event); ok {
+	if ev, ok := v.(patchbay.Event); ok {
 		a.pending = append(a.pending, ev)
 	}
 }
@@ -188,8 +189,8 @@ func (a *Arp) next(pool []arpNote) []arpNote {
 	return pool[i : i+1]
 }
 
-// late plays the triggers of the tick
-func (a *Arp) late(tick psalm.CtrlTick) {
+// Late plays the triggers of the tick (the patch calls it after every module has its own)
+func (a *Arp) Late(tick psalm.CtrlTick) {
 	a.now = tick.SampleTimestamp
 	// notes of a duration that are over
 	a.held = slices.DeleteFunc(a.held, func(n arpNote) bool { return n.until > 0 && n.until <= a.now })
@@ -227,13 +228,13 @@ func (a *Arp) Describe() params.Set {
 }
 
 // ArpKind is the arpeggiator: notes in, a clock in, notes out
-func ArpKind() Kind {
-	return Kind{Name: "arp", Group: "Generators",
-		Ins:  []Port{{Name: "notes", Type: Notes}, {Name: "clock", Type: Trigger, Index: 1}},
-		Outs: []Port{{Name: "notes", Type: Notes}},
-		Make: func(string) (*Made, error) {
+func ArpKind() patchbay.Kind {
+	return patchbay.Kind{Name: "arp", Group: "Generators",
+		Ins:  []patchbay.Port{{Name: "notes", Type: patchbay.Notes}, {Name: "clock", Type: patchbay.Trigger, Index: 1}},
+		Outs: []patchbay.Port{{Name: "notes", Type: patchbay.Notes}},
+		Make: func(string) (*patchbay.Made, error) {
 			a := NewArp()
-			return &Made{Module: a, Describe: func(string) params.Set { return a.Describe() },
-				Notes: a.SetTargets, Late: a.late}, nil
+			return &patchbay.Made{Module: a, Describe: func(string) params.Set { return a.Describe() },
+				Notes: a.SetTargets, Late: a.Late}, nil
 		}}
 }

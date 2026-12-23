@@ -151,10 +151,10 @@ func (r *laneRecorder) step() bool {
 		return false
 	}
 	a := r.a
-	if !a.live.Load() {
+	if !a.Record().Live() {
 		return true
 	}
-	x := a.x.Load()
+	x := a.Record().Position()
 	if r.touching && x < r.lastX-0.5 { // the song went round: the move ends at the end of what it had
 		r.finish()
 	}
@@ -167,14 +167,14 @@ func (r *laneRecorder) step() bool {
 			r.touching, r.start = true, x
 			r.orig = slices.Clone(a.Lanes()[r.lane].Points)
 			r.got = nil
-			a.writing.Store(true)
+			a.Record().SetWriting(true)
 		}
 		r.lastChange = x
 		r.got = append(r.got, Point{X: x, Y: y})
-		a.shown.Store(y)
+		a.Record().Show(y)
 		r.apply(false)
 	} else if r.touching {
-		rate := a.rate.Load()
+		rate := a.Record().Rate()
 		if rate <= 0 {
 			rate = 0.5
 		}
@@ -223,7 +223,7 @@ func (r *laneRecorder) finish() {
 		return
 	}
 	r.touching = false
-	r.a.writing.Store(false)
+	r.a.Record().SetWriting(false)
 	if len(r.got) > 0 {
 		r.apply(true)
 	}

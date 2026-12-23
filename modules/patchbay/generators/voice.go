@@ -1,10 +1,11 @@
-package patcher
+package generators
 
 import (
 	"strings"
 	"sync/atomic"
 
 	"github.com/almerlucke/psalm"
+	"github.com/almerlucke/psalm/modules/patchbay"
 	"github.com/almerlucke/psalm/params"
 )
 
@@ -29,7 +30,7 @@ func NewVoice() *Voice {
 
 // CtrlTick plays the hits that fall on the tick: the next value of the sequence, if it has any, then the note (it sounds at the end of the tick, when the values are up to date)
 func (v *Voice) CtrlTick(tick psalm.CtrlTick) {
-	v.clock.Play(tick, func(ev Event) {
+	v.clock.Play(tick, func(ev patchbay.Event) {
 		if v.useSeq.Load() {
 			v.seq.Receive(ev, 0)
 		}
@@ -75,12 +76,12 @@ func (v *Voice) Describe() params.Set {
 }
 
 // voiceKind is the kind of voices
-func voiceKind() Kind {
-	return Kind{Name: "voice", Group: "Song", Outs: []Port{{Name: "notes", Type: Notes}},
-		Make: func(string) (*Made, error) {
+func voiceKind() patchbay.Kind {
+	return patchbay.Kind{Name: "voice", Group: "Song", Outs: []patchbay.Port{{Name: "notes", Type: patchbay.Notes}},
+		Make: func(string) (*patchbay.Made, error) {
 			v := NewVoice()
-			return &Made{Module: v, Describe: func(string) params.Set { return v.Describe() },
-				Texts: []Text{{Key: "pattern", Label: "pattern", Value: "x", Help: PatternHelp}, {Key: "lanes", Label: "lanes", Value: "", Help: LanesHelp},
+			return &patchbay.Made{Module: v, Describe: func(string) params.Set { return v.Describe() },
+				Texts: []patchbay.Text{{Key: "pattern", Label: "pattern", Value: "x", Help: PatternHelp}, {Key: "lanes", Label: "lanes", Value: "", Help: LanesHelp},
 					{Key: "values", Label: "pitches (without: the pitch setting)", Value: "", Help: ValuesHelp}},
 				SetText: func(k, text string) error {
 					switch k {

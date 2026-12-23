@@ -1,4 +1,4 @@
-package patcher
+package generators
 
 import (
 	"fmt"
@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 
 	"github.com/almerlucke/psalm"
-	"github.com/almerlucke/psalm/modules/controls/panel"
+	"github.com/almerlucke/psalm/modules/patchbay"
 )
 
 // --- lanes: a value per section of the song ---
@@ -86,7 +86,7 @@ type Lane struct {
 	*psalm.Module
 	song    *Song
 	curves  atomic.Pointer[laneCurves]
-	mod     atomicFloat
+	mod     patchbay.AtomicFloat
 	sent    float64
 	sentAt  int64
 	hasSent bool
@@ -176,9 +176,9 @@ type Gate struct {
 	name     atomic.Pointer[string]
 	sections atomic.Pointer[gateSections]
 	on       atomic.Bool
-	onParam  *panel.Param // its switch (kept with the patch): the tile sets it
-	openNow  atomic.Bool  // it lets through now
-	gain     float32      // the audio's, fading to open or closed (on the audio thread)
+	follow   atomic.Pointer[func(on bool)] // what shows its switch (a page): told when it is switched from outside
+	openNow  atomic.Bool                   // it lets through now
+	gain     float32                       // the audio's, fading to open or closed (on the audio thread)
 	targets  []psalm.Receiver
 }
 
@@ -328,44 +328,22 @@ func (s *Song) Gates() []*Gate {
 	return slices.Clone(s.gates.gates)
 }
 
-// partCues shows the gates of a song as tiles: a tap switches one on or off, those letting through
-// now light up
-type partCues struct{ s *Song }
+// On tells whether the gate is switched on
+func (g *Gate) On() bool { return g.on.Load() }
 
-func (c partCues) CueNames() []string {
-	var names []string
-	for _, g := range c.s.Gates() {
-		names = append(names, g.Name())
-	}
-	return names
-}
+// Open tells whether the gate lets through now
+func (g *Gate) Open() bool { return g.openNow.Load() }
 
-func (c partCues) CueState() panel.CueState {
-	st := panel.CueState{Playing: -1, Queued: -1}
-	for _, g := range c.s.Gates() {
-		st.Names = append(st.Names, g.Name())
-		st.Enabled = append(st.Enabled, g.on.Load())
-		st.Active = append(st.Active, g.openNow.Load())
-	}
-	return st
-}
+// Switch sets the gate on or off, without telling Follow: it is what the switch of a page does
+func (g *Gate) Switch(on bool) { g.on.Store(on) }
 
-func (c partCues) QueueCue(int) {}
+// Follow gives the gate what shows its switch (the switch of a page): it is told when SetOn switches the gate
+func (g *Gate) Follow(f func(on bool)) { g.follow.Store(&f) }
 
-func (c partCues) EnableCue(i int, on bool) {
-	if gs := c.s.Gates(); i >= 0 && i < len(gs) {
-		gs[i].setOn(on)
-	}
-}
-
-// setOn switches the gate on or off: by its setting (kept with the patch), or at once without one
-func (g *Gate) setOn(on bool) {
-	if g.onParam != nil {
-		v := 0.0
-		if on {
-			v = 1
-		}
-		g.onParam.Set(v)
+// SetOn switches the gate on or off: by its setting when it has one (kept with the patch), or at once
+func (g *Gate) SetOn(on bool) {
+	if f := g.follow.Load(); f != nil {
+		(*f)(on)
 	}
 	g.on.Store(on)
 }
@@ -376,45 +354,29 @@ const GateHelp = "the sections it plays in: `Verse, Chorus`, or `not Intro`, or 
 	"its name is its tile in the song's side panel: a tap switches the part off and on, it lights up when it plays\n" +
 	"Ctrl+Enter (or Run) takes them"
 
-// gateSettings are a gate's settings kept with a patch: on or off
-type gateSettings struct{ g *Gate }
-
-func (st gateSettings) Values() map[string]float64 {
-	if st.g.on.Load() {
-		return map[string]float64{"on": 1}
-	}
-	return map[string]float64{"on": 0}
-}
-
-func (st gateSettings) Apply(values map[string]float64) {
-	if v, ok := values["on"]; ok {
-		st.g.setOn(v >= 0.5)
-	}
-}
-
 // --- the kinds ---
 
 // laneKind is the kind of lanes
-func laneKind() Kind {
-	return Kind{Name: "lane", Group: "Song", Outs: []Port{{Name: "value", Type: Value}, {Name: "mod", Type: Mod}},
-		Make: func(string) (*Made, error) {
+func laneKind() patchbay.Kind {
+	return patchbay.Kind{Name: "lane", Group: "Song", Outs: []patchbay.Port{{Name: "value", Type: patchbay.Value}, {Name: "mod", Type: patchbay.Mod}},
+		Make: func(string) (*patchbay.Made, error) {
 			l := NewLane()
-			return &Made{Module: l,
-				Texts:   []Text{{Key: "curves", Label: "curves", Value: DefaultLane, Help: LaneHelp}},
+			return &patchbay.Made{Module: l,
+				Texts:   []patchbay.Text{{Key: "curves", Label: "curves", Value: DefaultLane, Help: LaneHelp}},
 				SetText: func(_, v string) error { return l.SetCurves(v) },
 				Mod:     func(int) func() float64 { return l.Value }}, nil
 		}}
 }
 
 // gateKind is the kind of gates: every one a part of the song
-func gateKind() Kind {
-	return Kind{Name: "gate", Group: "Song",
-		Ins:  []Port{{Name: "in", Type: Audio}, {Name: "notes", Type: Notes}, {Name: "trigger", Type: Trigger}},
-		Outs: []Port{{Name: "out", Type: Audio}, {Name: "notes", Type: Notes}, {Name: "trigger", Type: Trigger}},
-		Make: func(string) (*Made, error) {
+func gateKind() patchbay.Kind {
+	return patchbay.Kind{Name: "gate", Group: "Song",
+		Ins:  []patchbay.Port{{Name: "in", Type: patchbay.Audio}, {Name: "notes", Type: patchbay.Notes}, {Name: "trigger", Type: patchbay.Trigger}},
+		Outs: []patchbay.Port{{Name: "out", Type: patchbay.Audio}, {Name: "notes", Type: patchbay.Notes}, {Name: "trigger", Type: patchbay.Trigger}},
+		Make: func(string) (*patchbay.Made, error) {
 			g := NewGate("part")
-			return &Made{Module: g, Notes: g.SetTargets, Close: g.close,
-				Texts: []Text{{Key: "name", Label: "name (its tile)", Value: "part"}, {Key: "sections", Label: "sections", Value: "all", Help: GateHelp}},
+			return &patchbay.Made{Module: g, Notes: g.SetTargets, Close: g.close,
+				Texts: []patchbay.Text{{Key: "name", Label: "name (its tile)", Value: "part"}, {Key: "sections", Label: "sections", Value: "all", Help: GateHelp}},
 				SetText: func(key, v string) error {
 					if key == "name" {
 						n := strings.TrimSpace(v)
@@ -430,11 +392,6 @@ func gateKind() Kind {
 					}
 					return err
 				},
-				Front: Page{Edit: func(page *panel.Panel, name, _ string) Settings { // its switch, which its tile sets too
-					page.Section("Gate")
-					g.onParam = page.Toggle(name+" on", panel.Func(func(v float64) { g.on.Store(v >= 0.5) }), panel.Label("On"), panel.Default(1))
-					return gateSettings{g}
-				}},
 			}, nil
 		}}
 }

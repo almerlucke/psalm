@@ -5,7 +5,6 @@ import (
 	"math/rand/v2"
 	"strconv"
 	"strings"
-	"sync/atomic"
 
 	"github.com/almerlucke/psalm"
 	"github.com/almerlucke/psalm/modules/patchbay"
@@ -335,8 +334,5 @@ func Sources() []patchbay.Kind {
 	}
 }
 
-// atomicFloat is a float64 the audio thread writes and anything reads
-type atomicFloat struct{ bits atomic.Uint64 }
-
-func (a *atomicFloat) Store(v float64) { a.bits.Store(math.Float64bits(v)) }
-func (a *atomicFloat) Load() float64   { return math.Float64frombits(a.bits.Load()) }
+// atomicFloat is the float64 the audio thread writes and anything reads
+type atomicFloat = patchbay.AtomicFloat

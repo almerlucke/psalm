@@ -7,7 +7,6 @@ import (
 	"github.com/almerlucke/genny/sequence"
 	"github.com/almerlucke/genny/template"
 	"github.com/almerlucke/psalm"
-	"github.com/almerlucke/psalm/modules/controls/panel"
 	"github.com/almerlucke/psalm/modules/controls/score"
 )
 
@@ -67,24 +66,14 @@ func TestParts(t *testing.T) {
 		t.Fatalf("a stream switched off sends nothing, but it plays in the outro: %d", len(glass.triggers))
 	}
 
-	// on a panel: tiles that switch, the parts playing lit, kept in presets
-	ctl := panel.New(p, "Test")
-	f.PartControls(ctl, "Parts")
-	cs := ctl.CuesByName("Parts")
-	if !cs.Toggles || !slices.Equal(cs.Names, f.Parts()) {
-		t.Fatal("the parts as a cue list of switches")
-	}
-	st := cs.State()
-	if !slices.Equal(st.Enabled, []bool{true, true, false}) || !slices.Equal(st.Active, []bool{true, false, true}) {
+	// the state a view shows: the parts on, and the ones playing in the outro (keys and glass)
+	st := f.PartStates()
+	if len(st) != 3 || !st[0].Enabled || !st[1].Enabled || st[2].Enabled || !st[0].Active || st[1].Active || !st[2].Active {
 		t.Fatalf("on: keys and lead; playing in the outro: keys and glass: %+v", st)
 	}
-	ctl.Param("Parts/lead").Press()
-	ctl.CtrlTick(psalm.CtrlTick{TickTimestamp: 1})
+	f.EnablePartAt(1, false)
+	f.EnablePartAt(7, false) // a part the form doesn't have: ignored
 	if f.PartEnabled("lead") {
-		t.Fatal("the tile's button should switch the part")
-	}
-	snap := ctl.Snapshot()
-	if snap["Parts/lead"] != 0 || snap["Parts/keys"] != 1 {
-		t.Fatalf("the parts that are on should be in the snapshot: %v", snap)
+		t.Fatal("EnablePartAt should switch the part")
 	}
 }

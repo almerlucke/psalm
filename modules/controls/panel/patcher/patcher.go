@@ -132,7 +132,6 @@ func New(p *psalm.Psalm, ctl *panel.Panel, name string, kinds []Kind, opts ...Op
 	}
 	pt.Bay = patchbay.New(p, kinds, patchbay.Keep(pt.dir), patchbay.WithFront(pt),
 		patchbay.Tempo(func() float64 { return pt.tempo.Value() }, func(v float64) { pt.tempo.Set(v) }))
-	patchers.Store(p.Env(), pt)
 	var d struct {
 		Kinds []kindDesc `json:"kinds"`
 		Mount string     `json:"mount"` // where the page of the module chosen is served (mount/<it>/)
@@ -482,7 +481,7 @@ func (pt *Patcher) state() any {
 	st := state{Cables: []*Cable{}, Selected: selected, Patches: patches, Current: pt.Current(), Keeps: pt.Keeps(), Note: note,
 		Lit: pt.LitCables(), Pasted: pasted, PasteN: pasteN, Journal: j.Text(), Lines: j.Len(), Sections: []SectionInfo{}, SectionTexts: sectionTexts}
 	for _, n := range nodes {
-		if cm := chordModelOf(n.Made.Module); cm != nil {
+		if cm := ChordModelOf(n.Made.Module); cm != nil {
 			st.Chords = &ChordsInfo{Live: cm.State().Live}
 			break
 		}

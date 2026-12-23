@@ -1,4 +1,4 @@
-package patcher
+package generators
 
 import (
 	"encoding/json"
@@ -12,8 +12,8 @@ import (
 
 	"github.com/almerlucke/psalm"
 	"github.com/almerlucke/psalm/modules/controls/arrange"
-	"github.com/almerlucke/psalm/modules/controls/panel"
 	"github.com/almerlucke/psalm/modules/controls/panel/chordmodel"
+	"github.com/almerlucke/psalm/modules/patchbay"
 )
 
 // --- the song of a patch ---
@@ -298,13 +298,13 @@ func (s *SongForm) CtrlTick(tick psalm.CtrlTick) {
 		if !had || early != sec.Index { // else it went out already, at the start of the run
 			s.Send(float64(sec.Index), 2)
 		}
-		s.Send(Event{Tick: tick, Step: int64(sec.Index), Seconds: barSeconds}, 1)
-		s.Send(Event{Tick: tick, Step: int64(pos.SectionBar()), Seconds: barSeconds}, 0)
+		s.Send(patchbay.Event{Tick: tick, Step: int64(sec.Index), Seconds: barSeconds}, 1)
+		s.Send(patchbay.Event{Tick: tick, Step: int64(pos.SectionBar()), Seconds: barSeconds}, 0)
 		return
 	}
 	if pos.Bar != s.lastB {
 		s.lastB = pos.Bar
-		s.Send(Event{Tick: tick, Step: int64(pos.SectionBar()), Seconds: barSeconds}, 0)
+		s.Send(patchbay.Event{Tick: tick, Step: int64(pos.SectionBar()), Seconds: barSeconds}, 0)
 	}
 }
 
@@ -319,89 +319,14 @@ func (s *SongForm) progress() float64 {
 	return 0
 }
 
-// songCues shows the transport of the song a module made as a cue list (whatever transport it
-// has now: typed again, the sections change)
-type songCues struct{ s *SongForm }
+// Song is the song of the patch the module is in
+func (s *SongForm) Song() *Song { return s.song }
 
-func (c songCues) transport() *arrange.Transport {
-	c.s.mu.Lock()
-	defer c.s.mu.Unlock()
-	return c.s.tr
-}
-
-func (c songCues) CueNames() []string {
-	if tr := c.transport(); tr != nil {
-		return tr.Sections()
-	}
-	return nil
-}
-
-func (c songCues) CueState() panel.CueState {
-	st := panel.CueState{Playing: -1, Queued: -1}
-	tr := c.transport()
-	if tr == nil {
-		return st
-	}
-	names := tr.Sections()
-	st.Names = names
-	playing, progress := tr.Playing()
-	st.Playing, st.Progress = slices.Index(names, playing), progress
-	st.Queued = slices.Index(names, tr.Queued())
-	for _, n := range names {
-		st.Enabled = append(st.Enabled, tr.Enabled(n))
-	}
-	return st
-}
-
-func (c songCues) QueueCue(i int) {
-	tr := c.transport()
-	if tr == nil {
-		return
-	}
-	if names := tr.Sections(); i >= 0 && i < len(names) {
-		tr.Queue(names[i])
-	} else {
-		tr.Queue("")
-	}
-}
-
-func (c songCues) EnableCue(i int, on bool) {
-	if tr := c.transport(); tr != nil {
-		if names := tr.Sections(); i >= 0 && i < len(names) {
-			tr.SetEnabled(names[i], on)
-		}
-	}
-}
-
-// songSettings are the settings of a song module kept with a patch: repeat, jump, loop
-type songSettings struct {
-	repeat, jump, loop, key, scale, low *panel.Param
-}
-
-func (st songSettings) params() map[string]*panel.Param {
-	all := map[string]*panel.Param{"repeat": st.repeat, "jump": st.jump, "loop": st.loop, "key": st.key, "scale": st.scale, "low": st.low}
-	for k, p := range all {
-		if p == nil {
-			delete(all, k)
-		}
-	}
-	return all
-}
-
-func (st songSettings) Values() map[string]float64 {
-	out := map[string]float64{}
-	for k, p := range st.params() {
-		out[k] = p.Value()
-	}
-	return out
-}
-
-func (st songSettings) Apply(values map[string]float64) {
-	for key, p := range st.params() {
-		if v, ok := values[key]; ok {
-			p.Set(v)
-		}
-	}
+// Transport returns the transport of the song the module made (whatever it has now: typed again, the sections change); nil before it has one
+func (s *SongForm) Transport() *arrange.Transport {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.tr
 }
 
 // SongHelp is what to know to type the sections of a song
@@ -415,19 +340,21 @@ const SongHelp = "a name and a number of bars a section, by commas or lines: `In
 // SongChordsHelp is what to know to type the chords of a song: the harmony inside it
 const SongChordsHelp = ChordsHelp + "\nthe chord model below draws chords for a section (Draw chords in the grid of the sections, or the buttons of its window) and writes them here"
 
+// A bay without a page keeps only the loop of the song's settings (the page's repeat, jump, key, scale and lowest note are kept by the web patcher, which saves and restores them).
 // SongKind is the kind of song modules: the song of the patch (one at a time: the last made), with its harmony (the chords per section, which the parts, melodists and rolls follow)
 // and the chord model that draws them inside it. Without chords it has no harmony; the chords the others follow are the first ones typed
-func SongKind() Kind {
-	trig := func(name string, i int) Port { return Port{Name: name, Type: Trigger, Index: i} }
-	return Kind{Name: "song", Group: "Song",
-		Outs: []Port{trig("bar", 0), trig("section", 1), {Name: "number", Type: Value, Index: 2}, {Name: "progress", Type: Mod}, {Name: "hear chords", Type: Notes, Index: 4}},
-		Make: func(string) (*Made, error) {
+func SongKind() patchbay.Kind {
+	trig := func(name string, i int) patchbay.Port {
+		return patchbay.Port{Name: name, Type: patchbay.Trigger, Index: i}
+	}
+	return patchbay.Kind{Name: "song", Group: "Song",
+		Outs: []patchbay.Port{trig("bar", 0), trig("section", 1), {Name: "number", Type: patchbay.Value, Index: 2}, {Name: "progress", Type: patchbay.Mod}, {Name: "hear chords", Type: patchbay.Notes, Index: 4}},
+		Make: func(string) (*patchbay.Made, error) {
 			s := NewSongForm()
 			h, m := newHarmony(), newChordModel()
 			s.harm, s.model = h, m
-			var st songSettings
-			return &Made{Module: s,
-				Texts: []Text{{Key: "sections", Label: "sections", Value: DefaultSections, Help: SongHelp}, {Key: "chords", Label: "chords", Value: "", Help: SongChordsHelp}},
+			return &patchbay.Made{Module: s, Extra: []psalm.Modular{h, m},
+				Texts: []patchbay.Text{{Key: "sections", Label: "sections", Value: DefaultSections, Help: SongHelp}, {Key: "chords", Label: "chords", Value: "", Help: SongChordsHelp}},
 				SetText: func(k, v string) error {
 					if k != "chords" {
 						return s.SetSections(v)
@@ -448,7 +375,7 @@ func SongKind() Kind {
 				Close: func() { s.close(); h.release() },
 				// the chord model is the state of a song (a patch keeps it, and the settings of the editor with it: a module with a state does not have them set again)
 				State: func() (string, error) {
-					b, err := json.Marshal(map[string]any{"model": m.StateText(), "settings": st.Values()})
+					b, err := json.Marshal(map[string]any{"model": m.StateText(), "settings": map[string]float64{}})
 					return string(b), err
 				},
 				SetState: func(text string) error {
@@ -459,37 +386,19 @@ func SongKind() Kind {
 					if err := json.Unmarshal([]byte(text), &v); err != nil {
 						return err
 					}
-					st.Apply(v.Settings)
+					s.ApplySettings(v.Settings)
 					return m.SetStateText(v.Model)
 				},
-				Front: Page{Added: func() []psalm.Modular { return []psalm.Modular{h, m} },
-					Edit: func(page *panel.Panel, name, _ string) Settings {
-						page.Section("Song")
-						page.Cues(name+" sections", songCues{s}, panel.CueSlots(32))
-						page.Cues(name+" parts", partCues{s.song}, panel.CueSlots(32), panel.CueToggles()) // its gates: a tap switches one
-						st = songSettings{
-							repeat: page.Toggle(name+" repeat", panel.Func(func(v float64) {
-								if tr := (songCues{s}).transport(); tr != nil {
-									tr.SetRepeat(v >= 0.5)
-								}
-							}), panel.Label("Repeat")),
-							jump: page.Select(name+" jump", []string{"section end", "next bar"}, func(i int) {
-								if tr := (songCues{s}).transport(); tr != nil {
-									tr.SetJump(arrange.JumpAt(i))
-								}
-							}, panel.Label("Jump at")),
-							loop: page.Toggle(name+" loop", panel.Func(func(v float64) { s.SetLoop(v >= 0.5) }), panel.Label("Loop"), panel.Default(1)),
-						}
-						page.Section("Harmony")
-						st.key = page.Select(name+" key", Keys, func(i int) { h.ReceiveMessage(psalm.Message{"key": i}) }, panel.Label("Key (of the numerals)"))
-						st.scale = page.Select(name+" scale", Scales, func(i int) { h.ReceiveMessage(psalm.Message{"scale": i}) }, panel.Label("Scale (of the numerals)"), panel.Default(float64(indexOf(Scales, "major"))))
-						st.low = page.Knob(name+" low", 24, 84, panel.Linear, panel.Func(func(v float64) { h.ReceiveMessage(psalm.Message{"low": v}) }), panel.Label("Lowest note"), panel.Step(1), panel.Default(48))
-						page.Section("Chords")
-						chordmodel.Add(page, name+" chords", m)
-						return st
-					}},
 			}, nil
 		}}
+}
+
+// ApplySettings sets what a page keeps of a song, that a program can set from any goroutine: loop (the repeat and the jump are of the transport, which a run makes; the key, scale and lowest note of the
+// harmony are messages to it, Harmony().ReceiveMessage, on the audio thread)
+func (s *SongForm) ApplySettings(values map[string]float64) {
+	if v, ok := values["loop"]; ok {
+		s.SetLoop(v >= 0.5)
+	}
 }
 
 // Harmony and Model are the harmony and the chord model inside a song made by the patcher (nil: the song has none)

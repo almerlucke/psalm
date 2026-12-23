@@ -157,12 +157,25 @@ func (b *Bay) loadPreset(n *Node, name string) {
 	}
 }
 
+// bays are the patches by the environment of their psalm, for a module to find the patch it is in (to write into another of its modules)
+var bays sync.Map // *psalm.Env -> *Bay
+
+// Of returns the patch a module is in, by its environment; false when it is in none. A psalm has one patch: a second bay on it takes the place of the first, and the entry lives as long as the process
+func Of(env *psalm.Env) (*Bay, bool) {
+	v, ok := bays.Load(env)
+	if !ok {
+		return nil, false
+	}
+	return v.(*Bay), true
+}
+
 // New makes a patch of the kinds, in the patch of p: its output Out is what it plays
 func New(p *psalm.Psalm, kinds []Kind, opts ...Option) *Bay {
 	b := &Bay{p: p, kinds: kinds, out: gain.New(0), journal: NewJournal(), bpm: p.BPM, setBPM: p.Env().SetBPM}
 	for _, o := range opts {
 		o(b)
 	}
+	bays.Store(p.Env(), b)
 	b.out.AddTo(p)
 	b.sinks = gain.New(-120)
 	b.sinks.AddTo(p)

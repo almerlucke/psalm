@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/almerlucke/psalm"
-	"github.com/almerlucke/psalm/modules/controls/panel"
 	"github.com/almerlucke/psalm/modules/controls/score"
 )
 
@@ -226,28 +225,16 @@ func TestTransportStartQueued(t *testing.T) {
 	}
 }
 
-func TestTransportControls(t *testing.T) {
-	p := psalm.New(nil)
-	ctl := panel.New(p, "Test")
-	tr := abc(true).Transport().Controls(ctl, "Song")
-	cs := ctl.CuesByName("Song")
-	if cs == nil || !slices.Equal(cs.Names, names("A B C")) || ctl.Param("Song repeat") == nil || ctl.Param("Song jump") == nil || ctl.Param("Song/B") == nil {
-		t.Fatal("the controls should add the sections, the repeat and the jump")
-	}
-	cs.Queue(2)
-	cs.Enable(1, false)
+func TestTransportState(t *testing.T) {
+	tr := abc(true).Transport()
+	tr.QueueAt(2)
+	tr.EnableAt(1, false)
 	if tr.Queued() != "C" || tr.Enabled("B") {
-		t.Fatal("the tiles should queue and switch the sections")
-	}
-	ctl.Param("Song repeat").Set(1)
-	ctl.Param("Song jump").Set(1)
-	ctl.CtrlTick(psalm.CtrlTick{TickTimestamp: 1})
-	if !tr.Repeat() || tr.Jump() != AtBar {
-		t.Fatal("the switch and the choice should set the repeat and the jump")
+		t.Fatal("QueueAt and EnableAt should queue and switch the sections")
 	}
 	tr.At(0, testPPQ) // queued before the start: the song starts with it
-	if st := cs.State(); st.Playing != 2 || st.Queued != -1 || st.Enabled[1] {
-		t.Fatalf("the tiles should show the transport: %+v", st)
+	if st := tr.State(); st.Playing != 2 || st.Queued != -1 || st.Enabled[1] || !st.Enabled[0] {
+		t.Fatalf("the state should show the transport: %+v", st)
 	}
 }
 
