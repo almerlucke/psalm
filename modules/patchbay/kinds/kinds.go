@@ -565,7 +565,7 @@ func DX(voices int) patchbay.Kind {
 	}}
 }
 
-// Kinds returns the kinds that need no page: a keyboard, the sound input, a recorder, a looper, every synth (with its presets) and every effect. A front end adds what takes
+// Kinds returns the kinds that need no page: a keyboard, the sound input, a recorder, a looper, the modulation sources and the mixer, every synth (with its presets) and every effect. A front end adds what takes
 // a page (the DX7's editor, the views of the shaper)
 func Kinds(cfg Config) []patchbay.Kind {
 	v := cfg.Voices
@@ -575,6 +575,7 @@ func Kinds(cfg Config) []patchbay.Kind {
 	table := gen.Brightness(32)
 	h := &hub{input: cfg.Input}
 	kinds := []patchbay.Kind{keyboardKind(h), inputKind(cfg.Audio), recorderKind(), AudioLooper()}
+	kinds = append(kinds, Sources()...)
 	kinds = append(kinds,
 		synth("subtractive", sorted(subtractive.Presets), func(n string, v int) psalm.Modular { return subtractive.NewPoly(subtractive.Presets[n](), v) },
 			func(n string) params.Set { return subtractive.Describe(subtractive.Presets[n]()) }, v),

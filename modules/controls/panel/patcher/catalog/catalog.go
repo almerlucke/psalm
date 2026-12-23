@@ -2,7 +2,7 @@
 // (modules/controls/panel/patcher), each with its presets and its settings, and a keyboard to
 // play them from. Most of the kinds are the patchbay's (modules/patchbay/kinds), which need no
 // page; this wraps the ones that take one (the editor of the DX7, the loop view, the views of
-// the shaper) and adds the drum machine, the MIDI player and the patcher's own: sources,
+// the shaper) and adds the drum machine, the MIDI player and the patcher's own:
 // generators and scripts.
 //
 //	kinds := catalog.Kinds(catalog.Config{Input: keys, IR: hall})
@@ -56,8 +56,7 @@ var (
 
 // Kinds returns the kinds of the patcher: the patchbay's (a keyboard, every synth with its
 // presets, every effect), in the order they have there, with the page parts of some wrapped
-// round them, and in their places the MIDI player, the patcher's own (LFO, random, mixer;
-// clock, sequence, notes, quantize), scripts (of JavaScript, all of them in one runtime: one
+// round them, and in their places the MIDI player, the patcher's own generators (clock, sequence, notes, quantize), scripts (of JavaScript, all of them in one runtime: one
 // Kinds for a patch) and the drum machine
 func Kinds(cfg Config) []patcher.Kind {
 	v := cfg.Voices
@@ -78,8 +77,7 @@ func Kinds(cfg Config) []patcher.Kind {
 		switch k.Name {
 		case "keyboard":
 			out = append(out, midiPlayerKind(cfg.MIDI))
-		case "audiolooper":
-			out = append(out, patcher.Sources()...)
+		case "mixer": // the patcher's generators come after the sources (the last of them)
 			out = append(out, patcher.Generators()...)
 			out = append(out, script.Kind(script.NewRuntime()))
 		}

@@ -1,9 +1,13 @@
 package patcher
 
 import (
+	"math"
+	"sync/atomic"
+
 	"github.com/almerlucke/psalm"
 	"github.com/almerlucke/psalm/modules/controls/panel"
 	"github.com/almerlucke/psalm/modules/patchbay"
+	pk "github.com/almerlucke/psalm/modules/patchbay/kinds"
 )
 
 // The patch itself is the patchbay package's (no page, no panel): the types of a patch are named here as they always were.
@@ -92,3 +96,44 @@ func pageOf(m *Made) (Page, bool) {
 	}
 	return Page{}, false
 }
+
+// the modulation sources, the mixer and the log are the patchbay's (modules/patchbay/kinds): they take no page. The log is not among kinds.Kinds: the patcher lists it with
+// its generators
+type (
+	// LFO is a modulation source: a wave at a rate (or a number of beats of the patch's tempo), its value 0-1
+	LFO = pk.LFO
+	// Random is a modulation source: a new value 0-1 at a rate
+	Random = pk.Random
+	// Mixer is the mixer of the patch
+	Mixer = pk.Mixer
+	// Log is the log module
+	Log = pk.Log
+)
+
+var (
+	// LFOWaves are the waves of an LFO
+	LFOWaves = pk.LFOWaves
+	// NewLFO makes an LFO at a rate in Hz
+	NewLFO = pk.NewLFO
+	// NewRandom makes a random source at a rate in Hz
+	NewRandom = pk.NewRandom
+	// NewMixer makes a mixer of channels
+	NewMixer = pk.NewMixer
+	// NewLog makes a log module
+	NewLog = pk.NewLog
+)
+
+// LogHelp is what to know about the log
+const LogHelp = pk.LogHelp
+
+// Sources are the kinds of modulation and mixing: an LFO, a random source, a mixer
+func Sources() []Kind { return pk.Sources() }
+
+// LogKind is the log module: a value and a trigger in, the same out, and what came in shown
+func LogKind() Kind { return pk.LogKind() }
+
+// atomicFloat is a float64 the audio thread writes and anything reads (the same as the one of the sources in patchbay/kinds, which the patcher's automation and sections use)
+type atomicFloat struct{ bits atomic.Uint64 }
+
+func (a *atomicFloat) Store(v float64) { a.bits.Store(math.Float64bits(v)) }
+func (a *atomicFloat) Load() float64   { return math.Float64frombits(a.bits.Load()) }

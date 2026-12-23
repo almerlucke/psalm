@@ -103,3 +103,41 @@ func TestKindsHaveNoPage(t *testing.T) {
 		}
 	}
 }
+
+// the modulation sources and the mixer need no page: an LFO moves a setting of a synth through a mod cable, and the mixer mixes what is cabled to it
+func TestSourcesInABay(t *testing.T) {
+	p := psalm.New(nil)
+	bay := patchbay.New(p, kinds.Kinds(kinds.Config{Voices: 4}))
+	p.Out(bay.Out())
+	lfo, err := bay.Add("lfo", "", 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	synth, err := bay.Add("subtractive", "lead", 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mix, err := bay.Add("mixer", "4 channels", 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []patchbay.Cable{
+		{From: lfo, Out: 0, To: synth, In: 1, Key: "cutoff", Lo: 0.2, Hi: 0.9}, // the mod input follows the ports of the kind,
+		{From: synth, To: mix, In: 0},
+		{From: mix, To: "out"},
+	} {
+		if _, err := bay.Connect(c); err != nil {
+			t.Fatalf("%+v: %v", c, err)
+		}
+	}
+	if err := bay.Send(synth, note(48)); err != nil {
+		t.Fatal(err)
+	}
+	if got := peak(p, bay.Out(), 60); got < 0.001 {
+		t.Errorf("no sound through the mixer: %g", got)
+	}
+	n, _ := bay.Node(mix)
+	if len(n.Ins) != 4+4+1 || len(n.Outs) != 1+4 { // channels and returns (and the mod input), main and sends
+		t.Errorf("mixer ports: %d in, %d out", len(n.Ins), len(n.Outs))
+	}
+}

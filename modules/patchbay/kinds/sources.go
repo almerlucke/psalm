@@ -1,4 +1,4 @@
-package patcher
+package kinds
 
 import (
 	"math"
@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 
 	"github.com/almerlucke/psalm"
+	"github.com/almerlucke/psalm/modules/patchbay"
 	"github.com/almerlucke/psalm/params"
 )
 
@@ -299,37 +300,37 @@ func (m *Mixer) Describe() params.Set {
 }
 
 // mixerPorts are the ports of a mixer of channels
-func mixerPorts(channels int) (ins, outs []Port) {
+func mixerPorts(channels int) (ins, outs []patchbay.Port) {
 	for i := range channels {
-		ins = append(ins, Port{Name: strconv.Itoa(i + 1), Type: Audio, Index: i})
+		ins = append(ins, patchbay.Port{Name: strconv.Itoa(i + 1), Type: patchbay.Audio, Index: i})
 	}
-	outs = []Port{{Name: "main", Type: Audio, Index: 0}}
+	outs = []patchbay.Port{{Name: "main", Type: patchbay.Audio, Index: 0}}
 	for b := range sends {
-		ins = append(ins, Port{Name: "return " + busName(b), Type: Audio, Index: channels + b})
-		outs = append(outs, Port{Name: "send " + busName(b), Type: Audio, Index: 1 + b})
+		ins = append(ins, patchbay.Port{Name: "return " + busName(b), Type: patchbay.Audio, Index: channels + b})
+		outs = append(outs, patchbay.Port{Name: "send " + busName(b), Type: patchbay.Audio, Index: 1 + b})
 	}
 	return ins, outs
 }
 
-// Sources are the kinds of module the patcher has of its own: an LFO, a random source, a mixer
-func Sources() []Kind {
-	return []Kind{
-		{Name: "lfo", Group: "Modulation", Outs: []Port{{Name: "out", Type: Mod}}, Make: func(string) (*Made, error) {
+// Sources are the kinds of modulation and mixing: an LFO, a random source, a mixer (the last of them)
+func Sources() []patchbay.Kind {
+	return []patchbay.Kind{
+		{Name: "lfo", Group: "Modulation", Outs: []patchbay.Port{{Name: "out", Type: patchbay.Mod}}, Make: func(string) (*patchbay.Made, error) {
 			l := NewLFO(1)
-			return &Made{Module: l, Describe: func(string) params.Set { return l.Describe() },
+			return &patchbay.Made{Module: l, Describe: func(string) params.Set { return l.Describe() },
 				Mod: func(int) func() float64 { return l.Value }}, nil
 		}},
-		{Name: "random", Group: "Modulation", Outs: []Port{{Name: "out", Type: Mod}}, Make: func(string) (*Made, error) {
+		{Name: "random", Group: "Modulation", Outs: []patchbay.Port{{Name: "out", Type: patchbay.Mod}}, Make: func(string) (*patchbay.Made, error) {
 			r := NewRandom(2)
-			return &Made{Module: r, Describe: func(string) params.Set { return r.Describe() },
+			return &patchbay.Made{Module: r, Describe: func(string) params.Set { return r.Describe() },
 				Mod: func(int) func() float64 { return r.Value }}, nil
 		}},
 		{Name: "mixer", Group: "Mix", Presets: []string{"8 channels", "4 channels", "16 channels"},
-			Make: func(preset string) (*Made, error) {
+			Make: func(preset string) (*patchbay.Made, error) {
 				channels, _ := strconv.Atoi(strings.Fields(preset + " 8")[0])
 				m := NewMixer(channels)
 				ins, outs := mixerPorts(m.Channels)
-				return &Made{Module: m, Describe: func(string) params.Set { return m.Describe() }, Ins: ins, Outs: outs}, nil
+				return &patchbay.Made{Module: m, Describe: func(string) params.Set { return m.Describe() }, Ins: ins, Outs: outs}, nil
 			}},
 	}
 }
