@@ -38,19 +38,18 @@ const recIdle = 0.7
 // ArmLane arms a lane of an automation module to record (-1: none): with the song playing, the setting its mod cable moves is played by hand (its knob on the page
 // of its module) and the move is written into the lane
 func (pt *Patcher) ArmLane(id string, lane int) error {
-	pt.mu.Lock()
-	n := pt.node(id)
+	n, _ := pt.Node(id)
 	var a *Automation
-	if n != nil {
-		a, _ = n.made.Module.(*Automation)
+	if n.Made != nil {
+		a, _ = n.Made.Module.(*Automation)
 	}
 	if a == nil {
-		pt.mu.Unlock()
 		return fmt.Errorf("no automation module %q", id)
 	}
+	pt.wmu.Lock()
 	old := pt.recs[id]
 	delete(pt.recs, id)
-	pt.mu.Unlock()
+	pt.wmu.Unlock()
 	if old != nil {
 		close(old.stop)
 	}
@@ -67,39 +66,38 @@ func (pt *Patcher) ArmLane(id string, lane int) error {
 		return err
 	}
 	a.SetRecord(lane)
-	pt.mu.Lock()
+	pt.wmu.Lock()
 	if pt.recs == nil {
 		pt.recs = map[string]*laneRecorder{}
 	}
 	pt.recs[id] = r
-	pt.mu.Unlock()
+	pt.wmu.Unlock()
 	go r.run()
 	return nil
 }
 
 // target finds the cable of the lane: the module its setting is of, its key and the range the cable moves it over
-func (r *laneRecorder) cable() (*node, *Cable) {
-	r.pt.mu.Lock()
-	defer r.pt.mu.Unlock()
-	for _, c := range r.pt.cables {
+func (r *laneRecorder) cable() (NodeView, *Cable, bool) {
+	for _, c := range r.pt.Cables() {
 		if c.Type == Mod && c.From == r.id && c.Out == r.lane {
-			return r.pt.node(c.To), c
+			n, ok := r.pt.Node(c.To)
+			return n, &c, ok
 		}
 	}
-	return nil, nil
+	return NodeView{}, nil, false
 }
 
 // attach looks at where the lane goes: the setting played by hand is what it has now
 func (r *laneRecorder) attach() error {
-	tn, c := r.cable()
-	if tn == nil || tn.settings == nil {
+	tn, c, ok := r.cable()
+	if !ok || tn.Settings == nil {
 		return fmt.Errorf("cable lane %d to a setting first (a mod cable): its moves are what is recorded", r.lane+1)
 	}
 	if c.Hi == c.Lo {
 		return fmt.Errorf("the cable of lane %d moves its setting over no range", r.lane+1)
 	}
 	r.target, r.key, r.lo, r.hi = tn.ID, c.Key, c.Lo, c.Hi
-	r.base = tn.settings.Values()[c.Key]
+	r.base = tn.Settings.Values()[c.Key]
 	return nil
 }
 
@@ -116,11 +114,11 @@ func (r *laneRecorder) run() {
 			return
 		case <-t.C:
 			if !r.step() {
-				r.pt.mu.Lock()
+				r.pt.wmu.Lock()
 				if r.pt.recs[r.id] == r {
 					delete(r.pt.recs, r.id)
 				}
-				r.pt.mu.Unlock()
+				r.pt.wmu.Unlock()
 				r.a.SetRecord(-1)
 				return
 			}
@@ -129,8 +127,8 @@ func (r *laneRecorder) run() {
 }
 
 // y is a value of the setting as a position on the lane: along the cable's part of the range of the setting
-func (r *laneRecorder) y(tn *node, v float64) float64 {
-	p, ok := tn.set.Find(r.key)
+func (r *laneRecorder) y(tn NodeView, v float64) float64 {
+	p, ok := tn.Set.Find(r.key)
 	if !ok {
 		return 0
 	}
@@ -145,14 +143,11 @@ func (r *laneRecorder) y(tn *node, v float64) float64 {
 
 // step looks at the setting once (every 25 ms; a test calls it as it runs the patch); false: the lane is not to be recorded any more (its cable or module is gone)
 func (r *laneRecorder) step() bool {
-	tn, c := r.cable()
-	if tn == nil || tn.settings == nil || c.Key != r.key || c.Lo != r.lo || c.Hi != r.hi {
+	tn, c, ok := r.cable()
+	if !ok || tn.Settings == nil || c.Key != r.key || c.Lo != r.lo || c.Hi != r.hi {
 		return false
 	}
-	r.pt.mu.Lock()
-	gone := r.pt.node(r.id) == nil
-	r.pt.mu.Unlock()
-	if gone {
+	if _, here := r.pt.Node(r.id); !here {
 		return false
 	}
 	a := r.a
@@ -164,7 +159,7 @@ func (r *laneRecorder) step() bool {
 		r.finish()
 	}
 	r.lastX = x
-	v := tn.settings.Values()[r.key]
+	v := tn.Settings.Values()[r.key]
 	if v != r.base {
 		r.base = v
 		y := r.y(tn, v)
@@ -272,19 +267,19 @@ func thin(pts []Point, eps float64) []Point {
 
 // StepRecording looks once at the setting of every lane being recorded (what a ticker does every 25 ms; for a test that runs a patch faster than it plays)
 func (pt *Patcher) StepRecording() {
-	pt.mu.Lock()
+	pt.wmu.Lock()
 	recs := make([]*laneRecorder, 0, len(pt.recs))
 	for _, r := range pt.recs {
 		recs = append(recs, r)
 	}
-	pt.mu.Unlock()
+	pt.wmu.Unlock()
 	for _, r := range recs {
 		if !r.step() {
-			pt.mu.Lock()
+			pt.wmu.Lock()
 			if pt.recs[r.id] == r {
 				delete(pt.recs, r.id)
 			}
-			pt.mu.Unlock()
+			pt.wmu.Unlock()
 			r.a.SetRecord(-1)
 		}
 	}

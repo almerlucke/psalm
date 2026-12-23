@@ -16,10 +16,9 @@ var VoiceKinds = []string{"rhythm", "melody", "melodist"}
 
 // belowAll is a place under the modules of the patch, for what is added from the grid
 func (pt *Patcher) belowAll() float64 {
-	pt.mu.Lock()
-	defer pt.mu.Unlock()
+	nodes, _ := pt.View()
 	y := 0.0
-	for _, n := range pt.nodes {
+	for _, n := range nodes {
 		if n.ID != "out" && n.Y > y {
 			y = n.Y
 		}
@@ -29,13 +28,11 @@ func (pt *Patcher) belowAll() float64 {
 
 // instrumentIn is the notes input of an instrument (a module that takes notes and makes sound), -1: it has none
 func (pt *Patcher) instrumentIn(id string) int {
-	pt.mu.Lock()
-	defer pt.mu.Unlock()
-	n := pt.node(id)
-	if n == nil {
+	n, ok := pt.Node(id)
+	if !ok {
 		return -1
 	}
-	return slices.IndexFunc(n.ins(), func(p Port) bool { return p.Type == Notes })
+	return slices.IndexFunc(n.Ins, func(p Port) bool { return p.Type == Notes })
 }
 
 // AddVoice adds what plays one thing in the sections of the song and gives it a name: a rhythm (a voice: a pattern, pitches and the notes that play them), a melody (a part, notes
@@ -108,11 +105,10 @@ func chordModelOf(m psalm.Modular) *chordmodel.Module {
 // chordModel is the chord model of the patch: the one inside its song, else a module of its own. With make, a patch without a song gets one, and it has the model
 func (pt *Patcher) chordModel(make bool) (*chordmodel.Module, error) {
 	find := func() *chordmodel.Module {
-		pt.mu.Lock()
-		defer pt.mu.Unlock()
+		nodes, _ := pt.View()
 		var alone *chordmodel.Module
-		for _, n := range pt.nodes {
-			if m := chordModelOf(madeModule(n)); m != nil {
+		for _, n := range nodes {
+			if m := chordModelOf(n.Made.Module); m != nil {
 				if n.Kind == "song" {
 					return m
 				}
@@ -141,16 +137,15 @@ func (pt *Patcher) Chords(action, section string, on bool) error {
 		return err
 	}
 	// the key and scale of the harmony, when the model has them too
-	pt.mu.Lock()
+	nodes, _ := pt.View()
 	hid := ""
 	for _, kind := range []string{"harmony", "song"} { // the one the chords are written to
-		for _, n := range pt.nodes {
-			if _, has := n.texts["chords"]; has && n.Kind == kind && hid == "" {
+		for _, n := range nodes {
+			if _, has := n.Texts["chords"]; has && n.Kind == kind && hid == "" {
 				hid = n.ID
 			}
 		}
 	}
-	pt.mu.Unlock()
 	if s := pt.SettingsOf(hid); s != nil {
 		v := s.Values()
 		if sc, ok := v["scale"]; ok && int(sc) >= 0 && int(sc) < len(Scales) {

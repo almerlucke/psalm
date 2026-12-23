@@ -23,11 +23,11 @@ func ChordModelKind() Kind {
 				State:    func() (string, error) { return m.StateText(), nil },
 				SetState: m.SetStateText,
 				Notes:    func(targets []psalm.Receiver) { m.SetTargets(targets...) },
-				Edit: func(page *panel.Panel, name, _ string) Settings {
+				Front: Page{Edit: func(page *panel.Panel, name, _ string) Settings {
 					page.Section("Chords")
 					chordmodel.Add(page, name, m)
 					return noSettings{}
-				}}, nil
+				}}}, nil
 		}}
 }
 
@@ -71,23 +71,15 @@ func bakeChords(env *psalm.Env, section, chords string) error {
 		return fmt.Errorf("this module is not in a patch")
 	}
 	pt := v.(*Patcher)
-	pt.mu.Lock()
+	nodes, _ := pt.View()
 	id, text := "", ""
-	for _, n := range pt.nodes { // a harmony of its own first, else the chords of the song
-		if _, has := n.texts["chords"]; has && n.Kind == "harmony" {
-			id, text = n.ID, n.texts["chords"]
-			break
-		}
-	}
-	if id == "" {
-		for _, n := range pt.nodes {
-			if _, has := n.texts["chords"]; has && n.Kind == "song" {
-				id, text = n.ID, n.texts["chords"]
-				break
+	for _, kind := range []string{"harmony", "song"} { // a harmony of its own first, else the chords of the song
+		for _, n := range nodes {
+			if t, has := n.Texts["chords"]; has && n.Kind == kind && id == "" {
+				id, text = n.ID, t
 			}
 		}
 	}
-	pt.mu.Unlock()
 	if id == "" {
 		return fmt.Errorf("the patch has no song or harmony to write the chords to: add one")
 	}

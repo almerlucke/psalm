@@ -160,48 +160,48 @@ func drumMachineKind(dir string) (patcher.Kind, bool) {
 		var seq *stepseq.Sequencer
 		return &patcher.Made{Module: kit,
 			ValueIn: func() psalm.Modular { return seq }, // the pattern asked for, from a song or any source
-			Added:   func() []psalm.Modular { return added.added },
-			Edit: func(page *panel.Panel, name, _ string) patcher.Settings {
-				page.Section("Beat")
-				grid := stepseq.NewGrid(page, "Beat", rows, drumSteps, drumPatterns)
-				grid.DefaultSteps(16) // a pattern starts with 16, up to drumSteps
-				for i := 4; i < drumPatterns; i++ {
-					grid.SetActive(i, false) // the rotation of the next input: A to D to start with
-				}
-				seq = stepseq.New(&added, grid, stepseq.Config{StepsPerBeat: 4, Swing: 0.5, Humanize: 4, HumanizeVelocity: 0.06})
-				targets := map[string]*stepseq.SampleSound{}
-				for i, r := range rows {
-					var opts []stepseq.RowOption
-					if r == "hat" || r == "open" {
-						opts = append(opts, stepseq.Choke(1)) // the closed hihat cuts the open one
+			Front: patcher.Page{Added: func() []psalm.Modular { return added.added },
+				Edit: func(page *panel.Panel, name, _ string) patcher.Settings {
+					page.Section("Beat")
+					grid := stepseq.NewGrid(page, "Beat", rows, drumSteps, drumPatterns)
+					grid.DefaultSteps(16) // a pattern starts with 16, up to drumSteps
+					for i := 4; i < drumPatterns; i++ {
+						grid.SetActive(i, false) // the rotation of the next input: A to D to start with
 					}
-					targets[r] = stepseq.Sample(kit, r, start[i])
-					seq.Row(r, targets[r], opts...)
-				}
-				startBeat(grid)
-				// the sample of every row, from the folder
-				page.Section("Samples")
-				labels := make([]string, len(lib.files))
-				for i, f := range lib.files {
-					labels[i] = strings.TrimSuffix(f, filepath.Ext(f))
-				}
-				picks := map[string]*panel.Param{}
-				for _, k := range drumKit {
-					row, def := k.name, slices.Index(lib.files, filepath.ToSlash(k.file))
-					picks[row+" sample"] = page.Select(row+" sample", labels, func(n int) {
-						if n < 0 || n >= len(lib.files) {
-							return
+					seq = stepseq.New(&added, grid, stepseq.Config{StepsPerBeat: 4, Swing: 0.5, Humanize: 4, HumanizeVelocity: 0.06})
+					targets := map[string]*stepseq.SampleSound{}
+					for i, r := range rows {
+						var opts []stepseq.RowOption
+						if r == "hat" || r == "open" {
+							opts = append(opts, stepseq.Choke(1)) // the closed hihat cuts the open one
 						}
-						go func() { // reading a file takes a while: not on the audio thread
-							if sf, err := lib.load(lib.files[n]); err == nil {
-								targets[row].Set(sf)
+						targets[r] = stepseq.Sample(kit, r, start[i])
+						seq.Row(r, targets[r], opts...)
+					}
+					startBeat(grid)
+					// the sample of every row, from the folder
+					page.Section("Samples")
+					labels := make([]string, len(lib.files))
+					for i, f := range lib.files {
+						labels[i] = strings.TrimSuffix(f, filepath.Ext(f))
+					}
+					picks := map[string]*panel.Param{}
+					for _, k := range drumKit {
+						row, def := k.name, slices.Index(lib.files, filepath.ToSlash(k.file))
+						picks[row+" sample"] = page.Select(row+" sample", labels, func(n int) {
+							if n < 0 || n >= len(lib.files) {
+								return
 							}
-						}()
-					}, panel.Label(row), panel.Default(float64(max(def, 0))))
-				}
-				seq.Controls(page)
-				return drumSettings{page, lib, picks}
-			}}, nil
+							go func() { // reading a file takes a while: not on the audio thread
+								if sf, err := lib.load(lib.files[n]); err == nil {
+									targets[row].Set(sf)
+								}
+							}()
+						}, panel.Label(row), panel.Default(float64(max(def, 0))))
+					}
+					seq.Controls(page)
+					return drumSettings{page, lib, picks}
+				}}}, nil
 	}}, true
 }
 

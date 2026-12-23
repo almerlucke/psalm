@@ -430,11 +430,11 @@ func gateKind() Kind {
 					}
 					return err
 				},
-				Edit: func(page *panel.Panel, name, _ string) Settings { // its switch, which its tile sets too
+				Front: Page{Edit: func(page *panel.Panel, name, _ string) Settings { // its switch, which its tile sets too
 					page.Section("Gate")
 					g.onParam = page.Toggle(name+" on", panel.Func(func(v float64) { g.on.Store(v >= 0.5) }), panel.Label("On"), panel.Default(1))
 					return gateSettings{g}
-				},
+				}},
 			}, nil
 		}}
 }

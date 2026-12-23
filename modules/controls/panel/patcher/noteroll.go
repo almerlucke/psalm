@@ -20,11 +20,11 @@ func NoteRollKind() Kind {
 				State:    func() (string, error) { return roll.StateText(), nil },
 				SetState: roll.SetStateText,
 				Notes:    func(targets []psalm.Receiver) { roll.SetTargets(targets...) },
-				Edit: func(page *panel.Panel, name, _ string) Settings {
+				Front: Page{Edit: func(page *panel.Panel, name, _ string) Settings {
 					page.Section("Notes")
 					noteroll.Add(page, name, roll)
 					return roll
-				}}, nil
+				}}}, nil
 		}}
 }
 

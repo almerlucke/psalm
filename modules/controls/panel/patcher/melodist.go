@@ -439,15 +439,14 @@ func (m *Melodist) Keep() error {
 		return fmt.Errorf("this module is not in a patch")
 	}
 	pt := v.(*Patcher)
-	pt.mu.Lock()
+	nodes, _ := pt.View()
 	var roll *noteroll.Roll
-	for _, n := range pt.nodes {
-		if r, ok := n.made.Module.(*noteroll.Roll); ok {
+	for _, n := range nodes {
+		if r, ok := n.Made.Module.(*noteroll.Roll); ok {
 			roll = r
 			break
 		}
 	}
-	pt.mu.Unlock()
 	if roll == nil {
 		return fmt.Errorf("the patch has no note editor to keep the melody in: add one")
 	}
@@ -472,11 +471,11 @@ func melodistKind() Kind {
 			return &Made{Module: m, Describe: func(string) params.Set { return m.Describe() },
 				State:    func() (string, error) { return m.StateText(), nil },
 				SetState: m.SetStateText,
-				Edit: func(page *panel.Panel, name, _ string) Settings {
+				Front: Page{Edit: func(page *panel.Panel, name, _ string) Settings {
 					page.Section("Melody")
 					melodyui.Add(page, name, m)
 					return m
-				},
+				}},
 				Notes:  m.SetTargets,
 				Status: m.Status,
 				Close: func() {

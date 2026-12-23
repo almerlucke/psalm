@@ -443,7 +443,6 @@ func SongKind() Kind {
 					h.claim()
 					return nil
 				},
-				Added: func() []psalm.Modular { return []psalm.Modular{h, m} },
 				Notes: func(targets []psalm.Receiver) { m.SetTargets(targets...) },
 				Mod:   func(int) func() float64 { return s.progress },
 				Close: func() { s.close(); h.release() },
@@ -463,31 +462,32 @@ func SongKind() Kind {
 					st.Apply(v.Settings)
 					return m.SetStateText(v.Model)
 				},
-				Edit: func(page *panel.Panel, name, _ string) Settings {
-					page.Section("Song")
-					page.Cues(name+" sections", songCues{s}, panel.CueSlots(32))
-					page.Cues(name+" parts", partCues{s.song}, panel.CueSlots(32), panel.CueToggles()) // its gates: a tap switches one
-					st = songSettings{
-						repeat: page.Toggle(name+" repeat", panel.Func(func(v float64) {
-							if tr := (songCues{s}).transport(); tr != nil {
-								tr.SetRepeat(v >= 0.5)
-							}
-						}), panel.Label("Repeat")),
-						jump: page.Select(name+" jump", []string{"section end", "next bar"}, func(i int) {
-							if tr := (songCues{s}).transport(); tr != nil {
-								tr.SetJump(arrange.JumpAt(i))
-							}
-						}, panel.Label("Jump at")),
-						loop: page.Toggle(name+" loop", panel.Func(func(v float64) { s.SetLoop(v >= 0.5) }), panel.Label("Loop"), panel.Default(1)),
-					}
-					page.Section("Harmony")
-					st.key = page.Select(name+" key", Keys, func(i int) { h.ReceiveMessage(psalm.Message{"key": i}) }, panel.Label("Key (of the numerals)"))
-					st.scale = page.Select(name+" scale", Scales, func(i int) { h.ReceiveMessage(psalm.Message{"scale": i}) }, panel.Label("Scale (of the numerals)"), panel.Default(float64(indexOf(Scales, "major"))))
-					st.low = page.Knob(name+" low", 24, 84, panel.Linear, panel.Func(func(v float64) { h.ReceiveMessage(psalm.Message{"low": v}) }), panel.Label("Lowest note"), panel.Step(1), panel.Default(48))
-					page.Section("Chords")
-					chordmodel.Add(page, name+" chords", m)
-					return st
-				},
+				Front: Page{Added: func() []psalm.Modular { return []psalm.Modular{h, m} },
+					Edit: func(page *panel.Panel, name, _ string) Settings {
+						page.Section("Song")
+						page.Cues(name+" sections", songCues{s}, panel.CueSlots(32))
+						page.Cues(name+" parts", partCues{s.song}, panel.CueSlots(32), panel.CueToggles()) // its gates: a tap switches one
+						st = songSettings{
+							repeat: page.Toggle(name+" repeat", panel.Func(func(v float64) {
+								if tr := (songCues{s}).transport(); tr != nil {
+									tr.SetRepeat(v >= 0.5)
+								}
+							}), panel.Label("Repeat")),
+							jump: page.Select(name+" jump", []string{"section end", "next bar"}, func(i int) {
+								if tr := (songCues{s}).transport(); tr != nil {
+									tr.SetJump(arrange.JumpAt(i))
+								}
+							}, panel.Label("Jump at")),
+							loop: page.Toggle(name+" loop", panel.Func(func(v float64) { s.SetLoop(v >= 0.5) }), panel.Label("Loop"), panel.Default(1)),
+						}
+						page.Section("Harmony")
+						st.key = page.Select(name+" key", Keys, func(i int) { h.ReceiveMessage(psalm.Message{"key": i}) }, panel.Label("Key (of the numerals)"))
+						st.scale = page.Select(name+" scale", Scales, func(i int) { h.ReceiveMessage(psalm.Message{"scale": i}) }, panel.Label("Scale (of the numerals)"), panel.Default(float64(indexOf(Scales, "major"))))
+						st.low = page.Knob(name+" low", 24, 84, panel.Linear, panel.Func(func(v float64) { h.ReceiveMessage(psalm.Message{"low": v}) }), panel.Label("Lowest note"), panel.Step(1), panel.Default(48))
+						page.Section("Chords")
+						chordmodel.Add(page, name+" chords", m)
+						return st
+					}},
 			}, nil
 		}}
 }

@@ -142,13 +142,13 @@ func shaperKind(voices int) patcher.Kind {
 					}
 					return psalm.Message{key: c}, nil
 				}}
-			made.View = func(page *panel.Panel, name string, h *patcher.ViewHost) {
+			made.Front = patcher.Page{View: func(page *panel.Panel, name string, h *patcher.ViewHost) {
 				var keys [8]string
 				copy(keys[:], shaper.ChainKeys[:])
 				copy(keys[4:], shaper.ChainKeys2[:])
 				shapeview.Add(page, name, shapeview.Host{ChainKeys: keys, Text: h.Text, TextErr: h.TextErr, SetText: h.SetText,
 					Values: h.Values, Apply: h.Apply, Play: h.Play})
-			}
+			}}
 			t := texts(preset)
 			for i, key := range shaper.ChainKeys {
 				made.Texts = append(made.Texts, patcher.Text{Key: key, Label: "chain " + string(rune('A'+i)), Value: t[key], Lines: 3, Help: shaper.ChainHelp, Hidden: true})
@@ -371,7 +371,7 @@ func audioLooperKind() patcher.Kind {
 	return patcher.Kind{Name: "audiolooper", Group: "Effects", Ins: ins, Outs: outs, Make: func(string) (*patcher.Made, error) {
 		m := looper.New(looper.DefaultConfig())
 		return &patcher.Made{Module: m, Describe: func(string) params.Set { return looper.Describe(m.Settings()) },
-			Edit: func(page *panel.Panel, name, _ string) patcher.Settings {
+			Front: patcher.Page{Edit: func(page *panel.Panel, name, _ string) patcher.Settings {
 				ed := editor.Add(page, name, m, looper.Describe(m.Settings()), panel.NoDefault())
 				m.OnRelease(func(key string) { // undo, clear and export let go by themselves
 					patcher.Release(ed.Setting(key))
@@ -379,7 +379,7 @@ func audioLooperKind() patcher.Kind {
 				page.Section("Loop")
 				patcher.AddLoopView(page, name, m.State, m.Drop)
 				return ed
-			},
+			}},
 			Attach: func(j *patcher.Journal, name string) { m.OnEvent(func(s string) { j.Add(name, s) }) }}, nil
 	}}
 }
@@ -396,7 +396,7 @@ func dxKind(voices int, sysex string) patcher.Kind {
 		synth := dx.NewPoly(patch(preset), voices, 2)
 		return &patcher.Made{Module: synth,
 			Describe: func(n string) params.Set { return dx.Describe(patch(n)) },
-			Edit: func(page *panel.Panel, name, preset string) patcher.Settings {
+			Front: patcher.Page{Edit: func(page *panel.Panel, name, preset string) patcher.Settings {
 				var bank []dx.Patch
 				for _, n := range names {
 					bank = append(bank, patch(n))
@@ -406,7 +406,7 @@ func dxKind(voices int, sysex string) patcher.Kind {
 					opts = append(opts, dxeditor.SysExFolder(sysex))
 				}
 				return dxeditor.Add(page, name, synth, patch(preset), opts...)
-			}}, nil
+			}}}, nil
 	}}
 }
 
