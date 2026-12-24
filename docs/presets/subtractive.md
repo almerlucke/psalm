@@ -121,4 +121,4 @@ A slot with `Unipolar` takes an LFO as 0 to 1: the setting only moves one way fr
 |---|---|---|
 | unipolarWah | UnipolarWahPreset | Wah on two saws: the filter rests dark and the LFO only opens it, the wheel speeds it up |
 | unipolarDip | UnipolarDipPreset | Pad with a tremolo that only dips from full level, the wheel speeds it up |
-| unipolarSweep | UnipolarSweepPreset | Thin pulse that the LFO only widens towards a square, the wheel opens the filter |
+| unipolarSweep | UnipolarSweepPreset | Thin pulse that the LFO only widens towards a square (not past it), the wheel opens the filter |

@@ -137,6 +137,9 @@ func TestUnipolarPresets(t *testing.T) {
 		for i, s := range cfg.Mods {
 			if s.Unipolar {
 				found = true
+				if s.Dest == "" || s.Amount == 0 {
+					t.Errorf("%s: slot %d is unipolar and moves nothing", name, i+1)
+				}
 				if !modmatrix.Bipolar(s.Src) {
 					t.Errorf("%s: slot %d is unipolar on a source that has no negative half", name, i+1)
 				}

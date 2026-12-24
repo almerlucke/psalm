@@ -68,7 +68,7 @@ func UnipolarDipPreset() Config {
 }
 
 // UnipolarSweepPreset is a pulse that sweeps from a thin pulse towards a square: the pulse width rests narrow and the LFO only
-// widens it, so it never passes the square; the wheel opens the filter, the velocity and the key follow
+// widens it, so it stays under the square; the wheel opens the filter, the velocity and the key follow
 func UnipolarSweepPreset() Config {
 	cfg := DefaultConfig()
 	cfg.Osc1Waveform = blosc.Rectangle
@@ -84,10 +84,10 @@ func UnipolarSweepPreset() Config {
 	cfg.KeyTrack = 0.5
 	cfg.AmpEnv = adsrEnv(15, 300, 0.85, 400)
 	cfg.LFO1 = LFOConfig{Waveform: LFOSine, Rate: 0.35}
-	cfg.Mods[0] = modmatrix.Slot{Src: modmatrix.LFO1, Dest: "pulseWidth", Amount: 1, Unipolar: true}
+	cfg.Mods[0] = modmatrix.Slot{Src: modmatrix.LFO1, Dest: "pulseWidth", Amount: 0.9, Unipolar: true}
 	cfg.Mods[1] = modmatrix.Slot{Src: modmatrix.Wheel, Dest: "cutoff", Amount: 0.25}
 	cfg.Mods[2] = modmatrix.Slot{Src: modmatrix.Velocity, Dest: "cutoff", Amount: 0.2}
 	cfg.Mods[3] = modmatrix.Slot{Src: modmatrix.Key, Dest: "cutoff", Amount: 0.15}
-	cfg.Level = 0.6296
+	cfg.Level = 0.6384
 	return cfg
 }

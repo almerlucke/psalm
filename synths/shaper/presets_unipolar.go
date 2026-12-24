@@ -26,7 +26,7 @@ func UnipolarFold() Config {
 }
 
 // UnipolarFM is a keyboard of phase modulation with two unipolar LFOs: the modulation index rests low and the first LFO only raises
-// it, the second takes the level down in a tremolo that never goes above the set level; the wheel raises the index, the key softens it
+// it, the second takes the level down by a fifth of full scale in a tremolo that never goes above the set level; the wheel raises the index, the key softens it
 func UnipolarFM() Config {
 	return Config{
 		Chains: [NumChains]string{pm(2, "m1[0.02,0.45]")},
@@ -34,7 +34,7 @@ func UnipolarFM() Config {
 		Filter: softLow(6500),
 		AmpEnv: env(15, 600, 0.8, 500), Width: 0.4, Level: 0.55, LFO1Rate: 0.7, LFO2Rate: 5,
 		Mods: slots(modmatrix.Slot{Src: modmatrix.LFO1, Dest: "macro1", Amount: 0.7, Unipolar: true},
-			modmatrix.Slot{Src: modmatrix.LFO2, Dest: "level", Amount: -0.35, Unipolar: true},
+			modmatrix.Slot{Src: modmatrix.LFO2, Dest: "level", Amount: -0.2, Unipolar: true},
 			modmatrix.Slot{Src: wheel, Dest: "macro1", Amount: 0.3}, modmatrix.Slot{Src: key, Dest: "macro1", Amount: -0.2}),
 	}
 }

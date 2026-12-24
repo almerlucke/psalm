@@ -59,7 +59,8 @@ type Slot struct {
 	Dest   string
 	Amount float64 // -1 to 1, of the span of the destination
 	// Unipolar takes a source that runs from -1 to 1 (an LFO, the key, a random value) as 0 to 1 (a half of the swing: the lowest of it is
-	// no move at all, so the destination is moved one way from where it is set); a source that runs from 0 to 1 is as it was
+	// no move at all, so the destination is moved one way from where it is set); a source that runs from 0 to 1 is as it was.
+	// A source that stands still at 0 (an LFO at rate 0) is the middle of its swing, so a unipolar slot holds half of its amount
 	Unipolar bool
 }
 

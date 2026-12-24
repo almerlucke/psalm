@@ -145,3 +145,20 @@ func TestUnipolarMessageAndDescribe(t *testing.T) {
 		t.Fatal("the editor should get a switch for the polarity")
 	}
 }
+
+// the sources that swing both ways, as the sources document them
+func TestBipolarSources(t *testing.T) {
+	for s := None; s < NumSources; s++ {
+		want := s == LFO1 || s == LFO2 || s == Key || s == Random
+		if Bipolar(s) != want {
+			t.Errorf("source %v: bipolar %v", s, Bipolar(s))
+		}
+	}
+	// an LFO that stands still at 0 is the middle of its swing: a unipolar slot holds half of its amount
+	m := New(testDests)
+	m.Set(0, Slot{Src: LFO1, Dest: "cutoff", Amount: 0.5, Unipolar: true})
+	m.Eval(44100)
+	if got := m.Mod(0); math.Abs(got-1.5) > 1e-9 {
+		t.Errorf("a stopped LFO: %v, want 1.5", got)
+	}
+}

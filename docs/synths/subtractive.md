@@ -109,7 +109,7 @@ per note, from any source, to nearly any setting.
 
 A source that swings both ways (the LFOs, `Key`, `Random`) moves a setting up and down around where it is set. A slot with
 `Unipolar: true` takes it as 0 to 1 instead, so the lowest of the swing moves nothing and the setting only goes one way from
-where it is set (up for a positive amount, down for a negative one). It has no effect on a source that already runs from 0 to 1.
+where it is set (up for a positive amount, down for a negative one). It has no effect on a source that already runs from 0 to 1. An LFO at rate 0 stands at 0, the middle of its swing, so a unipolar slot then holds half of its amount.
 In the editors it is the switch `mod1Unipolar` (to `mod8`), in every synth with the matrix.
 
 ```go
