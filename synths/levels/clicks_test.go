@@ -50,7 +50,7 @@ func playNotes(v instrument, notes [][3]float64) []float64 {
 }
 
 // tolerated are the presets whose notes begin with a burst of their own (a rough voice, a tick), or that step by design (a hard gate)
-var tolerated = map[string]bool{"subtractive/gateTrance": true, "vocal/giant": true, "modal/spaceTine": true, "pulsar/geigerTicks": true, "wavetable/hatMetal": true}
+var tolerated = map[string]bool{"subtractive/gateTrance": true, "vocal/giant": true, "modal/spaceTine": true, "pulsar/geigerTicks": true}
 
 // the notes of the sweep: each starts while the one before still sounds
 var stealNotes = [][3]float64{{0.1, 0.5, 57}, {0.35, 0.5, 62}, {0.6, 0.5, 52}, {0.85, 0.5, 64}}

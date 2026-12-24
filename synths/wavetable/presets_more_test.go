@@ -57,8 +57,7 @@ var newPresets = []string{
 	"brassSection", "synthBrass", "cello", "violin",
 	"drawbarOrgan", "churchOrgan", "percOrgan", "clarinet", "flute",
 	"arpPluck", "arpGlass", "darkDrone", "tensionDrone",
-	"sirenFx", "laserFx", "windFx",
-	"kickDrum", "tomDrum", "snareHit", "hatMetal", "rimClick",
+	"windFx",
 }
 
 func TestNewPresetsRegistered(t *testing.T) {

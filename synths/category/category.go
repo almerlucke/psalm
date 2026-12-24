@@ -128,6 +128,8 @@ var overrides = map[string]Category{
 	"supersaw/breathing": Pad, "supersaw/gateSaw": Pad, "supersaw/wheelWall": Pad, "supersaw/unipolarTremSaw": Pad,
 	"wavetable/rcGlassPing": Plucked, "wavetable/rcThump": Bass, "wavetable/unipolarGrind": Bass, "wavetable/glass": Bells,
 	"pulsar/glass": Bells, "pulsar/gallop": Drums, "pulsar/unipolarCrumble": FX,
+	"wavetable/doubleGlass": Plucked, "wavetable/foldGrowl": FX, "wavetable/hollowChoir": Pad,
+	"wavetable/roughBuzz": Bass, "wavetable/formantWalker": Lead, "wavetable/glassStack": Plucked, "wavetable/stiffString": Plucked,
 	"modal/triangle": Drums, "waveguide/singingSaw": Strings, "waveguide/twelveString": Plucked, "waveguide/mandolinTremolo": Plucked, "waveguide/uprightWalking": Bass,
 }
 

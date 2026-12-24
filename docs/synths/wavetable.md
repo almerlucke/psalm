@@ -59,8 +59,22 @@ _ = gen.Fold(64, 6, 0.2).Save("fold.wav")
 | `Saturate(numFrames, maxDrive)` | A sine into a soft clipper, the drive from 1 to `maxDrive`, towards a square |
 | `Quantize(numFrames, minLevels)` | A sine at fewer and fewer levels, from 8 bits (256) to `minLevels` |
 | `Steps(numFrames, minSteps)` | A sine held in fewer and fewer steps per cycle, from 256 to `minSteps`: mirror images around multiples of the step count, the stair case sound of early wavetable synths |
+| `PhaseDistortion(numFrames, mode)` | The phase of a cosine bent more and more (Casio CZ): a sine into a sawtooth (`PDSaw`), a square (`PDSquare`), a narrowing pulse (`PDPulse`), a squeezed sine (`PDDouble`) or a skewed one (`PDBend`) |
+| `Walsh(numFrames, maxSequency)` | Through the walsh functions, the square wave relatives, from the first to the one of sequency `maxSequency`: square, then digital and buzzing |
+| `Karplus(numFrames, maxRounds, seed)` | A plucked string dying away: a cycle of noise losing its highs round after round, the strength kept the same |
+| `SelfFeedbackFM(numFrames, maxFeedback)` | One operator that modulates itself, the feedback from 0 (a sine) through a sawtooth to pitched noise |
+| `RingFM(numFrames, ratio, maxIndex)` | A sine times an FM tone: a sparse, metallic spectrum with no fundamental at index 0 |
+| `Modulo(numFrames, maxGain)` | A sine that wraps around instead of folding, the gain from 1 to `maxGain`: digital, edgy |
+| `SawFM(numFrames, ratio, maxIndex)` | A sawtooth whose phase is modulated by a sine, the index from 0 to `maxIndex` cycles |
+| `Bell(numFrames)` | A struck bell: sparse high partials that die faster the higher they are, until a soft tone is left |
+| `Stretch(numFrames, maxStretch)` | A sawtooth whose partials are pushed apart (partial k at harmonic k times the stretch): sparse and metallic, like a stiff string |
+| `NoiseTilt(numFrames, maxTilt, seed)` | A fixed cycle of noise whose highs go away as the position rises, from a hissing buzz to a rough low tone |
+| `HarmonicWalk(numFrames, maxHarmonic)` | One harmonic at a time, crossfading up from the fundamental to the `maxHarmonic`'th |
+| `StackedFM(numFrames, ratio1, ratio2, maxIndex)` | Three operators in a chain: dense, glassy and clangorous sidebands |
 | `Crossfade(numFrames, shapes...)` | Through any single cycle shapes in turn: `gen.Sine`, `gen.Triangle`, `gen.Saw`, `gen.Square` or your own functions of the phase |
 | `FromSound(samples, numFrames)`, `LoadSound(path, numFrames)` | Slices of a recording taken evenly through the parts that sound (silence is skipped), each looped with a short crossfade |
+
+`gen.Named(name)` gives a ready made table by name (made once and shared, `gen.Names()` lists them: the generators above with settings that suit them, for example `pdSaw`, `walsh`, `karplus`, `bell`, `stackedFM`), and `gen.For(preset)` the table a wavetable preset is made for (`gen.PresetTables`), else the brightness table. The brightness table is a full sawtooth from a third of the way on, so a position is heard best on a table that changes along all its frames.
 
 A slice of a recording is not a single cycle. Its 2048 samples last one cycle at 21.5 Hz, so a note
 plays the slice that many times faster: at 220 Hz the recording is about 10 times sped up and
@@ -111,24 +125,24 @@ hold, so try moving the `Position`.
 
 | Name | Function | Character |
 |---|---|---|
-| `pad` | `PadPreset` | Wide, slow pad: five detuned oscillators drifting slowly through the table |
-| `lead` | `LeadPreset` | Singing lead: three oscillators, vibrato, glide, a filter that opens at every note |
-| `pluck` | `PluckPreset` | Bright pluck: the position jumps up the table and falls back while the filter closes |
+| `pad` | `PadPreset` | Wide, slow pad on `pdDouble`: five detuned oscillators, the position drifts and an LFO carries it on, the wheel opens the filter |
+| `lead` | `LeadPreset` | Singing lead on `pdBend`: vibrato, glide, the filter envelope bends the position at every note, the wheel and the touch bend it further |
+| `pluck` | `PluckPreset` | Bright pluck on `sawFM`: the position jumps up the table and falls back (RC) while the filter closes, the touch and the wheel push it |
 | `bass` | `BassPreset` | Solid bass: one oscillator, a sine sub and a snapping lowpass |
 | `growl` | `GrowlPreset` | Moving bass: a fast LFO rocks the position |
-| `sweep` | `SweepPreset` | Evolving texture: the position travels through the whole table over four seconds |
-| `keys` | `KeysPreset` | Bell like keys: a detuned pair, struck attack, long decay |
-| `anthem` | `AnthemPreset` | Huge stack of seven wide oscillators for chords |
-| `strings` | `StringsPreset` | String section: five gently detuned oscillators, a slow bow, a little vibrato |
-| `vox` | `VoxPreset` | Vocal like lead: a resonant bandpass picks out a formant, vibrato and glide |
-| `brass` | `BrassPreset` | Brass section: the filter swells open in the attack and settles |
-| `organ` | `OrganPreset` | Steady organ: one oscillator with a sub, full sustain, fast release |
+| `sweep` | `SweepPreset` | Evolving texture on `harmonicWalk`: the position walks through the table over four seconds, a second oscillator walks on its own with an LFO |
+| `keys` | `KeysPreset` | Bell like keys on `stackedFM`: a detuned pair, struck attack, the position runs down the table as it rings, the touch and the key move it |
+| `anthem` | `AnthemPreset` | Huge stack of seven wide oscillators for chords on `saturate`: an LFO, the touch and the filter envelope push the position, the wheel opens the filter |
+| `strings` | `StringsPreset` | String section on `stretch`: five gently detuned oscillators, a slow bow that leans the position, a little vibrato |
+| `vox` | `VoxPreset` | Vocal like lead on `vowels`: a resonant bandpass, vibrato and glide; the wheel, a random value and an LFO move the vowel |
+| `brass` | `BrassPreset` | Brass section on `fm`: the filter swells open in the attack and the position with it, the touch digs in |
+| `organ` | `OrganPreset` | Steady organ on `drawbars`: one oscillator with a sub, full sustain; the wheel pulls the drawbars out, a fast LFO is the rotary speaker |
 | `reese` | `ReesePreset` | Reese bass: two oscillators detuned far apart, beating and phasing, with a sub |
 | `acid` | `AcidPreset` | Squelchy bass line: a resonant lowpass snapping open, glide |
-| `stab` | `StabPreset` | Short chord stab: four wide oscillators, a fast closing filter |
-| `drone` | `DronePreset` | Breathing drone: seven close oscillators, a very slow sweep, long fades |
-| `glass` | `GlassPreset` | Thin, airy bell: a highpass removes the body |
-| `riser` | `RiserPreset` | Tension builder: over six seconds the position climbs and the filter opens, hold the note |
+| `stab` | `StabPreset` | Short chord stab on `sync`: a fast closing filter, the filter envelope takes the sync out of the position |
+| `drone` | `DronePreset` | Breathing drone on `vector`: seven close oscillators, very slow sweeps, a second oscillator wanders the table on its own |
+| `glass` | `GlassPreset` | Thin, airy bell on `stackedFM`: a highpass removes the body, the table runs from the busy strike to the plain tone as it dies |
+| `riser` | `RiserPreset` | Tension builder on `pdSaw`: over six seconds the position climbs, the filter opens and the stack spreads, hold the note |
 
 Tables that suit them in `assets/wavetables2048`: dark and harmonic `DN Harm` and `VS Morph3`
 for pads and leads, `MS 20 Pulse2 PS1` for basses, `OPFoldFMFB`, `MSelfFB02` and `Add Synth3 Icarus`
@@ -145,10 +159,10 @@ sine (`wavetable.WarpModes`). The band limited level of the table is chosen for 
 the warp, which keeps most of the alias out, but a warp makes corners (mirror, bend) and steps (sync) the table cannot band limit, and the FM of the warps puts sidebands past the
 Nyquist frequency. `oversample` (`Config.Oversample`, 0 once, 1 twice, 2 four times a sample, the oscillators only, through `blocks/oversample`) brings those down: at C6 the sync
 has 7 dB less alias at twice a sample and 13 dB at four times, the mirror 6 and 12 dB, the FM tines 30 to 60 dB; the presets with a warp have it on (1 for the sync, mirror and bend,
-2 for the FM, except the noises: `snareHit`, `hatMetal`, `windFx`). A wav becomes a table with `wavetable.Load` or
+2 for the FM, except the noise: `windFx`). A wav becomes a table with `wavetable.Load` or
 `gen.LoadSound`.
 
-`Config.Mods` is an 8 slot [modulation matrix](../subtractive.md#modulation-matrix): sources filter env, amp env, lfo 1,
+`Config.Mods` is a 12 slot [modulation matrix](../subtractive.md#modulation-matrix): sources filter env, amp env, lfo 1,
 lfo 2 (plain sines, `lfo1Rate`, `lfo2Rate` in Hz, running when a slot uses them), velocity, key,
 random, wheel and `Ext1`...`Ext4` (value inputs 5 to 8, `wavetable.InExt1`); destinations `position`,
 `cutoff` (6 oct), `resonance`, `pitch` (24 st), `detune`, `spread`, `subLevel`, `level`, `warp`,

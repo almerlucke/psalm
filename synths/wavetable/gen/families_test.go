@@ -117,3 +117,54 @@ func TestFeedbackAndModulation(t *testing.T) {
 		t.Errorf("sin(p)*sin(3p) should hold the 2nd and 4th harmonics and no 1st: %.3f %.3f %.3f", a[1], a[2], a[4])
 	}
 }
+
+func TestMoreFamilies(t *testing.T) {
+	// a struck bell: the highs die as the position rises
+	bell := Bell(32)
+	if lo, hi := centroid(harmonics(bell, 0)), centroid(harmonics(bell, 1)); hi > lo/2 {
+		t.Errorf("bell: centroid %.1f to %.1f harmonics, expected it to fall", lo, hi)
+	}
+	// a sawtooth pushed apart: sparser (the partials sit at multiples of the stretch) and higher
+	st := Stretch(32, 4)
+	first := harmonics(st, 0)
+	if r := first[2] / first[1]; math.Abs(r-0.5) > 0.05 {
+		t.Errorf("stretch: the first frame is not a sawtooth (2nd/1st %.2f)", r)
+	}
+	if lo, hi := centroid(first), centroid(harmonics(st, 1)); hi < lo*1.5 {
+		t.Errorf("stretch: centroid %.1f to %.1f harmonics, expected it to rise", lo, hi)
+	}
+	// noise with a tilt: dark at the end, same seed same table
+	nt := NoiseTilt(32, 1.6, 3)
+	again, other := NoiseTilt(32, 1.6, 3), NoiseTilt(32, 1.6, 4)
+	same, differ := true, false
+	for j := range FrameSize {
+		p := float64(j) / FrameSize
+		same = same && nt.Sample(p, 0.3, 1e-9) == again.Sample(p, 0.3, 1e-9)
+		differ = differ || nt.Sample(p, 0.3, 1e-9) != other.Sample(p, 0.3, 1e-9)
+	}
+	if !same || !differ {
+		t.Errorf("noiseTilt seed: same table twice %v, another seed differs %v", same, differ)
+	}
+	if Stretch(8, math.NaN()) == nil || Stretch(8, math.Inf(1)) == nil {
+		t.Error("stretch with a bad stretch")
+	}
+	if lo, hi := centroid(harmonics(nt, 0)), centroid(harmonics(nt, 1)); hi > lo/5 {
+		t.Errorf("noiseTilt: centroid %.1f to %.1f harmonics, expected it to fall", lo, hi)
+	}
+	// a harmonic at a time: the last frame is the 24th
+	hw := harmonics(HarmonicWalk(48, 24), 1)
+	best := 0
+	for k := range hw {
+		if hw[k] > hw[best] {
+			best = k
+		}
+	}
+	if best != 24 {
+		t.Errorf("harmonicWalk: the last frame peaks at harmonic %d, expected 24", best)
+	}
+	mid := harmonics(HarmonicWalk(48, 24), 0.5)
+	if c := centroid(mid); c < 8 || c > 18 {
+		t.Errorf("harmonicWalk: the middle frame has a centroid of %.1f", c)
+	}
+	brighter(t, "stackedFM", StackedFM(32, 3, 5, 5), 3)
+}

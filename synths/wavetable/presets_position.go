@@ -73,13 +73,13 @@ func KeyMorphKeysPreset(table *Table) Config {
 }
 
 // TouchPDPluckPreset is a pluck on RC envelopes whose bend falls with the note: the position envelope takes the table from its bent end
-// back to the sine while the note dies (position envelope, -0.8), a hard touch starts it further along (slot 1, velocity to position,
+// back to the sine while the note dies (position envelope, +0.8), a hard touch starts it further along (slot 1, velocity to position,
 // +0.3) and opens the filter (slot 2, +0.25), the key keeps the high notes mellow (slot 3, key to cutoff, -0.2) and the wheel adds the
 // sub (slot 4, +0.4)
 func TouchPDPluckPreset(table *Table) Config {
 	cfg := preset(table)
-	cfg.Position = 0.9
-	cfg.PositionEnvAmount = -0.8
+	cfg.Position = 0.10
+	cfg.PositionEnvAmount = +0.80
 	cfg.PositionEnv = rcEnv(1, 320, 0, 200)
 	cfg.Unison = 2
 	cfg.Detune = 7
@@ -93,7 +93,7 @@ func TouchPDPluckPreset(table *Table) Config {
 	route(&cfg, 1, modmatrix.Velocity, "cutoff", 0.25)
 	route(&cfg, 2, modmatrix.Key, "cutoff", -0.2)
 	route(&cfg, 3, modmatrix.Wheel, "subLevel", 0.4)
-	cfg.Level = 0.8465 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
+	cfg.Level = 0.8796 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
 	return cfg
 }
 
@@ -125,13 +125,13 @@ func WalshArpPreset(table *Table) Config {
 }
 
 // StringDiesPreset is a plucked string made of the table: the table is a cycle of noise that loses its highs frame by frame, so the position
-// envelope runs through it as the note dies (position envelope, +1, RC) and the pluck rings out darker and darker; the velocity opens
+// envelope runs through it as the note dies (position envelope, -1, RC) and the pluck rings out darker and darker; the velocity opens
 // the first frame a little (slot 1, +0.15), the key shortens the ring of the high notes (slot 2, key to position, +0.25), a random
 // value moves the second oscillator (slot 3, +0.3) and the wheel brings the sub (slot 4, +0.3)
 func StringDiesPreset(table *Table) Config {
 	cfg := preset(table)
-	cfg.Position = 0
-	cfg.PositionEnvAmount = 1
+	cfg.Position = 1.00
+	cfg.PositionEnvAmount = -1.00
 	cfg.PositionEnv = rcEnv(1, 1100, 0.15, 400)
 	cfg.OscBLevel = 0.25
 	cfg.OscBOctave = 1
@@ -147,7 +147,7 @@ func StringDiesPreset(table *Table) Config {
 	route(&cfg, 1, modmatrix.Key, "position", 0.25)
 	route(&cfg, 2, modmatrix.Random, "oscBPosition", 0.3)
 	route(&cfg, 3, modmatrix.Wheel, "subLevel", 0.3)
-	cfg.Level = 1.4500 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1, then lowered 0.7 dB so no table of the tests peaks over 1.2
+	cfg.Level = 1.3671 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1, then lowered 0.7 dB so no table of the tests peaks over 1.2
 	return cfg
 }
 
@@ -178,13 +178,13 @@ func FeedbackLeadPreset(table *Table) Config {
 }
 
 // RingBellMorphPreset is a bell on a table of ring modulated FM: the position envelope takes the table from its busy end to the plain tone
-// as the bell dies (position envelope, -0.9, RC), a hard strike starts further in (slot 1, +0.3), a random value gives every strike
+// as the bell dies (position envelope, +0.9, RC), a hard strike starts further in (slot 1, +0.3), a random value gives every strike
 // another oscillator B (slot 2, position B, +0.6), the key takes the high notes down (slot 3, key to level, -0.2) and the wheel opens the
 // filter (slot 4, +0.3)
 func RingBellMorphPreset(table *Table) Config {
 	cfg := preset(table)
-	cfg.Position = 0.95
-	cfg.PositionEnvAmount = -0.9
+	cfg.Position = 0.05
+	cfg.PositionEnvAmount = +0.90
 	cfg.PositionEnv = rcEnv(1, 1600, 0, 900)
 	cfg.OscBLevel = 0.4
 	cfg.OscBOctave = 1
@@ -201,7 +201,7 @@ func RingBellMorphPreset(table *Table) Config {
 	route(&cfg, 1, modmatrix.Random, "oscBPosition", 0.6)
 	route(&cfg, 2, modmatrix.Key, "level", -0.2)
 	route(&cfg, 3, modmatrix.Wheel, "cutoff", 0.3)
-	cfg.Level = 0.7998 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
+	cfg.Level = 0.8142 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
 	return cfg
 }
 

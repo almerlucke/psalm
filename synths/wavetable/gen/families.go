@@ -218,6 +218,98 @@ func SawFM(numFrames int, ratio int, maxIndex float64) *wavetable.Table {
 	})
 }
 
+// Bell is a struck bell dying away, a frame for each moment: the first has the partials of a bell (a few sparse, high ones next to the fundamental,
+// whole number ratios so the cycle closes) and the higher a partial, the faster it dies as the position rises, until a soft tone is left
+func Bell(numFrames int) *wavetable.Table {
+	partials := map[int]float64{1: 1, 2: 0.5, 3: 0.35, 4: 0.6, 6: 0.4, 7: 0.25, 9: 0.3, 11: 0.2, 13: 0.15, 16: 0.1}
+	return fromLevels(numFrames, 16, func(position float64, levels []float64) {
+		for k, a := range partials {
+			levels[k-1] = a * math.Exp(-position*float64(k-1)*0.45)
+		}
+	})
+}
+
+// Stretch is a sawtooth whose partials are pushed apart: partial k sits at the harmonic round(k*stretch), the stretch rising from 1 (a sawtooth) to
+// maxStretch over the frames (a partial between two harmonics is shared by both, so a sweep glides), so the spectrum gets sparser and metallic, like a stiff string or a plate
+func Stretch(numFrames int, maxStretch float64) *wavetable.Table {
+	if !(maxStretch >= 1) || math.IsInf(maxStretch, 0) { // also NaN
+		maxStretch = 1
+	}
+	const partials = 60
+	return fromLevels(numFrames, partials, func(position float64, levels []float64) {
+		stretch := 1 + position*(maxStretch-1)
+		for k := 1; k <= partials; k++ {
+			// a partial between two harmonics is shared by them, so the partials glide as the position moves
+			x := float64(k) * stretch
+			lo := int(x)
+			frac := x - float64(lo)
+			if lo >= 1 && lo <= len(levels) {
+				levels[lo-1] += (1 - frac) / float64(k)
+			}
+			if lo+1 <= len(levels) {
+				levels[lo] += frac / float64(k)
+			}
+		}
+	})
+}
+
+// NoiseTilt is a fixed cycle of noise (random level for each of the first 300 harmonics, from seed) whose highs are taken away as the position rises: the tilt of
+// the spectrum goes from flat (bright, hissing) to steep (dark, a rough low tone). The cycle repeats at the pitch, so it buzzes in tune, not like a hiss
+func NoiseTilt(numFrames int, maxTilt float64, seed uint64) *wavetable.Table {
+	if !(maxTilt >= 0) || math.IsInf(maxTilt, 0) { // also NaN
+		maxTilt = 0
+	}
+	const harmonics = 300
+	rng := rand.New(rand.NewPCG(seed, seed^0x2545f4914f6cdd1d))
+	base := make([]float64, harmonics)
+	for i := range base {
+		base[i] = 0.2 + 0.8*rng.Float64()
+	}
+	return fromLevels(numFrames, harmonics, func(position float64, levels []float64) {
+		tilt := position * maxTilt
+		for k := 1; k <= harmonics; k++ {
+			levels[k-1] = base[k-1] * math.Pow(float64(k), -tilt)
+		}
+	})
+}
+
+// HarmonicWalk is a formant peak that walks up a sawtooth spectrum: the sawtooth (partials 1/k, kept soft) is the body and a peak about one
+// harmonic wide, crossfading from one harmonic to the next, sweeps from the fundamental up to the maxHarmonic'th as the position rises (and a
+// little extra fundamental at the start), like a resonant filter swept over a voice: a vowel like sweep, not a whistle
+func HarmonicWalk(numFrames int, maxHarmonic int) *wavetable.Table {
+	maxHarmonic = max(2, min(maxHarmonic, 200))
+	return fromLevels(numFrames, maxHarmonic, func(position float64, levels []float64) {
+		for k := 1; k <= 3*maxHarmonic && k <= len(levels); k++ {
+			levels[k-1] += 0.3 / float64(k)
+		}
+		x := position * float64(maxHarmonic-1)
+		k := min(int(x), maxHarmonic-2)
+		frac := x - float64(k)
+		for _, h := range [][2]float64{{float64(k), 1 - frac}, {float64(k + 1), frac}} {
+			i := int(h[0])
+			levels[i] += h[1]
+			// the flanks of the peak
+			if i > 0 {
+				levels[i-1] += 0.45 * h[1]
+			}
+			levels[i+1] += 0.45 * h[1]
+		}
+		levels[0] += 0.3 * (1 - position)
+	})
+}
+
+// StackedFM is three operators in a chain, as on a small FM synth: a sine modulated by a sine at ratio1 which is itself modulated by a sine at ratio2 (the
+// whole numbers are rounded up to 1 or more), the index rising from 0 to maxIndex. The inner modulation makes the sidebands branch, which gives the dense,
+// glassy and clangorous sounds that one modulator can't
+func StackedFM(numFrames int, ratio1, ratio2 int, maxIndex float64) *wavetable.Table {
+	ratio1, ratio2 = max(1, ratio1), max(1, ratio2)
+	return wavetable.FromFunc(numFrames, FrameSize, func(position float64, phase float64) float64 {
+		p := 2 * math.Pi * phase
+		i := position * maxIndex
+		return math.Sin(p + i*math.Sin(float64(ratio1)*p+0.7*i*math.Sin(float64(ratio2)*p)))
+	})
+}
+
 // tables are the tables that have a name (to choose one by name), each made when it is asked for
 var tables = map[string]func() *wavetable.Table{
 	"brightness":   func() *wavetable.Table { return Brightness(32) },
@@ -241,6 +333,18 @@ var tables = map[string]func() *wavetable.Table{
 	"ringFM":       func() *wavetable.Table { return RingFM(48, 3, 6) },
 	"modulo":       func() *wavetable.Table { return Modulo(48, 6) },
 	"sawFM":        func() *wavetable.Table { return SawFM(48, 2, 6) },
+	"bell":         func() *wavetable.Table { return Bell(48) },
+	"stretch":      func() *wavetable.Table { return Stretch(48, 4) },
+	"noiseTilt":    func() *wavetable.Table { return NoiseTilt(48, 1.6, 11) },
+	"harmonicWalk": func() *wavetable.Table { return HarmonicWalk(48, 24) },
+	"stackedFM":    func() *wavetable.Table { return StackedFM(48, 3, 5, 5) },
+	"vector":       func() *wavetable.Table { return Crossfade(48, Sine, Triangle, Saw, Square, Sine) },
+	"bitCrush":     func() *wavetable.Table { return Quantize(48, 3) },
+	"steps":        func() *wavetable.Table { return Steps(48, 3) },
+	"comb":         func() *wavetable.Table { return Comb(48, 0.4) },
+	"saturate":     func() *wavetable.Table { return Saturate(48, 12) },
+	"oddEven":      func() *wavetable.Table { return OddEven(48) },
+	"foldBias":     func() *wavetable.Table { return Fold(48, 10, 0.3) },
 }
 
 var (
