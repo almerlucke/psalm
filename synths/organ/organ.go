@@ -335,7 +335,7 @@ func (o *Organ) Receive(value any, index int) {
 // (0 off, 1 second, 2 third), "percFast", "percSoft", "vibrato" (0 off, 1-3 V1-V3, 4-6 C1-C3),
 // "vibratoHz", "lfo2Rate", "click", "clickRand", "leakage", "drive", "tone", "level", "tonewheel", "contactSpread" (ms), "vibratoScale", the Leslie ("leslie" 0-1, "leslieSpeed" 0-1: stop, slow, fast, "lesliePosition"), the "sustain" pedal (above 0.5 is
 // down), the filter (voicefilter: "filterType", "cutoff", "resonance", ...) and the matrix
-// (modmatrix: "mod1Src", "mod1Dest", "mod1Amount", ..., "ext1" to "ext4")
+// (modmatrix: "mod1Src", "mod1Dest", "mod1Amount", "mod1Unipolar", ..., "ext1" to "ext4")
 func (o *Organ) ReceiveMessage(msg psalm.Message) {
 	if command, ok := msg.StrVal("command"); ok && command == "trigger" {
 		tick := msg.MustTickVal("tick")

@@ -142,3 +142,31 @@ The stages from genny's newer shapers (folds, the tube, dead zones, curves, smoo
 | splitLead | SplitLead | a folded sine on the left and a CZ saw on the right, each opening with the note |
 | wideFoldPad | WideFoldPad | one chain made wide: a fold that is deeper on the right (stereo m1), so the left is soft and the right bright |
 | wideMorph | WideMorph | a pad that travels through a sine, a triangle, a bend of two sines and a narrow pulse, the left behind the right (stereo morph) |
+
+## Matrix and RC envelopes
+
+These lean on the modulation matrix (three or more slots from different sources: velocity, key, wheel, a random value a note, the LFOs, cabled values) and, where an analog envelope would fall away fast and then linger, on RC envelopes (the `Curve` setting of the amp, morph, shape and pitch envelopes). Every one is checked to sound different with the matrix removed and, with RC, different on lines.
+
+| Name | Function | Sound |
+|---|---|---|
+| rcFoldBass | RCFoldBass | Bass whose fold falls on an RC curve: it bites and rounds off; velocity and wheel fold it further, the key calms the high notes |
+| rcBellMorph | RCBellMorph | Bell that rings through its colours: the morph falls on an RC curve from a bright bend of the phase to a sine, high notes are softer |
+| elasticPluck | ElasticPluck | Pluck that stretches: the shape envelope folds it in and lets go, velocity brings the harder wave, a random shift of the second line |
+| driftPad | DriftPad | Pad that never turns the same way twice: two slow LFOs on morph and a macro, a random value a note on another, the wheel moves the morph and opens the filter |
+| wheelGrowl | WheelGrowl | Growling mono lead: the wheel brings in the cross modulation and folds the first line, velocity and key move the macros |
+| touchKeys | TouchKeys | Electric piano of the touch: velocity brings in the bark, the key plains the high notes, a tremolo from LFO2, the wheel widens, RC envelopes |
+| randomMallet | RandomMallet | Mallet that never strikes the same way: a random value a note moves the morph, a macro and the second line's pitch |
+| cabledMorph | CabledMorph | Morphing tone made for cables: morph, two macros and the width moved by the four cabled values (InExt1 to InExt4) |
+| gateFold | GateFold | Gated, folded pad: a fast LFO chops the level, the wheel brings the fold, velocity and key set the colour |
+| rcDive | RCDive | Pitch dive on an RC curve from a bright fold to a sine: a kick, a tom or a laser by where it is played |
+| keyBloomPluck | KeyBloomPluck | Pluck whose colour follows the key: round low, opening into the second wave high, a harder touch opens it more |
+
+### An LFO taken as 0 to 1 (unipolar)
+
+A slot with `Unipolar` takes an LFO as 0 to 1: the setting only moves one way from where it is set.
+
+| Name | Function | Sound |
+|---|---|---|
+| unipolarFold | UnipolarFold | Pad whose fold only deepens from a pure sine under the slow LFO, the wheel and velocity fold it further |
+| unipolarFM | UnipolarFM | Phase modulation whose index the LFO only raises, with a tremolo that only dips, the wheel raises the index |
+| unipolarMorph | UnipolarMorph | Pad that only moves on from a pure sine to a folded one under the slow LFO |

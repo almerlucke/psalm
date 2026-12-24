@@ -107,6 +107,11 @@ An LFO without any destination amount, or with rate 0, is off.
 an amount (-1 to 1, of the span of the destination). It does what the fixed LFO amounts can't:
 per note, from any source, to nearly any setting.
 
+A source that swings both ways (the LFOs, `Key`, `Random`) moves a setting up and down around where it is set. A slot with
+`Unipolar: true` takes it as 0 to 1 instead, so the lowest of the swing moves nothing and the setting only goes one way from
+where it is set (up for a positive amount, down for a negative one). It has no effect on a source that already runs from 0 to 1.
+In the editors it is the switch `mod1Unipolar` (to `mod8`), in every synth with the matrix.
+
 ```go
 cfg.Mods[0] = modmatrix.Slot{Src: modmatrix.Wheel, Dest: "cutoff", Amount: 0.5}   // wheel opens the filter 3 octaves
 cfg.Mods[1] = modmatrix.Slot{Src: modmatrix.Velocity, Dest: "pulseWidth", Amount: 1}
@@ -146,7 +151,7 @@ module on input 5 with a slot `Ext1` to `cutoff` is a vibrato of the filter that
 | Oscillators | `osc1Waveform`, `osc2Waveform`, `osc1Level`, `osc2Level`, `osc2Detune`, `osc2Octave`, `pulseWidth`, `subLevel`, `noiseLevel`, `noiseType`, `ringModLevel`, `sync`, `fmAmount`, `drive` |
 | Filter | `filterType`, `filterMode`, `ladderMode`, `filterDrive`, `filterOversample`, `cutoff`, `resonance`, `filterEnvAmount`, `keyTrack`, `vowel`, `formantShift` |
 | LFOs | `lfo1Waveform`, `lfo1Rate`, `lfo1Delay`, `lfo1KeySync`, `lfo1Pitch`, `lfo1Cutoff`, `lfo1PulseWidth`, `lfo1Amp`, and the same with `lfo2` |
-| Matrix | `mod1Src`, `mod1Dest`, `mod1Amount` (to `mod8`), `ext1` to `ext4` |
+| Matrix | `mod1Src`, `mod1Dest`, `mod1Amount`, `mod1Unipolar` (to `mod8`), `ext1` to `ext4` |
 
 Settings sent with a note change that voice and stay until changed again, so a sequence can step
 through settings note by note (see `cmd/examples/subtractive2`).

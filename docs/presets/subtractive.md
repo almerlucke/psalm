@@ -90,3 +90,35 @@
 | clap | ClapPreset | Hand clap: noise through a band pass around 1.2 kHz, with a quick double burst of the envelope |
 | rimShot | RimShotPreset | Rim shot: two short, high pulses with a click of noise through a band pass |
 | cowbell | CowbellPreset | Cowbell: two squares a tritone apart through a band pass, a short knock |
+
+## Matrix and RC envelopes
+
+These lean on the modulation matrix (three or more slots from different sources: velocity, key, wheel, a random value a note, the envelopes, the LFOs, cabled values) and, where an analog voice would have it, on envelopes that follow an RC curve (the amplitude and filter envelopes `Curve` setting: fast at first, then lingering). Every one is checked to sound different with the matrix removed and, with RC, different on lines.
+
+| Name | Function | Sound |
+|---|---|---|
+| rcSubPluck | RCSubPluckPreset | Round bass pluck on RC envelopes: velocity and key open the filter, a random hair of detune a note |
+| rcStab | RCStabPreset | Chord stab: pulse and saw through a ladder that snaps shut on an RC curve, the pulse width follows the velocity, the wheel opens the filter |
+| elasticBass | ElasticBassPreset | Rubbery square bass: the filter envelope pushes the pulse width, so the note thins and fills out as it falls; the wheel brings in FM |
+| breathPad | BreathPadPreset | Slow pad that breathes: a second LFO moves the filter, every note has its own detune, the wheel adds noise and brightness |
+| driftBrass | DriftBrassPreset | Brass that swells on an RC filter envelope, every note slightly out of tune, velocity opens the filter and pushes the drive |
+| rubberLead | RubberLeadPreset | Gliding lead (a note played over another slides): the wheel bends and drives it, a cabled value (InExt1) opens the filter, velocity sharpens it |
+| talkBox | TalkBoxPreset | A voice that talks: saws through the formant filter, the wheel and a slow LFO move the vowel, every note starts on another |
+| bellFM | BellFMPreset | Struck FM bell on RC envelopes: the filter envelope drives the FM, so it starts bright and rings pure; high notes are softer |
+| gateTrance | GateTrancePreset | Gated trance pad: a square LFO chops the level, the wheel speeds the chop up, the velocity sets the level, the key brightens it |
+| diveKick | DiveKickPreset | Kick whose pitch dive is the filter envelope through the matrix, on RC; velocity deepens it, the wheel adds sub |
+| randomPluck | RandomPluckPreset | Sequencer pluck that never repeats: a sample and hold LFO and a random value a note move cutoff, width and pitch |
+| wheelSync | WheelSyncPreset | Synced lead: the wheel, the velocity and the filter envelope all sweep the synced oscillator, RC envelopes |
+| cabledAcid | CabledAcidPreset | Acid line made for cables: cutoff, resonance and drive moved by the three cabled values (InExt1 to InExt3), the velocity accents |
+| rcPadSwell | RCPadSwellPreset | Pad that swells in with the filter opening fast and then lingering; LFO and wheel move the pulse width, the key brightens and softens |
+| keyScaleHarp | KeyScaleHarpPreset | Plucked harp whose tone follows the key: dark low, bright high |
+
+### An LFO taken as 0 to 1 (unipolar)
+
+A slot with `Unipolar` takes an LFO as 0 to 1: the setting only moves one way from where it is set.
+
+| Name | Function | Sound |
+|---|---|---|
+| unipolarWah | UnipolarWahPreset | Wah on two saws: the filter rests dark and the LFO only opens it, the wheel speeds it up |
+| unipolarDip | UnipolarDipPreset | Pad with a tremolo that only dips from full level, the wheel speeds it up |
+| unipolarSweep | UnipolarSweepPreset | Thin pulse that the LFO only widens towards a square, the wheel opens the filter |

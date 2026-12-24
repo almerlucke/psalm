@@ -11,7 +11,7 @@
 //	m.Eval()
 //	cutoff *= math.Exp2(m.Mod(dCutoff))            // the amount of the slots, times the span of the destination
 //
-// The settings of the slots are messages ("mod1Src", "mod1Dest", "mod1Amount") and are described
+// The settings of the slots are messages ("mod1Src", "mod1Dest", "mod1Amount", "mod1Unipolar") and are described
 // for an editor (Describe), so they are saved in a preset and edited like any other setting.
 package modmatrix
 
@@ -58,7 +58,13 @@ type Slot struct {
 	Src    Source
 	Dest   string
 	Amount float64 // -1 to 1, of the span of the destination
+	// Unipolar takes a source that runs from -1 to 1 (an LFO, the key, a random value) as 0 to 1 (a half of the swing: the lowest of it is
+	// no move at all, so the destination is moved one way from where it is set); a source that runs from 0 to 1 is as it was
+	Unipolar bool
 }
+
+// Bipolar says whether a source runs from -1 to 1
+func Bipolar(s Source) bool { return s == LFO1 || s == LFO2 || s == Key || s == Random }
 
 // Dest is a setting a voice lets the matrix move: its key (as in its params), the label shown for
 // it, and its span: how far a full source (1) with a full amount (1) moves it, in the unit the voice
@@ -73,6 +79,7 @@ type slot struct {
 	src    Source
 	dest   int // -1 for none
 	amount float64
+	uni    bool // a bipolar source taken as 0 to 1 (kept as set, whatever the source, so a message can come in any order)
 }
 
 // Matrix holds the slots of a voice
@@ -118,14 +125,14 @@ func (m *Matrix) Set(i int, s Slot) {
 	if s.Dest != "" {
 		d = m.Index(s.Dest)
 	}
-	m.slots[i] = slot{src: s.Src, dest: d, amount: max(-1, min(s.Amount, 1))}
+	m.slots[i] = slot{src: s.Src, dest: d, amount: max(-1, min(s.Amount, 1)), uni: s.Unipolar}
 	m.refresh()
 }
 
 // Slot returns a slot
 func (m *Matrix) Slot(i int) Slot {
 	s := m.slots[i]
-	out := Slot{Src: s.src, Amount: s.amount}
+	out := Slot{Src: s.src, Amount: s.amount, Unipolar: s.uni}
 	if s.dest >= 0 {
 		out.Dest = m.dests[s.dest].Key
 	}
@@ -195,7 +202,11 @@ func (m *Matrix) Eval(sr float64) {
 		if s.src == None || s.dest < 0 || s.amount == 0 {
 			continue
 		}
-		m.out[s.dest] += m.Values[s.src] * s.amount * m.dests[s.dest].Span
+		v := m.Values[s.src]
+		if s.uni && Bipolar(s.src) {
+			v = (v + 1) / 2
+		}
+		m.out[s.dest] += v * s.amount * m.dests[s.dest].Span
 	}
 }
 
@@ -209,22 +220,22 @@ func (m *Matrix) Mod(dest int) float64 {
 
 // the message keys of the slots and externals, made once: Receive runs on the audio thread and must not allocate
 var (
-	slotKeys [Slots]struct{ src, dest, amount string }
+	slotKeys [Slots]struct{ src, dest, amount, uni string }
 	extKeys  [Exts]string
 )
 
 func init() {
 	for i := range Slots {
 		p := fmt.Sprintf("mod%d", i+1)
-		slotKeys[i].src, slotKeys[i].dest, slotKeys[i].amount = p+"Src", p+"Dest", p+"Amount"
+		slotKeys[i].src, slotKeys[i].dest, slotKeys[i].amount, slotKeys[i].uni = p+"Src", p+"Dest", p+"Amount", p+"Unipolar"
 	}
 	for i := range Exts {
 		extKeys[i] = fmt.Sprintf("ext%d", i+1)
 	}
 }
 
-// Receive takes "mod<n>Src", "mod<n>Dest" (0 for none, then the destinations in order), "mod<n>Amount"
-// and "ext<n>" (0 to 1) from a message, n from 1
+// Receive takes "mod<n>Src", "mod<n>Dest" (0 for none, then the destinations in order), "mod<n>Amount",
+// "mod<n>Unipolar" (0 or 1) and "ext<n>" (0 to 1) from a message, n from 1
 func (m *Matrix) Receive(msg psalm.Message) {
 	for i := range Slots {
 		k := &slotKeys[i]
@@ -238,6 +249,7 @@ func (m *Matrix) Receive(msg psalm.Message) {
 			}
 		})
 		msg.IfFltVal(k.amount, func(v float64) { s.Amount, set = v, true })
+		msg.IfBoolVal(k.uni, func(v bool) { s.Unipolar, set = v, true })
 		if set {
 			m.Set(i, s)
 		}
@@ -264,6 +276,7 @@ func (m *Matrix) Describe(group string) []params.Param {
 			params.C(group, p+"Src", SourceNames, int(s.Src), params.Label(fmt.Sprintf("%d source", i+1))),
 			params.C(group, p+"Dest", dests, d, params.Label(fmt.Sprintf("%d to", i+1))),
 			params.K(group, p+"Amount", -1, 1, s.Amount, params.Label(fmt.Sprintf("%d amount", i+1))),
+			params.S(group, p+"Unipolar", s.Unipolar, params.Label(fmt.Sprintf("%d unipolar", i+1)), params.Hint("a source that swings both ways (an LFO, the key, a random value) as 0 to 1: it moves the setting one way from where it is set")),
 		)
 	}
 	for i := range Exts {

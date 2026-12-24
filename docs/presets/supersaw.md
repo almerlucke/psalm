@@ -50,3 +50,31 @@
 |---|---|---|
 | dive | Dive | Effect that falls: the pitch drops an octave over the first seconds as the filter closes |
 | riseUp | RiseUp | Riser: the pitch and the cutoff climb for three seconds |
+
+## Matrix and RC envelopes
+
+These lean on the modulation matrix (three or more slots from different sources: velocity, key, wheel, a random value a note, the envelopes, the LFOs, cabled values) and, where an analog envelope would fall away fast and then linger, on RC envelopes (`Curve` of the amp and filter envelopes). Every one is checked to sound different with the matrix removed and, with RC, different on lines.
+
+| Name | Function | Sound |
+|---|---|---|
+| rcStabSaw | RCStabSaw | Trance stab on RC envelopes: the filter snaps shut and lingers, velocity opens it and widens the saws, the wheel pulls them apart |
+| rcPluckSaw | RCPluckSaw | Pluck of saws on a short RC envelope: a sub that follows the touch, a random hair of detune a note |
+| rcBassSaw | RCBassSaw | Unison bass that thumps: RC filter envelope and sub, velocity and wheel push the cutoff and the resonance |
+| wheelWall | WheelWall | Wall of twelve saws the wheel opens, from a tight unison to a wide smear, the filter and ensemble following |
+| breathStrings | BreathStrings | Strings that breathe: a slow triangle moves the ensemble and the cutoff, a random detune a note |
+| touchBrass | TouchBrass | Brass the touch plays: a soft note dark and narrow, a hard one blares open and wide, a vibrato from LFO 2, the wheel adds resonance |
+| randomArp | RandomArp | Arpeggio pluck that never plays a note the same way: a random value a note moves detune, cutoff and spread |
+| cabledSaw | CabledSaw | Supersaw made for cables: detune, mix, cutoff and resonance moved by the four cabled values (InExt1 to InExt4) |
+| gateSaw | GateSaw | Gated pad: a fast LFO chops the level, the wheel opens the filter and brings in the ensemble |
+| swellLead | SwellLead | Lead on RC envelopes with a vibrato from the second LFO, the wheel bends it up a little and widens the saws |
+| keyChoir | KeyChoir | Choir of five saws whose colour follows the key: dark and wide low, bright and tight high, a slow ensemble |
+
+### An LFO taken as 0 to 1 (unipolar)
+
+A slot with `Unipolar` takes an LFO as 0 to 1: the setting only moves one way from where it is set.
+
+| Name | Function | Sound |
+|---|---|---|
+| unipolarWahSaw | UnipolarWahSaw | Wah on a supersaw: the filter rests dark and the LFO only opens it, the wheel speeds it up |
+| unipolarTremSaw | UnipolarTremSaw | Supersaw with a tremolo that only dips from full level, the wheel widens the saws |
+| unipolarRise | UnipolarRise | Tight unison that the slow LFO only pulls apart in detune and width, the wheel opens the filter |

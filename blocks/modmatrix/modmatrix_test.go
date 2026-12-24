@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/almerlucke/psalm"
+	"github.com/almerlucke/psalm/params"
 )
 
 var testDests = []Dest{{Key: "cutoff", Label: "cutoff", Span: 6}, {Key: "level", Label: "level", Span: 1}}
@@ -71,7 +72,7 @@ func TestMatrixExtGlides(t *testing.T) {
 func TestMatrixDescribe(t *testing.T) {
 	m := New(testDests)
 	ps := m.Describe("Mod")
-	if len(ps) != Slots*3+Exts {
+	if len(ps) != Slots*4+Exts {
 		t.Fatalf("%d settings", len(ps))
 	}
 	for _, p := range ps {
@@ -89,5 +90,58 @@ func TestMatrixReceiveDoesNotAllocate(t *testing.T) {
 	msg := psalm.Message{"note": 60}
 	if n := testing.AllocsPerRun(100, func() { m.Receive(msg) }); n != 0 {
 		t.Fatalf("Receive allocates %v times", n)
+	}
+}
+
+// a unipolar slot takes a bipolar source as 0 to 1: the lowest of the swing moves nothing, the highest all of it
+func TestUnipolarSlot(t *testing.T) {
+	dests := []Dest{{Key: "cutoff", Span: 6}}
+	for _, tc := range []struct {
+		src  Source
+		in   float64
+		uni  bool
+		want float64
+	}{
+		{LFO1, -1, false, -3}, {LFO1, 1, false, 3}, {LFO1, -1, true, 0}, {LFO1, 0, true, 1.5}, {LFO1, 1, true, 3},
+		{Key, -1, true, 0}, {Random, 1, true, 3},
+		{Wheel, 1, true, 3}, {Wheel, 0, true, 0}, // a source from 0 to 1 is as it was
+		{AmpEnv, 1, true, 3},
+	} {
+		m := New(dests)
+		m.Set(0, Slot{Src: tc.src, Dest: "cutoff", Amount: 0.5, Unipolar: tc.uni})
+		m.Values[tc.src] = tc.in
+		m.Eval(44100)
+		if got := m.Mod(0); math.Abs(got-tc.want) > 1e-9 {
+			t.Errorf("source %v at %v unipolar %v: %v, want %v", tc.src, tc.in, tc.uni, got, tc.want)
+		}
+	}
+}
+
+// the flag is kept in the slot, set by a message, described as a switch
+func TestUnipolarMessageAndDescribe(t *testing.T) {
+	m := New([]Dest{{Key: "cutoff", Span: 6}})
+	m.Set(0, Slot{Src: LFO1, Dest: "cutoff", Amount: 1})
+	m.Receive(psalm.Message{"mod1Unipolar": 1.0})
+	if !m.Slot(0).Unipolar {
+		t.Fatal("the message should make the slot unipolar")
+	}
+	m.Receive(psalm.Message{"mod1Unipolar": false})
+	if m.Slot(0).Unipolar {
+		t.Fatal("and take it back")
+	}
+	m.Set(0, Slot{Src: Wheel, Dest: "cutoff", Amount: 1, Unipolar: true})
+	m.Values[Wheel] = 1
+	m.Eval(44100)
+	if got := m.Mod(0); math.Abs(got-6) > 1e-9 {
+		t.Fatalf("a source that is not bipolar has no polarity to change: %v", got)
+	}
+	found := false
+	for _, p := range m.Describe("Mod") {
+		if p.Key == "mod1Unipolar" && p.Kind == params.Switch {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("the editor should get a switch for the polarity")
 	}
 }

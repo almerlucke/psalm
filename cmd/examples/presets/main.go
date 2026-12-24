@@ -1,4 +1,4 @@
-// Presets: a tour of the showcase presets of the synths (the shaper synth's all eighty-seven), each playing what suits it for two bars: a
+// Presets: a tour of the showcase presets of the synths (the shaper synth's all hundred and one), each playing what suits it for two bars: a
 // chord for pads and drones, a line for leads, an arpeggio for plucks, a bass line for basses, a beat
 // for the drum kits. The name of each prints as it starts.
 //
@@ -126,6 +126,20 @@ func main() {
 		{"supersaw", "breathing", pad, 0, ss(supersaw.Breathing, 8)},
 		{"supersaw", "swarm", pad, 0, ss(supersaw.Swarm, 8)},
 		{"supersaw", "glideLead", lead, 0, ss(supersaw.GlideLead, 1)}, // one voice: it glides note to note
+		{"supersaw", "rcStabSaw", pad, 0, ss(supersaw.RCStabSaw, 8)},
+		{"supersaw", "rcPluckSaw", arp, 0, ss(supersaw.RCPluckSaw, 8)},
+		{"supersaw", "rcBassSaw", bass, 0, ss(supersaw.RCBassSaw, 4)},
+		{"supersaw", "wheelWall", pad, 0, ss(supersaw.WheelWall, 8)},
+		{"supersaw", "breathStrings", pad, 0, ss(supersaw.BreathStrings, 8)},
+		{"supersaw", "touchBrass", lead, 0, ss(supersaw.TouchBrass, 4)},
+		{"supersaw", "randomArp", arp, 0, ss(supersaw.RandomArp, 8)},
+		{"supersaw", "cabledSaw", pad, 0, ss(supersaw.CabledSaw, 8)},
+		{"supersaw", "gateSaw", pad, 0, ss(supersaw.GateSaw, 8)},
+		{"supersaw", "swellLead", lead, 0, ss(supersaw.SwellLead, 1)},
+		{"supersaw", "keyChoir", pad, 0, ss(supersaw.KeyChoir, 8)},
+		{"supersaw", "unipolarWahSaw", lead, 0, ss(supersaw.UnipolarWahSaw, 4)},
+		{"supersaw", "unipolarTremSaw", pad, 0, ss(supersaw.UnipolarTremSaw, 8)},
+		{"supersaw", "unipolarRise", pad, 0, ss(supersaw.UnipolarRise, 8)},
 		{"shaper", "subSine", held, 0, sh(shaper.SubSine)},
 		{"shaper", "kickSub", hits, -3, sh(shaper.KickSub)},
 		{"shaper", "reese", held, 0, sh(shaper.Reese)},
@@ -213,6 +227,20 @@ func main() {
 		{"shaper", "splitLead", lead, 0, sh(shaper.SplitLead)},
 		{"shaper", "wideFoldPad", pad, 0, sh(shaper.WideFoldPad)},
 		{"shaper", "wideMorph", pad, 0, sh(shaper.WideMorph)},
+		{"shaper", "rcFoldBass", bass, 0, sh(shaper.RCFoldBass)},
+		{"shaper", "rcBellMorph", hits, 0, sh(shaper.RCBellMorph)},
+		{"shaper", "elasticPluck", arp, 0, sh(shaper.ElasticPluck)},
+		{"shaper", "driftPad", pad, 0, sh(shaper.DriftPad)},
+		{"shaper", "wheelGrowl", lead, 0, sh(shaper.WheelGrowl)},
+		{"shaper", "touchKeys", arp, 0, sh(shaper.TouchKeys)},
+		{"shaper", "randomMallet", arp, 0, sh(shaper.RandomMallet)},
+		{"shaper", "cabledMorph", pad, 0, sh(shaper.CabledMorph)},
+		{"shaper", "gateFold", pad, 0, sh(shaper.GateFold)},
+		{"shaper", "rcDive", hits, -2, sh(shaper.RCDive)},
+		{"shaper", "keyBloomPluck", arp, 0, sh(shaper.KeyBloomPluck)},
+		{"shaper", "unipolarFold", pad, 0, sh(shaper.UnipolarFold)},
+		{"shaper", "unipolarFM", arp, 0, sh(shaper.UnipolarFM)},
+		{"shaper", "unipolarMorph", pad, 0, sh(shaper.UnipolarMorph)},
 		{"drumsynth", "electro", beat, 0, kit(drumsynth.KitElectro)},
 		{"drumsynth", "trap", beat, 0, kit(drumsynth.KitTrap)},
 		{"drumsynth", "industrial", beat, 0, kit(drumsynth.KitIndustrial)},
