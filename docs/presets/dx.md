@@ -144,3 +144,16 @@
 | velocityFM | VelocityFM | VelocityFM is a piano where velocity opens the modulators: soft notes are plain, hard notes ring with bells |
 | filterPluck | FilterPluck | FilterPluck is a synthetic pluck: a saw through a resonant low pass whose envelope falls, brighter on hard notes |
 | wheelPad | WheelPad | WheelPad is a pad whose filter the mod wheel opens, and a slow LFO that breathes on it |
+
+## Matrix
+
+| Name | Function | Sound |
+|---|---|---|
+| keyBell | KeyBell | KeyBell is a bell that changes over the keyboard and between notes: the key takes the inharmonic modulator (op 4) down as the note goes up (-0.3 of its gain), velocity widens the modulation depth (0.4 of 2), a random value moves the pitch of each note a little (0.015 of 24 semitones either way) and the wheel brings in the high partial (op 6 gain +0.35) |
+| swellFM | SwellFM | SwellFM is a brass like swell that the envelopes open: the amplitude envelope widens the modulation depth (0.5 of 2) as the note swells, the filter envelope opens the low pass (0.5 of 6 octaves), velocity opens it further (0.15) and the wheel adds feedback (0.4) |
+| chanceGlass | ChanceGlass | ChanceGlass is a glass piano whose timbre is thrown at each note: a random value moves the gain of op 2 (0.3) and, the other way, of op 4 (-0.3), velocity adds feedback (0.3), the wheel widens the modulation depth (0.4 of 2) and the key takes the top partial down (op 6 gain -0.3) as the note goes up |
+| cabledFM | CabledFM | CabledFM is a stack whose character is cabled in: Ext 1 widens the modulation depth (0.8 of 2), Ext 2 sets the feedback (1), Ext 3 sets the gain of op 3 (0.4), and velocity raises the level (0.2); it starts with the values 0.4, 0.5 and 0.5 on the cables |
+| warbleKeys | WarbleKeys | WarbleKeys is an electric piano that warbles: the first LFO moves the pitch (0.012 of 24 semitones either way), the second LFO (0.8 Hz) widens and narrows the modulation depth (0.3 of 2), the wheel speeds that second LFO up (0.4 of 3 octaves) and velocity opens the modulator op 2 (gain 0.3) |
+| dropTom | DropTom | DropTom is a tom whose pitch drop is drawn in the matrix: the filter envelope (an open filter, only its envelope is used) takes the pitch down from 0.3 of 24 semitones above, the amplitude envelope narrows the modulation depth as the note dies (0.4 of 2), velocity adds feedback (0.4) and the wheel opens the modulator op 2 (gain 0.3) |
+| unipolarGrowl | UnipolarGrowl | UnipolarGrowl is a bass whose growl only swells: the first LFO (a sine) widens the modulation depth from where it is set up to 0.5 of 2 (a unipolar slot: it never narrows it), the wheel adds feedback (0.4), velocity opens the modulator op 2 (gain 0.3) and the key narrows the modulation depth (-0.2 of 2) as the note goes up |
+| unipolarDip | UnipolarDip | UnipolarDip is a pad with a tremolo that only dips: the second LFO (4.5 Hz) takes the level down from where it rests, to 0.45 below it (a unipolar slot: it never swings above), the wheel speeds that LFO up (0.3 of 3 octaves), velocity widens the modulation depth (0.3 of 2) and the key opens the low pass (0.15 of 6 octaves) as the note goes up |

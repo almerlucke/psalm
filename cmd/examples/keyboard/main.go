@@ -657,7 +657,6 @@ func saveRecording(r *midi.Recorder, bpm float64, dir string) {
 // newInstruments makes every synth that plays notes with all its presets (grains when its
 // recording is there)
 func newInstruments(p *psalm.Psalm) []*instrument {
-	table := gen.Brightness(32)
 	instruments := []*instrument{
 		build("piano", slices.Collect(maps.Keys(piano.Presets)), func(n string) psalm.Modular {
 			return piano.NewPoly(piano.Presets[n](), 24).AddTo(p)
@@ -669,7 +668,7 @@ func newInstruments(p *psalm.Psalm) []*instrument {
 			return pulsar.NewPoly(pulsar.Presets[n](), 12).AddTo(p)
 		}, synthKeys, 0.3),
 		build("wavetable", slices.Collect(maps.Keys(wavetable.Presets)), func(n string) psalm.Modular {
-			return wavetable.NewPoly(wavetable.Presets[n](table), 12).AddTo(p)
+			return wavetable.NewPoly(wavetable.Presets[n](gen.For(n)), 12).AddTo(p)
 		}, synthKeys, 0.3),
 		build("dx", slices.Collect(maps.Keys(dx.Presets)), func(n string) psalm.Modular {
 			return dx.NewPoly(dx.Presets[n](), 12, 2).AddTo(p)

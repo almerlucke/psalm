@@ -174,7 +174,6 @@ func distance(a, b fingerprint) float64 {
 const minDistance = 4.0
 
 func TestPresetsDistinct(t *testing.T) {
-	table := gen.Brightness(32)
 	names := make([]string, 0, len(wavetable.Presets))
 	for n := range wavetable.Presets {
 		names = append(names, n)
@@ -183,10 +182,10 @@ func TestPresetsDistinct(t *testing.T) {
 	buffers := int(1.5 * sampleRate / float64(psalm.CurrentStackConfig().BufferSize))
 	fps := map[string]fingerprint{}
 	for _, n := range names {
-		fps[n] = fingerprintOf(play(wavetable.Presets[n](table), 57, 0.8, buffers, 0, nil))
+		fps[n] = fingerprintOf(play(wavetable.Presets[n](gen.For(n)), 57, 0.8, buffers, 0, nil))
 	}
 	isNew := map[string]bool{}
-	for _, n := range newPresets {
+	for _, n := range append(append([]string{}, newPresets...), positionPresets...) {
 		isNew[n] = true
 	}
 	for i, a := range names {
@@ -205,8 +204,8 @@ func TestNewPresetsMatrixResponds(t *testing.T) {
 	table := gen.Brightness(32)
 	moved := 0
 	for _, n := range newPresets {
-		cfg := wavetable.Presets[n](table)
-		for i, sl := range cfg.Mods {
+		for i, sl := range wavetable.Presets[n](table).Mods {
+			cfg := wavetable.Presets[n](table)
 			if sl.Dest == "" {
 				continue
 			}
@@ -214,6 +213,12 @@ func TestNewPresetsMatrixResponds(t *testing.T) {
 			extra := psalm.Message{}
 			if sl.Src == modmatrix.Wheel { // the wheel also moves the position and the cutoff by itself
 				extra["modWheel"] = 0.8
+			}
+			if sl.Dest == "position" || sl.Dest == "oscBPosition" {
+				// the brightness table is a full sawtooth from a third of the way on: a position is
+				// heard on a table that changes along all its frames
+				cfg = wavetable.Presets[n](gen.Named("fold"))
+				sl = cfg.Mods[i]
 			}
 			base := play(cfg, 57, 0.8, 110, 0, extra)
 			without := cfg

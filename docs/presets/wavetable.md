@@ -101,3 +101,35 @@
 | snareHit | SnareHitPreset | A snare: a body and a burst of noise, the noise made from heavy phase modulation of a stack under a highpass |
 | hatMetal | HatMetalPreset | A hi-hat: inharmonic phase modulation of five oscillators, only the top left |
 | rimClick | RimClickPreset | A rim shot: a very short, resonant click |
+
+## Matrix and RC envelopes
+
+These lean on the modulation matrix (three or more slots from different sources: velocity, key, wheel, a random value a note, the envelopes, the LFOs, cabled values) and, for plucks, bells and kicks, on envelopes that follow an RC curve (the amplitude and filter envelopes `Curve` setting: fast at first, then lingering). Every one is checked to sound different with the matrix removed and, with RC, different on lines. Two take an LFO as a unipolar source: the setting only moves one way from where it is set.
+
+| Name | Function | Sound |
+|---|---|---|
+| rcGlassPing | RCGlassPingPreset | A glassy pluck on RC envelopes: a sine folds the phase and the filter envelope takes the fold away as the ping dies; the velocity opens the filter, the key closes it for high notes, the wheel moves the position |
+| rcMalletBell | RCMalletBellPreset | A mallet and a bell: an inharmonic second oscillator is thrown up at the strike by the RC filter envelope and sinks; the velocity turns it up, a random value a note detunes it, the wheel moves its position |
+| rcThump | RCThumpPreset | A kick-bass thump: the RC filter envelope drops the pitch from over an octave up; the velocity brings in the fold of the phase and the sub, the wheel opens the cutoff |
+| rcRandomArp | RCRandomArpPreset | An arpeggio pluck that is never the same note twice: a random value a note picks both positions, the RC filter envelope bends the phase, the velocity opens the filter |
+| wheelMorph | WheelMorphPreset | A pad the wheel plays: it moves the position, opens the filter, spreads the stereo field and the cents; a slow LFO breathes the second oscillator |
+| cabledTable | CabledTablePreset | Made for cables: the four cabled values move the position, the warp, the cutoff and the level of the second oscillator |
+| unipolarBloom | UnipolarBloomPreset | A pad that blooms: the position rests at the start of the table and an LFO only moves it on (unipolar); the wheel quickens it, the velocity and the key open the filter |
+| unipolarGrind | UnipolarGrindPreset | A grinding bass: a synced oscillator rests nearly in tune and an LFO only drives the sync up from there (unipolar); the wheel quickens it, the velocity pushes the sync, the filter envelope bites |
+
+## Position
+
+These are made for a table of their own (`gen.For(name)` gives it, the patcher and the tour play them on it; on another table they sound different) and the position moves in every one of them: with the key, the touch, a random value a note, an envelope or an LFO. The tables follow the families of tables that wavetable synths are known for: phase distortion (`gen.PhaseDistortion`), walsh functions (`gen.Walsh`), a plucked string dying away (`gen.Karplus`), an operator that modulates itself (`gen.SelfFeedbackFM`), ring modulated FM (`gen.RingFM`) and modulo distortion (`gen.Modulo`). The brightness table is a full sawtooth from a third of the way on, so the position is heard on tables that change along all their frames.
+
+| Name | Function | Table | Sound |
+|---|---|---|---|
+| pdBloom | PDBloomPreset | pdSaw | A pad that opens like a flower: the position rests at the sine and a slow LFO only carries it on (unipolar), the wheel quickens it, the velocity pushes it further |
+| keyMorphKeys | KeyMorphKeysPreset | fm | Keys whose timbre follows the keys: low notes read the first frames, high ones the later; the touch moves it further, a random value moves the second oscillator |
+| touchPDPluck | TouchPDPluckPreset | pdSquare | An RC pluck whose bend falls with the note (position envelope), a hard touch starts it further along and opens the filter |
+| walshArp | WalshArpPreset | walsh | An arpeggio where every note lands on another frame of walsh functions, the RC filter envelope closes after the start |
+| stringDies | StringDiesPreset | karplus | A plucked string made of the table: the position envelope runs through a cycle of noise losing its highs, the pluck rings out darker and darker |
+| feedbackLead | FeedbackLeadPreset | selfFeedback | A lead on a self-modulating operator: the wheel pushes the position into the feedback, an LFO brings it in and out (unipolar), high notes take it down |
+| ringBellMorph | RingBellMorphPreset | ringFM | A bell that goes from the busy ring modulated end to the plain tone as it dies, a random value gives every strike another second oscillator |
+| moduloDrone | ModuloDronePreset | modulo | A drone that never turns the same way twice: two slow LFOs only carry the two positions on (unipolar), a random value moves the first at every note |
+
+Eight older presets move the position too, since this was added: wobbleBass, darkPad, ensemblePad, shimmerPad, voxPad, superLead, syncLead and clavKeys.

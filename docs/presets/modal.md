@@ -94,3 +94,18 @@
 |---|---|---|
 | claves | Claves | Are two sticks of hardwood knocked together: a bright, dry tock |
 | slitDrum | SlitDrum | Hollow log struck with a padded stick: a deep, round knock |
+
+## Matrix
+
+These lean on the modulation matrix (four slots or more from three or more sources: velocity, key, the wheel, a random value a note, the amplitude and filter envelopes, the LFOs, cabled values). Two take an LFO as a unipolar source (it only moves a setting one way from where it is set). Every one is checked to sound different with the matrix removed. Play `mxBowlDrone` and `mxGlassSwell` held; `mxCabledVibes` takes values on InExt1 and InExt2.
+
+| Name | Function | Sound |
+|---|---|---|
+| mxGlassSwell | GlassSwellPreset | Bowed glass pad: a slow unipolar LFO only opens the low pass, a second one only dips the level, the wheel presses the bow, velocity brightens |
+| mxBowlDrone | BowlDronePreset | Bowed singing bowl that never holds still: LFOs sway its pitch and the resonance, the wheel brings in a tremolo, velocity widens the beat |
+| mxRainMarimba | RainMarimbaPreset | Marimba of droplets: every note starts a little sharp and settles, velocity hardens the mallet, high notes ring short, the wheel adds tremolo |
+| mxBellBloom | BellBloomPreset | Tubular bell whose partials stretch with the wheel, velocity hardens and roughens the strike, every note beats a little differently |
+| mxWahKalimba | WahKalimbaPreset | Thumb piano through a resonant ladder: the ring closes the filter like a wah, the wheel and velocity open it |
+| mxWobblePan | WobblePanPreset | Steel pan on a rocking boat: a fast LFO swings the pitch, a slow one the tremolo, velocity hardens the sticks |
+| mxGongBreath | GongBreathPreset | Gong through a low pass a slow unipolar LFO only opens: it breathes, the wheel lengthens the ring, velocity moves the strike |
+| mxCabledVibes | CabledVibesPreset | Bright short vibraphone that two cabled values play (mallet hardness and where it is struck), velocity deepens the tremolo, an LFO shivers the level |

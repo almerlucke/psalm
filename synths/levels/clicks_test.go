@@ -49,8 +49,8 @@ func playNotes(v instrument, notes [][3]float64) []float64 {
 	return x
 }
 
-// tolerated are the presets whose notes begin with a burst of their own (a rough voice, a tick)
-var tolerated = map[string]bool{"vocal/giant": true, "modal/spaceTine": true, "pulsar/geigerTicks": true, "wavetable/hatMetal": true}
+// tolerated are the presets whose notes begin with a burst of their own (a rough voice, a tick), or that step by design (a hard gate)
+var tolerated = map[string]bool{"subtractive/gateTrance": true, "vocal/giant": true, "modal/spaceTine": true, "pulsar/geigerTicks": true, "wavetable/hatMetal": true}
 
 // the notes of the sweep: each starts while the one before still sounds
 var stealNotes = [][3]float64{{0.1, 0.5, 57}, {0.35, 0.5, 62}, {0.6, 0.5, 52}, {0.85, 0.5, 64}}
@@ -135,9 +135,8 @@ func TestClickSweep(t *testing.T) {
 	for n, f := range pulsar.Presets {
 		sweep(t, "pulsar/"+n, func(m bool) instrument { return one(pulsar.NewPoly(f(), 1), m) })
 	}
-	table := gen.Brightness(32)
 	for n, f := range wavetable.Presets {
-		sweep(t, "wavetable/"+n, func(m bool) instrument { return one(wavetable.NewPoly(f(table), 1), m) })
+		sweep(t, "wavetable/"+n, func(m bool) instrument { return one(wavetable.NewPoly(f(gen.For(n)), 1), m) })
 	}
 	for n, f := range waveguide.Presets {
 		cfg := f()

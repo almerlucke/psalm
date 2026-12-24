@@ -44,6 +44,7 @@ import (
 	"github.com/almerlucke/psalm/modules/effects/widener"
 	"github.com/almerlucke/psalm/modules/patchbay"
 	"github.com/almerlucke/psalm/params"
+	"github.com/almerlucke/psalm/synths/category"
 	"github.com/almerlucke/psalm/synths/drumsynth"
 	"github.com/almerlucke/psalm/synths/dx"
 	"github.com/almerlucke/psalm/synths/grains"
@@ -572,7 +573,6 @@ func Kinds(cfg Config) []patchbay.Kind {
 	if v <= 0 {
 		v = 12
 	}
-	table := gen.Brightness(32)
 	h := &hub{input: cfg.Input}
 	kinds := []patchbay.Kind{keyboardKind(h), inputKind(cfg.Audio), recorderKind(), AudioLooper()}
 	kinds = append(kinds, Sources()...)
@@ -580,8 +580,8 @@ func Kinds(cfg Config) []patchbay.Kind {
 		synth("subtractive", sorted(subtractive.Presets), func(n string, v int) psalm.Modular { return subtractive.NewPoly(subtractive.Presets[n](), v) },
 			func(n string) params.Set { return subtractive.Describe(subtractive.Presets[n]()) }, v),
 		DX(v),
-		synth("wavetable", sorted(wavetable.Presets), func(n string, v int) psalm.Modular { return wavetable.NewPoly(wavetable.Presets[n](table), v) },
-			func(n string) params.Set { return wavetable.Describe(wavetable.Presets[n](table)) }, v),
+		synth("wavetable", sorted(wavetable.Presets), func(n string, v int) psalm.Modular { return wavetable.NewPoly(wavetable.Presets[n](gen.For(n)), v) },
+			func(n string) params.Set { return wavetable.Describe(wavetable.Presets[n](gen.For(n))) }, v),
 		synth("supersaw", sorted(supersaw.Presets), func(n string, v int) psalm.Modular { return supersaw.NewPoly(supersaw.Presets[n](), v) },
 			func(n string) params.Set { return supersaw.Describe(supersaw.Presets[n]()) }, v),
 		shaperKind(v),
@@ -692,5 +692,21 @@ func Kinds(cfg Config) []patchbay.Kind {
 			return m, func() params.Set { return convolver.Describe(m.Settings()) }
 		}))
 	}
+	for i, k := range kinds {
+		if k.Group == "Synths" && category.Known(k.Name) {
+			kinds[i].Categories = categories(k.Name, k.Presets)
+		}
+	}
+
 	return kinds
+}
+
+// categories is the kind of sound of each preset of a synth
+func categories(synth string, presets []string) []string {
+	out := make([]string, len(presets))
+	for i, p := range presets {
+		out[i] = string(category.Of(synth, p))
+	}
+
+	return out
 }

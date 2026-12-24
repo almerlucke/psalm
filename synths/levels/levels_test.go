@@ -91,10 +91,9 @@ func TestPulsar(t *testing.T) {
 }
 
 func TestWavetable(t *testing.T) {
-	table := gen.Brightness(32)
 	for n, f := range wavetable.Presets {
 		fresh()
-		check(t, n, wavetable.New(f(table)), note)
+		check(t, n, wavetable.New(f(gen.For(n))), note)
 	}
 }
 

@@ -24,10 +24,13 @@ import (
 	"github.com/almerlucke/psalm/synths/drumsynth"
 	"github.com/almerlucke/psalm/synths/modal"
 	"github.com/almerlucke/psalm/synths/organ"
+	"github.com/almerlucke/psalm/synths/pulsar"
 	"github.com/almerlucke/psalm/synths/shaper"
 	"github.com/almerlucke/psalm/synths/supersaw"
 	"github.com/almerlucke/psalm/synths/vocal"
 	"github.com/almerlucke/psalm/synths/waveguide"
+	"github.com/almerlucke/psalm/synths/wavetable"
+	"github.com/almerlucke/psalm/synths/wavetable/gen"
 	"github.com/almerlucke/psalm/tools/harmony"
 	"github.com/almerlucke/psalm/tools/render"
 )
@@ -93,12 +96,93 @@ func main() {
 	ss := func(f func() supersaw.Config, voices int) func(*psalm.Psalm) psalm.Modular {
 		return func(p *psalm.Psalm) psalm.Modular { return supersaw.NewPoly(f(), voices).AddTo(p) }
 	}
+	pu := func(f func() pulsar.Config) func(*psalm.Psalm) psalm.Modular {
+		return func(p *psalm.Psalm) psalm.Modular { return pulsar.NewPoly(f(), 8).AddTo(p) }
+	}
+	table := gen.Brightness(32)
+	wt := func(f func(*wavetable.Table) wavetable.Config) func(*psalm.Psalm) psalm.Modular {
+		return func(p *psalm.Psalm) psalm.Modular { return wavetable.NewPoly(f(table), 8).AddTo(p) }
+	}
+	// wf plays a preset on the fold table, where moving the position is heard along all of it (the brightness table is a full sawtooth from a third of the way on)
+	wf := func(f func(*wavetable.Table) wavetable.Config) func(*psalm.Psalm) psalm.Modular {
+		return func(p *psalm.Psalm) psalm.Modular { return wavetable.NewPoly(f(gen.Named("fold")), 8).AddTo(p) }
+	}
+	// wp plays a preset that is made for a table of its own
+	wp := func(name string) func(*psalm.Psalm) psalm.Modular {
+		return func(p *psalm.Psalm) psalm.Modular {
+			return wavetable.NewPoly(wavetable.Presets[name](gen.For(name)), 8).AddTo(p)
+		}
+	}
 	kit := func(f func() drumsynth.Kit) func(*psalm.Psalm) psalm.Modular {
 		return func(p *psalm.Psalm) psalm.Modular {
 			return drumsynth.NewPoly(drumsynth.Config{Kit: f()}, 12).AddTo(p)
 		}
 	}
 	tour := []entry{
+		{"pulsar", "rcGlassPluck", arp, 0, pu(pulsar.RCGlassPluckPreset)},
+		{"pulsar", "rcPulseStab", hits, 0, pu(pulsar.RCPulseStabPreset)},
+		{"pulsar", "rcPulseKick", hits, -2, pu(pulsar.RCPulseKickPreset)},
+		{"pulsar", "elasticPulseBass", bass, 0, pu(pulsar.ElasticPulseBassPreset)},
+		{"pulsar", "cabledVowel", slow, 0, pu(pulsar.CabledVowelPreset)},
+		{"pulsar", "wheelGrowl", lead, 0, pu(pulsar.WheelGrowlPreset)},
+		{"pulsar", "unipolarVowelSwell", pad, 0, pu(pulsar.UnipolarVowelSwellPreset)},
+		{"pulsar", "unipolarCrumble", held, 0, pu(pulsar.UnipolarCrumblePreset)},
+		{"wavetable", "rcGlassPing", arp, 0, wt(wavetable.RCGlassPingPreset)},
+		{"wavetable", "rcMalletBell", slow, 0, wt(wavetable.RCMalletBellPreset)},
+		{"wavetable", "rcThump", bass, 0, wt(wavetable.RCThumpPreset)},
+		{"wavetable", "rcRandomArp", arp, 0, wt(wavetable.RCRandomArpPreset)},
+		{"wavetable", "wheelMorph", pad, 0, wt(wavetable.WheelMorphPreset)},
+		{"wavetable", "cabledTable", held, 0, wt(wavetable.CabledTablePreset)},
+		{"wavetable", "unipolarBloom", pad, 0, wt(wavetable.UnipolarBloomPreset)},
+		{"wavetable", "unipolarGrind", bass, 0, wt(wavetable.UnipolarGrindPreset)},
+		{"wavetable", "pdBloom", pad, 0, wp("pdBloom")},
+		{"wavetable", "keyMorphKeys", arp, 0, wp("keyMorphKeys")},
+		{"wavetable", "touchPDPluck", arp, 0, wp("touchPDPluck")},
+		{"wavetable", "walshArp", arp, 0, wp("walshArp")},
+		{"wavetable", "stringDies", arp, 0, wp("stringDies")},
+		{"wavetable", "feedbackLead", lead, 0, wp("feedbackLead")},
+		{"wavetable", "ringBellMorph", slow, 0, wp("ringBellMorph")},
+		{"wavetable", "moduloDrone", drone, 0, wp("moduloDrone")},
+		{"wavetable", "wobbleBass", bass, 0, wf(wavetable.WobbleBassPreset)},
+		{"wavetable", "darkPad", pad, 0, wf(wavetable.DarkPadPreset)},
+		{"wavetable", "ensemblePad", pad, 0, wf(wavetable.EnsemblePadPreset)},
+		{"wavetable", "shimmerPad", pad, 0, wf(wavetable.ShimmerPadPreset)},
+		{"wavetable", "voxPad", pad, 0, wf(wavetable.VoxPadPreset)},
+		{"wavetable", "superLead", lead, 0, wf(wavetable.SuperLeadPreset)},
+		{"wavetable", "syncLead", lead, 0, wf(wavetable.SyncLeadPreset)},
+		{"wavetable", "clavKeys", arp, 0, wf(wavetable.ClavKeysPreset)},
+		{"organ", "dippingTremolo", pad, 0, org(organ.DippingTremolo)},
+		{"organ", "openingWah", slow, 0, org(organ.OpeningWah)},
+		{"organ", "touchLead", lead, 0, org(organ.TouchLead)},
+		{"organ", "driftChoir", pad, 0, org(organ.DriftChoir)},
+		{"organ", "punchPerc", hits, 0, org(organ.PunchPerc)},
+		{"organ", "pedalSwell", pad, 0, org(organ.PedalSwell)},
+		{"organ", "keyGrowl", bass, 0, org(organ.KeyGrowl)},
+		{"organ", "cabledRotor", pad, 0, org(organ.CabledRotor)},
+		{"waveguide", "touchGuitar", arp, 0, wg(waveguide.TouchGuitar)},
+		{"waveguide", "duskLute", slow, 0, wg(waveguide.DuskLute)},
+		{"waveguide", "slackBass", bass, 0, wg(waveguide.SlackBass)},
+		{"waveguide", "wahPick", lead, 0, wg(waveguide.WahPick)},
+		{"waveguide", "swellBow", slow, -1, wg(waveguide.SwellBow)},
+		{"waveguide", "surgeFlute", slow, 0, wg(waveguide.SurgeFlute)},
+		{"waveguide", "cabledDrum", hits, -1, wg(waveguide.CabledDrum)},
+		{"waveguide", "cabledReed", slow, -1, wg(waveguide.CabledReed)},
+		{"modal", "mxGlassSwell", pad, 0, md(modal.GlassSwellPreset)},
+		{"modal", "mxBowlDrone", drone, 0, md(modal.BowlDronePreset)},
+		{"modal", "mxRainMarimba", arp, 0, md(modal.RainMarimbaPreset)},
+		{"modal", "mxBellBloom", hits, 0, md(modal.BellBloomPreset)},
+		{"modal", "mxWahKalimba", lead, 0, md(modal.WahKalimbaPreset)},
+		{"modal", "mxWobblePan", arp, 0, md(modal.WobblePanPreset)},
+		{"modal", "mxGongBreath", hits, -1, md(modal.GongBreathPreset)},
+		{"modal", "mxCabledVibes", arp, 0, md(modal.CabledVibesPreset)},
+		{"vocal", "vowelBloom", pad, 0, vc(vocal.VowelBloom)},
+		{"vocal", "driftingChoir", pad, 0, vc(vocal.DriftingChoir)},
+		{"vocal", "breathingVowel", slow, 0, vc(vocal.BreathingVowel)},
+		{"vocal", "gaspTremolo", pad, 0, vc(vocal.GaspTremolo)},
+		{"vocal", "expressiveLead", lead, 0, vc(vocal.ExpressiveLead)},
+		{"vocal", "formantPluck", arp, 0, vc(vocal.FormantPluck)},
+		{"vocal", "cabledMorph", slow, 0, vc(vocal.CabledMorph)},
+		{"vocal", "growlBass", bass, -1, vc(vocal.GrowlBass)},
 		{"organ", "screamer", pad, 0, org(organ.Screamer)},
 		{"organ", "warble", pad, 0, org(organ.Warble)},
 		{"organ", "chime", arp, 0, org(organ.Chime)},

@@ -116,7 +116,7 @@ func SubBassPreset(table *Table) Config {
 }
 
 // WobbleBassPreset is the dubstep wobble: a slow LFO sweeps the cutoff of a resonant lowpass over
-// a pair of detuned oscillators, the wheel speeds the wobble up
+// a pair of detuned oscillators (the same LFO moves the position a little), the wheel speeds the wobble up
 func WobbleBassPreset(table *Table) Config {
 	cfg := preset(table)
 	cfg.Position = 0.55
@@ -131,9 +131,10 @@ func WobbleBassPreset(table *Table) Config {
 	cfg.LFO1Rate = 2.5
 	route(&cfg, 0, modmatrix.LFO1, "cutoff", 0.35)
 	route(&cfg, 1, modmatrix.Wheel, "lfo1Rate", 0.5)
+	route(&cfg, 2, modmatrix.LFO1, "position", 0.25) // the wave changes with the wobble
 	cfg.Glide = 20
 	cfg.AmpEnv = env(3, 100, 1, 120)
-	cfg.Level = 0.4435 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
+	cfg.Level = 0.4436 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
 	return cfg
 }
 
@@ -204,7 +205,7 @@ func HooverBassPreset(table *Table) Config {
 // Leads
 
 // SyncLeadPreset is a screaming sync lead: the wheel pushes the sync ratio up, harder notes sync
-// further
+// further and read later in the table
 func SyncLeadPreset(table *Table) Config {
 	cfg := preset(table)
 	cfg.Position = 0.55
@@ -218,11 +219,12 @@ func SyncLeadPreset(table *Table) Config {
 	cfg.Resonance = 0.2
 	route(&cfg, 0, modmatrix.Wheel, "warp", 0.5)
 	route(&cfg, 1, modmatrix.Velocity, "warp", 0.2)
+	route(&cfg, 2, modmatrix.Velocity, "position", 0.2)
 	cfg.VibratoRate = 5.5
 	cfg.VibratoDepth = 0.1
 	cfg.Glide = 40
 	cfg.AmpEnv = env(8, 100, 0.85, 200)
-	cfg.Level = 0.4709 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
+	cfg.Level = 0.4713 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
 	return cfg
 }
 
@@ -271,10 +273,10 @@ func FMLeadPreset(table *Table) Config {
 	return cfg
 }
 
-// SuperLeadPreset is a supersaw lead: seven oscillators spread wide and bright, for trance
+// SuperLeadPreset is a supersaw lead: seven oscillators spread wide and bright, for trance; the touch carries the position to the top (harder notes are brighter)
 func SuperLeadPreset(table *Table) Config {
 	cfg := preset(table)
-	cfg.Position = 1
+	cfg.Position = 0.7
 	cfg.OscBLevel = 0.4
 	cfg.OscBOctave = -1
 	cfg.OscBPosition = 0.8
@@ -285,6 +287,7 @@ func SuperLeadPreset(table *Table) Config {
 	cfg.Cutoff = 12000
 	cfg.Resonance = 0.15
 	cfg.Glide = 30
+	route(&cfg, 0, modmatrix.Velocity, "position", 0.3)
 	cfg.AmpEnv = env(6, 100, 0.9, 250)
 	cfg.Level = 0.4228 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
 	return cfg
@@ -357,7 +360,7 @@ func EvolvingPadPreset(table *Table) Config {
 }
 
 // VoxPadPreset is a vocal-ish pad: a resonant bandpass that a slow LFO sweeps over the vowels of
-// a wide stack
+// a wide stack (the same LFO moves the position)
 func VoxPadPreset(table *Table) Config {
 	cfg := preset(table)
 	cfg.Position = 0.6
@@ -370,13 +373,14 @@ func VoxPadPreset(table *Table) Config {
 	cfg.KeyTrack = 0.5
 	cfg.LFO1Rate = 0.25
 	route(&cfg, 0, modmatrix.LFO1, "cutoff", 0.12)
+	route(&cfg, 1, modmatrix.LFO1, "position", 0.15) // the vowel moves with the sweep
 	cfg.AmpEnv = env(900, 100, 1, 1500)
-	cfg.Level = 0.8493 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
+	cfg.Level = 0.8494 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
 	return cfg
 }
 
 // EnsemblePadPreset is a string machine: two stacks an octave apart, one detuned wide, a soft
-// lowpass and a slow bow
+// lowpass, a slow bow and a position that drifts
 func EnsemblePadPreset(table *Table) Config {
 	cfg := preset(table)
 	cfg.Position = 0.5
@@ -391,14 +395,16 @@ func EnsemblePadPreset(table *Table) Config {
 	cfg.Filter = LowPass
 	cfg.Cutoff = 2400
 	cfg.KeyTrack = 0.6
+	cfg.PositionLFORate = 0.18 // the bow drifts through the table
+	cfg.PositionLFODepth = 0.15
 	cfg.VibratoRate = 5.2
 	cfg.VibratoDepth = 0.05
 	cfg.AmpEnv = env(500, 100, 1, 900)
-	cfg.Level = 0.4186 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
+	cfg.Level = 0.4191 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
 	return cfg
 }
 
-// DarkPadPreset is a brooding pad: low, with a sub, the filter nearly shut and slowly breathing
+// DarkPadPreset is a brooding pad: low, with a sub, the filter nearly shut and slowly breathing (the position too)
 func DarkPadPreset(table *Table) Config {
 	cfg := preset(table)
 	cfg.Position = 0.15
@@ -413,13 +419,14 @@ func DarkPadPreset(table *Table) Config {
 	cfg.LFO1Rate = 0.06
 	route(&cfg, 0, modmatrix.LFO1, "cutoff", 0.15)
 	route(&cfg, 1, modmatrix.Velocity, "cutoff", 0.15)
+	route(&cfg, 2, modmatrix.LFO1, "position", 0.1) // the timbre breathes with the filter
 	cfg.AmpEnv = env(2000, 100, 1, 2500)
-	cfg.Level = 0.5076 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
+	cfg.Level = 0.5089 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
 	return cfg
 }
 
-// ShimmerPadPreset floats above the note: a second stack a twelfth up, fading in and out with a
-// slow LFO, under a highpass that takes the weight away
+// ShimmerPadPreset floats above the note: a second stack a twelfth up, fading in and out and
+// changing colour with a slow LFO, under a highpass that takes the weight away
 func ShimmerPadPreset(table *Table) Config {
 	cfg := preset(table)
 	cfg.Position = 0.1
@@ -437,8 +444,10 @@ func ShimmerPadPreset(table *Table) Config {
 	cfg.KeyTrack = 0.5
 	cfg.LFO1Rate = 0.15
 	route(&cfg, 0, modmatrix.LFO1, "oscBLevel", 0.25)
+	route(&cfg, 1, modmatrix.LFO1, "oscBPosition", 0.3) // the shimmer changes colour as it swells
+	route(&cfg, 2, modmatrix.Velocity, "position", 0.15)
 	cfg.AmpEnv = env(1600, 100, 1, 2400)
-	cfg.Level = 0.4905 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
+	cfg.Level = 0.3971 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
 	return cfg
 }
 
@@ -555,10 +564,12 @@ func TineKeysPreset(table *Table) Config {
 	return cfg
 }
 
-// ClavKeysPreset is a clavinet: a bright, thin wave with a snap, no sustain to speak of
+// ClavKeysPreset is a clavinet: a bright, thin wave with a snap (the position falls as the note settles), no sustain to speak of
 func ClavKeysPreset(table *Table) Config {
 	cfg := preset(table)
 	cfg.Position = 0.8
+	cfg.PositionEnvAmount = -0.5 // the snap: the wave mellows as the string settles
+	cfg.PositionEnv = env(1, 140, 0, 80)
 	cfg.OscBLevel = 0.3
 	cfg.OscBOctave = 1
 	cfg.OscBPosition = 0.7
@@ -568,7 +579,7 @@ func ClavKeysPreset(table *Table) Config {
 	cfg.FilterEnvAmount = 1.5
 	cfg.FilterEnv = env(1, 120, 0, 80)
 	cfg.AmpEnv = env(1, 250, 0.1, 80)
-	cfg.Level = 0.9688 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
+	cfg.Level = 1.0438 // calibrated: -12 LUFS (or a -1 dB peak) at amplitude 1
 	return cfg
 }
 

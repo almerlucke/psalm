@@ -92,3 +92,16 @@
 | whistle | Whistle | A pure whistled tone with a wide vibrato |
 | bansuri | Bansuri | The Indian bamboo flute: warm and breathy, with a slow swell |
 | tinWhistle | TinWhistle | The penny whistle of Irish music: a bright and reedy, slightly raw tone |
+
+## Matrix
+
+| Name | Function | Sound |
+|---|---|---|
+| touchGuitar | TouchGuitar | A bright harp-bodied pluck that is all in the hand: the touch opens it, the high notes ring short, every note is plucked at another place and the wheel pulls the sound into the box |
+| duskLute | DuskLute | A lute that dips in and out of the light: a unipolar LFO only takes the level down from where it rests, so it never swells past the pluck; the wheel lets it ring on |
+| slackBass | SlackBass | A bass string that goes slack as it dies: sharp at the pluck and settling into the note, the touch brightening it and the wheel opening the box |
+| wahPick | WahPick | A steel string through a resonant low pass: the pick opens it and it falls, a unipolar LFO wah only opens it further, a harder touch opens it too |
+| swellBow | SwellBow | A slow cello bow that grows into the string: more of the box speaks as the bow speeds up, the touch leans the bow in and the wheel draws it faster |
+| surgeFlute | SurgeFlute | A flute that breathes in waves: a unipolar vibrato sine only pushes the breath up so the tone surges; the wheel reaches over the edge toward the next register |
+| cabledDrum | CabledDrum | A tom with its ring and the dying of its high modes on two cables (Ext 1 and 2); a hard hit rings longer and the pitch falls from a sharp start |
+| cabledReed | CabledReed | A reed played from outside: the breath, the stiffness of the reed and a fade are cabled values (Ext 1 to 3), the random value of every note never blows it quite the same |

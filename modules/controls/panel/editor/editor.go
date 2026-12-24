@@ -159,6 +159,13 @@ func (e *Editor) Factory(names []string, describe func(name string) params.Set) 
 	return e
 }
 
+// FactoryCategories sorts the factory presets into kinds of sound: the kind of each (one for each of the names given to Factory, in
+// order) and the kinds in the order the page lists them (none: one list)
+func (e *Editor) FactoryCategories(cats, groups []string) *Editor {
+	e.store.SetFactoryCategories(cats, groups)
+	return e
+}
+
 // FactoryApply is Factory for a synth that is more than its settings: choosing a preset moves the
 // controls to its description without sending it (the synth is not told setting by setting), and
 // calls apply with its name to make the synth that preset (poly.Swap: build one, swap its voices in).

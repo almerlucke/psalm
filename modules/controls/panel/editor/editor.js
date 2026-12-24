@@ -54,12 +54,17 @@ psalm.register("editor", (p, api) => {
 	root.prepend(bar);
 	let st = {factory: [], mine: [], keeps: false, current: "", note: ""}, shown = "";
 	const fill = () => {
-		const key = JSON.stringify([st.factory, st.mine]);
+		const key = JSON.stringify([st.factory, st.mine, st.categories, st.groups]);
 		if (key !== shown) {
 			shown = key;
 			pick.innerHTML = "";
 			const none = document.createElement("option"); none.value = ""; none.textContent = "preset…"; pick.append(none);
-			for (const [label, names, mine] of [["mine", st.mine, true], ["factory", st.factory, false]]) {
+			// the factory presets are sorted into kinds of sound when the synth has them: a group for each, in order
+			const cats = st.categories && st.factory && st.categories.length === st.factory.length ? st.categories : null;
+			const groups = [["mine", st.mine, true]];
+			if (cats) for (const c of st.groups) groups.push([c, st.factory.filter((n, i) => cats[i] === c), false]);
+			else groups.push(["factory", st.factory, false]);
+			for (const [label, names, mine] of groups) {
 				if (!names || !names.length) continue;
 				const g = document.createElement("optgroup"); g.label = label;
 				for (const n of names) { const o = document.createElement("option"); o.value = (mine ? "m:" : "f:") + n; o.textContent = n; g.append(o); }

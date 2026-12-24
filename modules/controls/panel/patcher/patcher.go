@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -33,6 +34,7 @@ import (
 	"github.com/almerlucke/psalm/modules/controls/panel"
 	"github.com/almerlucke/psalm/modules/controls/panel/editor"
 	"github.com/almerlucke/psalm/modules/patchbay"
+	"github.com/almerlucke/psalm/synths/category"
 )
 
 //go:embed patcher.js
@@ -118,8 +120,11 @@ type kindDesc struct {
 	Name    string   `json:"name"`
 	Group   string   `json:"group"`
 	Presets []string `json:"presets"`
-	Ins     []Port   `json:"ins"`
-	Outs    []Port   `json:"outs"`
+	// Categories is the kind of sound of each preset, and Groups the kinds in the order they are listed (none: the presets are one list)
+	Categories []string `json:"categories,omitempty"`
+	Groups     []string `json:"groups,omitempty"`
+	Ins        []Port   `json:"ins"`
+	Outs       []Port   `json:"outs"`
 }
 
 // New adds a patcher to a panel (with its plugin): the patch, a module's settings (its editor, its
@@ -138,7 +143,7 @@ func New(p *psalm.Psalm, ctl *panel.Panel, name string, kinds []Kind, opts ...Op
 	}
 	d.Mount = name + " module"
 	for _, k := range kinds {
-		d.Kinds = append(d.Kinds, kindDesc{Name: k.Name, Group: k.Group, Presets: k.Presets, Ins: k.Ins, Outs: k.Outs})
+		d.Kinds = append(d.Kinds, kindDesc{Name: k.Name, Group: k.Group, Presets: k.Presets, Categories: k.Categories, Groups: categoryGroups(k.Categories), Ins: k.Ins, Outs: k.Outs})
 	}
 	pt.Param = ctl.Custom("patcher", name, nil, panel.Data(d), panel.NoDefault(),
 		panel.Live(pt.state), panel.OnMessage(func(raw json.RawMessage) {
@@ -192,8 +197,10 @@ func (pt *Patcher) Attach(s *patchbay.Slot) (patchbay.Settings, []psalm.Modular,
 		if len(s.Presets) > 0 {
 			if s.Swap() == nil {
 				ed.Factory(s.Presets, made.Describe)
+				ed.FactoryCategories(s.Categories, categoryGroups(s.Categories))
 			} else {
 				ed.FactoryApply(s.Presets, made.Describe, s.LoadPreset)
+				ed.FactoryCategories(s.Categories, categoryGroups(s.Categories))
 			}
 		}
 		if pt.presets != "" {
@@ -579,4 +586,19 @@ func (pt *Patcher) viewHost(id string) *ViewHost {
 				"message": psalm.Message{"pitch": pitch, "velocity": 0.8}})
 		},
 	}
+}
+
+// categoryGroups are the kinds of sound of some presets, each once, in the order they are listed in (none for no kinds)
+func categoryGroups(cats []string) []string {
+	var out []string
+	for _, c := range cats {
+		if !slices.Contains(out, c) {
+			out = append(out, c)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b string) int {
+		return category.Rank(category.Category(a)) - category.Rank(category.Category(b))
+	})
+
+	return out
 }

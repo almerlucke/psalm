@@ -2,7 +2,6 @@ package main
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/almerlucke/psalm"
 	"github.com/almerlucke/psalm/synths/dx"
@@ -22,7 +21,7 @@ func dxTour(oversample int) []entry {
 
 	for _, name := range names {
 		patch := dx.Presets[name]
-		st, octave := subtractiveStyle(strings.ToLower(name))
+		st, octave := subtractiveStyle("dx", name)
 		tour = append(tour, entry{"dx", name, st, octave, func(p *psalm.Psalm) psalm.Modular {
 			pt := patch()
 			if oversample >= 0 {

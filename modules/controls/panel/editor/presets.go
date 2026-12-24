@@ -21,6 +21,8 @@ type Store struct {
 	mu      sync.Mutex
 	dir     string
 	factory []string
+	cats    []string // the kind of sound of each factory preset (none: not sorted), and the kinds in the order they are listed
+	groups  []string
 	mine    map[string]map[string]float64
 	current string
 	note    string // the last thing that went wrong, for the page
@@ -46,6 +48,15 @@ func (s *Store) Keep(dir string) error { return s.keep(dir) }
 func (s *Store) SetFactory(names []string, load func(name string)) {
 	s.mu.Lock()
 	s.factory, s.fromKey = append([]string(nil), names...), load
+	s.cats, s.groups = nil, nil // the kinds belonged to the old names
+	s.mu.Unlock()
+}
+
+// SetFactoryCategories sorts the factory presets into kinds of sound: the kind of each (one for each of the names, in order) and the
+// kinds in the order the page lists them
+func (s *Store) SetFactoryCategories(cats, groups []string) {
+	s.mu.Lock()
+	s.cats, s.groups = append([]string(nil), cats...), append([]string(nil), groups...)
 	s.mu.Unlock()
 }
 
@@ -194,17 +205,20 @@ func (s *Store) Mine() []string {
 // state is what the page shows of the presets
 type state struct {
 	Factory []string `json:"factory"`
-	Mine    []string `json:"mine"`
-	Keeps   bool     `json:"keeps"` // presets of your own can be saved
-	Current string   `json:"current"`
-	Note    string   `json:"note"`
+	// Categories is the kind of sound of each factory preset and Groups the kinds in the order they are listed (none: one list)
+	Categories []string `json:"categories,omitempty"`
+	Groups     []string `json:"groups,omitempty"`
+	Mine       []string `json:"mine"`
+	Keeps      bool     `json:"keeps"` // presets of your own can be saved
+	Current    string   `json:"current"`
+	Note       string   `json:"note"`
 }
 
 func (s *Store) state() any {
 	mine := s.Mine()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return state{Factory: s.factory, Mine: mine, Keeps: s.dir != "", Current: s.current, Note: s.note}
+	return state{Factory: s.factory, Categories: s.cats, Groups: s.groups, Mine: mine, Keeps: s.dir != "", Current: s.current, Note: s.note}
 }
 
 // message handles what the page asks (on the audio thread): load a preset, save, delete (on a

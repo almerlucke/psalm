@@ -32,6 +32,14 @@ has a `Level` setting (a DX patch too) that scales its output after everything e
 set it. The `synths/levels` test measures every preset and keeps them calibrated; when you add a
 preset, set its `Level` so it passes. Default configs are not calibrated.
 
+Presets are sorted into kinds of sound (a bass, a lead, a pad, a bell, ...) by `synths/category`: it goes by the words of
+the name (`acidBass` is acid and bass), with tables of its own for the organ, piano, voice and modal synths, and a list of
+names the words get wrong (`overrides`). The patcher lists the presets by kind where a module is added and in its settings,
+and the presets tour plays each what suits its kind. A new preset of the other synths needs nothing when its name says what it is (when it lands in
+the wrong kind, add it to `overrides`); a new preset of the organ, piano, voice or modal synth needs a line in the table of its
+synth in `special.go`, or it is filed under the default kind of its synth (church for the organ, grand for the piano, solo voices for the voice, mallets for modal). Nobody has listened to all of them: a kind is a guess from
+the name.
+
 ## Messages and settings
 
 Every setting of a config can be changed while playing with a message whose key is the field

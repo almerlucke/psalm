@@ -168,8 +168,6 @@ func drumKeys(cfg keyboard.Config) keyboard.Config {
 	return cfg
 }
 
-var wavetableTable = gen.Brightness(32)
-
 // newSound makes a synth by its name, "synth/preset" (a drum kit for the drumsynth), not yet in a
 // patch
 func newSound(name string) (*sound, error) {
@@ -253,7 +251,7 @@ func newSound(name string) (*sound, error) {
 		if !ok {
 			return nil, missing(slices.Collect(maps.Keys(wavetable.Presets)))
 		}
-		s.synth, s.keys = wavetable.NewPoly(f(wavetableTable), 12), synthKeys
+		s.synth, s.keys = wavetable.NewPoly(f(gen.For(preset)), 12), synthKeys
 	case "shaper":
 		f, ok := shaper.Presets[preset]
 		if !ok {

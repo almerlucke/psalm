@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/almerlucke/psalm/synths/wavetable/gen"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -58,8 +59,8 @@ var describers = map[string]describer{
 	"supersaw": describing(supersaw.Presets, func(n string) params.Set { return supersaw.Describe(supersaw.Presets[n]()) },
 		func(n string) psalm.Modular { return supersaw.NewPoly(supersaw.Presets[n](), 12) }),
 	"wavetable": describing(wavetable.Presets, func(n string) params.Set {
-		return wavetable.Describe(wavetable.Presets[n](wavetableTable))
-	}, func(n string) psalm.Modular { return wavetable.NewPoly(wavetable.Presets[n](wavetableTable), 12) }),
+		return wavetable.Describe(wavetable.Presets[n](gen.For(n)))
+	}, func(n string) psalm.Modular { return wavetable.NewPoly(wavetable.Presets[n](gen.For(n)), 12) }),
 	"shaper": describing(shaper.Presets, func(n string) params.Set { return shaper.Describe(shaper.Presets[n]()) },
 		func(n string) psalm.Modular { return shaper.NewPoly(shaper.Presets[n](), 12) }),
 	"pulsar": describing(pulsar.Presets, func(n string) params.Set { return pulsar.Describe(pulsar.Presets[n]()) },

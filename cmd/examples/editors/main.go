@@ -176,7 +176,6 @@ func main() {
 
 	// --- the synths: each made at a preset of its own (prefer, else the first), its presets, how one
 	// is described ---
-	table := gen.Brightness(32)
 	var instruments []*instrument
 	add := func(name string, presets []string, prefer string, make func(preset string) psalm.Modular, describe func(string) params.Set) {
 		start := presets[0]
@@ -195,8 +194,8 @@ func main() {
 	add("dx", presetsOf(dx.Presets), "bellPad",
 		func(n string) psalm.Modular { return dx.NewPoly(dx.Presets[n](), 12, 2) }, nil)
 	add("wavetable", presetsOf(wavetable.Presets), "pad",
-		func(n string) psalm.Modular { return wavetable.NewPoly(wavetable.Presets[n](table), 12) },
-		func(n string) params.Set { return wavetable.Describe(wavetable.Presets[n](table)) })
+		func(n string) psalm.Modular { return wavetable.NewPoly(wavetable.Presets[n](gen.For(n)), 12) },
+		func(n string) params.Set { return wavetable.Describe(wavetable.Presets[n](gen.For(n))) })
 	add("supersaw", presetsOf(supersaw.Presets), "lead",
 		func(n string) psalm.Modular { return supersaw.NewPoly(supersaw.Presets[n](), 12) },
 		func(n string) params.Set { return supersaw.Describe(supersaw.Presets[n]()) })

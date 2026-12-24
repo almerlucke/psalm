@@ -63,8 +63,10 @@ type Kind struct {
 	Name    string
 	Group   string   // where it is in the palette ("Synths", "Effects", "Sources", "Modulation", "Mix")
 	Presets []string // to choose from when it is added (none: it has none)
-	Ins     []Port
-	Outs    []Port
+	// Categories is the kind of sound of each of Presets ("Bass", "Pad", ...: one for each, in the same order; none: the presets are not sorted into kinds)
+	Categories []string
+	Ins        []Port
+	Outs       []Port
 	// Make makes one at a preset (off the audio thread)
 	Make func(preset string) (*Made, error)
 }

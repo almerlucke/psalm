@@ -66,3 +66,18 @@
 | wheelDrive | WheelDrive | 808800000 clean until the mod wheel pushes the preamp into saturation |
 | wahOrgan | WahOrgan | Sweeps a resonant low pass over 888600000 with a slow LFO: a wah organ |
 | swellFilter | SwellFilter | Opens a low pass over 888888888 with the first key of a phrase, like a swell pedal |
+
+## Matrix
+
+Presets that lean on the modulation matrix (three or more slots from different sources: velocity, key, wheel, random value per note, the amplitude and filter envelopes, the two LFOs, cabled values). The two LFOs of the matrix are sines: LFO 1 runs at the speed of the scanner (`vibratoHz`), LFO 2 at `lfo2Rate`.
+
+| Name | Function | Sound |
+|---|---|---|
+| dippingTremolo | DippingTremolo | 888888000 whose level rests at full and LFO 2 (unipolar) only dips it: a tremolo that never swells above; velocity clicks, the wheel brings in the scanner |
+| openingWah | OpeningWah | 886400000 through a dark resonant low pass that LFO 1 (unipolar) only opens, a slow wah; the wheel adds resonance, velocity and key open it |
+| touchLead | TouchLead | Bright 008888400 lead: the harder the key, the more drive and click; the higher the key, the brighter; the wheel brings in vibrato |
+| driftChoir | DriftChoir | Wide 806040302 choir where every note has its own pitch and click; LFO 2 breathes the leakage, the wheel speeds the rotors |
+| punchPerc | PunchPerc | 888000000 with fast third percussion that velocity decides, the amplitude drives the preamp, the key sharpens the click |
+| pedalSwell | PedalSwell | 888880008 under a slow low pass swell: the filter envelope also brightens the tone and brings in the Leslie; the wheel is the pedal by hand |
+| keyGrowl | KeyGrowl | 16' and 8' bass that growls on low keys (key to drive), opens up the keyboard, with an LFO 2 wobble on the cutoff |
+| cabledRotor | CabledRotor | 888800000 in the Leslie with Ext 1 to 3 cabled to the Leslie speed, the drive and the vibrato depth, ready to be patched |

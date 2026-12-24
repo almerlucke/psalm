@@ -75,3 +75,18 @@
 | diphthongOu | DiphthongOu | Glides each note from "o" to "u", a choir closing its mouth |
 | wheelVowel | WheelVowel | Sings an "a" whose vowel the mod wheel moves toward "u" through the vowels between |
 | wheelWhisper | WheelWhisper | Sung "e" the mod wheel turns into a whisper |
+
+## Matrix
+
+Presets that lean on the modulation matrix (three or more slots from three or more sources each). The vocal voice feeds the velocity, the key, the mod wheel, a random value per note, the envelope of the note, LFO1 (the vibrato's sine, at its rate) and LFO2 (a sine at 2 Hz). The two with a unipolar LFO only move a setting one way from where it is set.
+
+| Name | Function | Sound |
+|---|---|---|
+| vowelBloom | VowelBloom | Slow choir pad on a closed "u" (two basses, a trained voice) that opens towards "i" and "o" as it swells; velocity brightens, the wheel widens the vibrato, high notes lose air |
+| driftingChoir | DriftingChoir | Twelve-voice drone that every note scatters differently: random tuning, vowel and width per note, a 2 Hz sway of the vowel, the wheel spreads and detunes them |
+| breathingVowel | BreathingVowel | Solo "o" that breathes on a 0.35 Hz cycle: a unipolar LFO only turns the vowel towards "u" and only adds air |
+| gaspTremolo | GaspTremolo | Choir "a" that gasps at 2 Hz: a unipolar LFO only dips the level and lets a whisper in at each dip; the wheel turns the vowel |
+| expressiveLead | ExpressiveLead | Soprano lead played by hand: velocity moves the vowel and brightness, the wheel brings in a wide vibrato and opens a low pass, the key tilts the filter |
+| formantPluck | FormantPluck | Short "i"-ish pluck: the filter envelope opens the cutoff and the vowel, the pitch slides up from a semitone flat, a random vowel per note |
+| cabledMorph | CabledMorph | Held choir played by four cabled values: the vowel, a whisper, air and the width |
+| growlBass | GrowlBass | Low pressed voice through a ladder filter: a 3 Hz LFO wobbles the cutoff and vowel, the wheel adds a whisper rasp and drops the pitch |

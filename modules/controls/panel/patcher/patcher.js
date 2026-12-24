@@ -24,7 +24,18 @@ psalm.register("patcher", (p, api) => {
 		addBtn.disabled = !k;
 		presetSel.innerHTML = "";
 		presetSel.hidden = !(k && k.presets && k.presets.length);
-		if (k && k.presets) for (const n of k.presets) { const o = el("option", "", n); o.value = n; presetSel.append(o); }
+		if (k && k.presets) {
+			// sorted into kinds of sound when the kind has them: a group for each, in order
+			const cats = k.categories && k.categories.length === k.presets.length ? k.categories : null;
+			for (const g of cats ? k.groups : [null]) {
+				const into = g === null ? presetSel : Object.assign(el("optgroup"), {label: g});
+				k.presets.forEach((n, i) => {
+					if (g !== null && cats[i] !== g) return;
+					const o = el("option", "", n); o.value = n; into.append(o);
+				});
+				if (g !== null) presetSel.append(into);
+			}
+		}
 	});
 	let placed = 0;
 	addBtn.addEventListener("click", () => {

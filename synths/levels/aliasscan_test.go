@@ -153,10 +153,9 @@ func TestAliasScan(t *testing.T) {
 		}
 	}
 	if only("wavetable") {
-		table := gen.Brightness(32)
 		for n, f := range wavetable.Presets {
 			add("wavetable/"+n, func() played {
-				cfg := f(table)
+				cfg := f(gen.For(n))
 				cfg.Oversample = over
 				return wavetable.New(cfg)
 			})

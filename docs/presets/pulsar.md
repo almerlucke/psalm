@@ -87,3 +87,16 @@
 | hornet | HornetPreset | Buzzing lead: rectangular pulses in a bright formant that follows the notes, a quick vibrato like wings |
 | sawLead | SawLeadPreset | Classic saw lead out of pulses: all the harmonics, a formant opening at the start, a touch of slide |
 | zapLead | ZapLeadPreset | Lead with a zap in it: tapered pulses and a formant swung fast and wide by its LFO, pitch and wheel sending it further |
+
+## Matrix and RC envelopes
+
+| Name | Function | Sound |
+|---|---|---|
+| rcGlassPluck | RCGlassPluckPreset | Glassy pluck on RC envelopes: the formant and the amplitude fall fast and linger; the velocity lifts the formant, the key narrows the duty up the keyboard, the formant envelope blends in the triangle pulsaret at the strike and a random touch moves the second formant |
+| rcPulseStab | RCPulseStabPreset | Chord stab: tapered saw-blend pulses through a ladder that snaps shut on an RC curve; the velocity and the wheel open the cutoff, the key lifts the formant and a random hair of jitter roughens every note |
+| rcPulseKick | RCPulseKickPreset | Kick: a sine formant under the pitch with an RC dive, the formant envelope pushing the pitch down from an octave up; the velocity lifts the formant, the wheel adds grit and a random touch makes every hit its own |
+| elasticPulseBass | ElasticPulseBassPreset | Rubbery bass: the formant envelope pushes the duty so the note starts full and thins out as it falls, the velocity opens the ladder, the wheel blends in the square pulsaret, the key closes the resonance up the keyboard |
+| cabledVowel | CabledVowelPreset | Sung vowel played from outside: Ext 1 moves the first formant, Ext 2 the second, Ext 3 blends in the saw pulsaret, the second LFO adds a gentle vibrato |
+| wheelGrowl | WheelGrowlPreset | Lead that growls under the wheel: jitter and the saw pulsaret come in with it, the velocity lifts the formant, a random pitch detunes every note and the second LFO sways the second formant |
+| unipolarVowelSwell | UnipolarVowelSwellPreset | Pad whose vowel only opens: the second LFO lifts the first formant from where it rests and never below; the wheel brings in the triangle pulsaret, the velocity widens the duty, the key lifts the second formant |
+| unipolarCrumble | UnipolarCrumblePreset | Held tone that crumbles: the formant LFO only takes pulses away (masking up to 70%), never below a clean train; the wheel speeds it up, the velocity brightens the formant, a random pitch detunes every note |

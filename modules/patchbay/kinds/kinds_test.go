@@ -141,3 +141,25 @@ func TestSourcesInABay(t *testing.T) {
 		t.Errorf("mixer ports: %d in, %d out", len(n.Ins), len(n.Outs))
 	}
 }
+
+// the presets of the synths are sorted into kinds of sound: one kind for each preset
+func TestSynthsHaveCategories(t *testing.T) {
+	sorted := 0
+	for _, k := range kinds.Kinds(kinds.Config{}) {
+		if len(k.Categories) == 0 {
+			continue
+		}
+		sorted++
+		if len(k.Categories) != len(k.Presets) {
+			t.Errorf("%s: %d kinds of sound for %d presets", k.Name, len(k.Categories), len(k.Presets))
+		}
+		for i, c := range k.Categories {
+			if c == "" {
+				t.Errorf("%s: no kind for %s", k.Name, k.Presets[i])
+			}
+		}
+	}
+	if sorted < 10 {
+		t.Errorf("only %d synths have their presets sorted", sorted)
+	}
+}

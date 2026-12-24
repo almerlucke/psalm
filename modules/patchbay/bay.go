@@ -98,12 +98,13 @@ type Front interface {
 
 // Slot is a module as a front end sees it while it is made
 type Slot struct {
-	ID      string
-	Kind    string
-	Preset  string
-	Presets []string // of its kind
-	Made    *Made
-	Set     params.Set // its settings described (empty: none)
+	ID         string
+	Kind       string
+	Preset     string
+	Presets    []string // of its kind
+	Categories []string // the kind of sound of each of Presets (none: not sorted)
+	Made       *Made
+	Set        params.Set // its settings described (empty: none)
 
 	bay *Bay
 	n   *Node
@@ -231,7 +232,7 @@ func (b *Bay) build(id, kindName, preset string) (*Node, []psalm.Modular, error)
 		n.set = made.Describe(preset) // what a mod cable can move
 	}
 	if b.front != nil {
-		settings, extra, err := b.front.Attach(&Slot{ID: id, Kind: kindName, Preset: preset, Presets: k.Presets, Made: made, Set: n.set, bay: b, n: n})
+		settings, extra, err := b.front.Attach(&Slot{ID: id, Kind: kindName, Preset: preset, Presets: k.Presets, Categories: k.Categories, Made: made, Set: n.set, bay: b, n: n})
 		if err != nil {
 			return nil, nil, err
 		}

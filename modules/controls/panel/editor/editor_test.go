@@ -215,3 +215,17 @@ func TestFactoryApply(t *testing.T) {
 		t.Errorf("a base without a hook: %q", e2.Base())
 	}
 }
+
+// the factory presets sorted into kinds of sound: the page is told the kind of each and the order of the kinds
+func TestFactoryCategories(t *testing.T) {
+	describe := func(string) params.Set {
+		return params.Set{Name: "test", Params: []params.Param{params.K("Filter", "cutoff", 20, 18000, 500, params.Exp())}}
+	}
+	ctl := panel.New(psalm.New(nil), "Test")
+	e := Add(ctl, "Synth", &receiver{got: map[string]float64{}}, describe(""), panel.NoDefault())
+	e.Factory([]string{"acid", "pad"}, describe).FactoryCategories([]string{"Bass", "Pad"}, []string{"Bass", "Pad"})
+	st := e.Presets().State().(state)
+	if len(st.Categories) != 2 || st.Categories[1] != "Pad" || len(st.Groups) != 2 || st.Groups[0] != "Bass" {
+		t.Errorf("the state: %+v", st)
+	}
+}
