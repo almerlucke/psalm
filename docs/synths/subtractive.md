@@ -103,14 +103,14 @@ An LFO without any destination amount, or with rate 0, is off.
 
 ## Modulation matrix
 
-`Config.Mods` is a matrix of 8 slots (`blocks/modmatrix`): each takes a source to a destination over
+`Config.Mods` is a matrix of 12 slots (`blocks/modmatrix`): each takes a source to a destination over
 an amount (-1 to 1, of the span of the destination). It does what the fixed LFO amounts can't:
 per note, from any source, to nearly any setting.
 
 A source that swings both ways (the LFOs, `Key`, `Random`) moves a setting up and down around where it is set. A slot with
 `Unipolar: true` takes it as 0 to 1 instead, so the lowest of the swing moves nothing and the setting only goes one way from
 where it is set (up for a positive amount, down for a negative one). It has no effect on a source that already runs from 0 to 1. An LFO at rate 0 stands at 0, the middle of its swing, so a unipolar slot then holds half of its amount.
-In the editors it is the switch `mod1Unipolar` (to `mod8`), in every synth with the matrix.
+In the editors it is the switch `mod1Unipolar` (to `mod12`), in every synth with the matrix.
 
 ```go
 cfg.Mods[0] = modmatrix.Slot{Src: modmatrix.Wheel, Dest: "cutoff", Amount: 0.5}   // wheel opens the filter 3 octaves
@@ -132,7 +132,7 @@ The destinations are `subtractive.Dests` (a full source with a full amount moves
 `pitch` (24 st), `cutoff` (6 oct), `resonance`, `pulseWidth`, `osc1Level`, `osc2Level`, `subLevel`,
 `noiseLevel`, `osc2Detune` (12 st), `fmAmount` (5), `drive` (3 oct), `vowel` (4), `level`, `lfo1Rate`
 and `lfo2Rate` (3 oct). The slots are settings like any: `mod1Src`, `mod1Dest` (0 none, then the
-destinations in order) and `mod1Amount` to `mod8...`, saved in a preset and edited in the editor
+destinations in order) and `mod1Amount` to `mod12...`, saved in a preset and edited in the editor
 (group Modulation).
 
 ## Inputs and messages
@@ -151,7 +151,7 @@ module on input 5 with a slot `Ext1` to `cutoff` is a vibrato of the filter that
 | Oscillators | `osc1Waveform`, `osc2Waveform`, `osc1Level`, `osc2Level`, `osc2Detune`, `osc2Octave`, `pulseWidth`, `subLevel`, `noiseLevel`, `noiseType`, `ringModLevel`, `sync`, `fmAmount`, `drive` |
 | Filter | `filterType`, `filterMode`, `ladderMode`, `filterDrive`, `filterOversample`, `cutoff`, `resonance`, `filterEnvAmount`, `keyTrack`, `vowel`, `formantShift` |
 | LFOs | `lfo1Waveform`, `lfo1Rate`, `lfo1Delay`, `lfo1KeySync`, `lfo1Pitch`, `lfo1Cutoff`, `lfo1PulseWidth`, `lfo1Amp`, and the same with `lfo2` |
-| Matrix | `mod1Src`, `mod1Dest`, `mod1Amount`, `mod1Unipolar` (to `mod8`), `ext1` to `ext4` |
+| Matrix | `mod1Src`, `mod1Dest`, `mod1Amount`, `mod1Unipolar` (to `mod12`), `ext1` to `ext4` |
 
 Settings sent with a note change that voice and stay until changed again, so a sequence can step
 through settings note by note (see `cmd/examples/subtractive2`).

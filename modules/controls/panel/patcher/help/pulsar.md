@@ -65,7 +65,7 @@ jitter = 0
 filterType = 0
 ```
 
-6. There is also a **filter** (**filterType**, **cutoff**, **resonance**, **filterEnvAmount**) after the pulses, and a modulation matrix of 8 slots; the first preset (`acidPulsar`) uses it to let the velocity move the level. Envelopes are in the editor.
+6. There is also a **filter** (**filterType**, **cutoff**, **resonance**, **filterEnvAmount**) after the pulses, and a modulation matrix of 12 slots; the first preset (`acidPulsar`) uses it to let the velocity move the level. Envelopes are in the editor.
 
 ## Settings
 
@@ -81,7 +81,7 @@ filterType = 0
 | `formantEnvAmount`, `formantLFORate`, `formantLFODepth` | the formant moved by envelope and LFO |
 | `vibratoRate`, `vibratoDepth`, `glide` | pitch vibrato and slide |
 | `filterType`, `cutoff`, `resonance`, `filterEnvAmount`, `keyTrack` | a filter after the pulses |
-| `mod1Src` ... `mod8Amount` | the modulation matrix |
+| `mod1Src` ... `mod12Amount` | the modulation matrix |
 | `level` | output level |
 
 Related: [subtractive](subtractive.md) (its formant filter), [wavetable](wavetable.md), [voice](voice.md).

@@ -38,7 +38,7 @@ hpCutoff = 80
 ensemble = 0
 ```
 
-6. **lfoRate** with **lfoCutoff** and **lfoDetune** sways the filter and the detune; the matrix (8 slots) can send the wheel, velocity or the second LFO to detune, stereo, ensemble and more.
+6. **lfoRate** with **lfoCutoff** and **lfoDetune** sways the filter and the detune; the matrix (12 slots) can send the wheel, velocity or the second LFO to detune, stereo, ensemble and more.
 
 ```example The detune breathes
 [set]
@@ -67,7 +67,7 @@ ensemble = 0.6
 | `lfoRate`, `lfoCutoff`, `lfoDetune` | an LFO on the cutoff and the detune |
 | `lfo2Rate`, `lfo2Shape` | a second LFO, for the matrix |
 | `ensemble`, `ensembleRate` | the chorus: amount and speed |
-| `mod1Src` ... `mod8Amount` | the modulation matrix |
+| `mod1Src` ... `mod12Amount` | the modulation matrix |
 | `level` | output level |
 
 Related: [subtractive](subtractive.md), [wavetable](wavetable.md).

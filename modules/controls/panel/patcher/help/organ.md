@@ -67,7 +67,7 @@ leslie = 0
 click = 0.1
 ```
 
-6. A low pass **filter** (**filterType**, **cutoff**) can tame the top, and the modulation matrix (8 slots) lets the wheel, velocity or an LFO move the drive, the click, the cutoff and more.
+6. A low pass **filter** (**filterType**, **cutoff**) can tame the top, and the modulation matrix (12 slots) lets the wheel, velocity or an LFO move the drive, the click, the cutoff and more.
 
 ## Settings
 
@@ -81,7 +81,7 @@ click = 0.1
 | `click`, `clickRand` | key contact click and its randomness |
 | `drive`, `tone` | preamp saturation, brightness |
 | `filterType`, `cutoff`, `resonance` | an optional filter |
-| `mod1Src` ... `mod8Amount` | the modulation matrix |
+| `mod1Src` ... `mod12Amount` | the modulation matrix |
 | `level` | output level |
 
 Related: [subtractive](subtractive.md), [voice](voice.md), [part](part.md).

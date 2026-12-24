@@ -51,7 +51,7 @@ var SourceNames = []string{"none", "filter env", "amp env", "lfo 1", "lfo 2", "v
 	"ext 1", "ext 2", "ext 3", "ext 4"}
 
 // Slots is how many sources and destinations a matrix joins
-const Slots = 8
+const Slots = 12
 
 // Slot joins a source to a destination (its key, "" for none)
 type Slot struct {

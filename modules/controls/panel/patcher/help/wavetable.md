@@ -60,7 +60,7 @@ filterEnvAmount = 3
 glide = 40
 ```
 
-7. The **modulation matrix** has 8 slots (source, destination, amount): the velocity, an LFO, a random value or the mod wheel can move the position, the cutoff, the warp, the detune and more. Envelopes and the table choice are in the editor.
+7. The **modulation matrix** has 12 slots (source, destination, amount): the velocity, an LFO, a random value or the mod wheel can move the position, the cutoff, the warp, the detune and more. Envelopes and the table choice are in the editor.
 
 ## Settings
 
@@ -77,7 +77,7 @@ glide = 40
 | `filterEnvAmount`, `keyTrack` | octaves the envelope opens the filter; cutoff following the note |
 | `vibratoRate`, `vibratoDepth` | pitch vibrato in Hz and semitones |
 | `glide` | ms to slide from the last note |
-| `mod1Src` ... `mod8Amount` | the modulation matrix |
+| `mod1Src` ... `mod12Amount` | the modulation matrix |
 | `level` | output level |
 
 Related: [subtractive](subtractive.md), [supersaw](supersaw.md), [voice](voice.md).

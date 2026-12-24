@@ -67,7 +67,7 @@ lfo1Pitch = 0.2    # a light vibrato, in semitones
 lfo1Delay = 400
 ```
 
-7. The **modulation matrix** (8 slots: a source, a destination, an amount) cables anything to anything inside the synth: the `wheel`, the `velocity`, an LFO. Slot 1 below lets the mod wheel open the cutoff:
+7. The **modulation matrix** (12 slots: a source, a destination, an amount) cables anything to anything inside the synth: the `wheel`, the `velocity`, an LFO. Slot 1 below lets the mod wheel open the cutoff:
 
 ```example Mod wheel opens the filter
 [set]
@@ -92,7 +92,7 @@ mod1Amount = 0.5
 | `filter2Mode`, `filter2Cutoff` | a second filter, in series or parallel |
 | `glide` | ms to slide from the last note |
 | `lfo1...`, `lfo2...` | two LFOs: rate, delay, and how much they move pitch, cutoff, pulse width, level |
-| `mod1Src` ... `mod8Amount` | the modulation matrix |
+| `mod1Src` ... `mod12Amount` | the modulation matrix |
 | `level` | output level |
 
 Related: [voice](voice.md), [part](part.md), [wavetable](wavetable.md) and [supersaw](supersaw.md) for other oscillators.
