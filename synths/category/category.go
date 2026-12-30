@@ -44,11 +44,20 @@ const (
 	Solo     Category = "Solo voices"
 	Breath   Category = "Whisper & breath"
 	Speech   Category = "Speech & effects"
+
+	// the wave sequencer: what its presets do in time
+	Nature    Category = "Nature"
+	Figures   Category = "Figures"
+	Chops     Category = "Chops & gates"
+	Polymeter Category = "Polymeter & phasing"
+	Morphs    Category = "Morphs & stairs"
+	Ratchets  Category = "Ratchets & bounces"
 )
 
 // Order is the order the kinds are listed in
 var Order = []Category{Bass, Lead, Pad, Keys, Plucked, Strings, Brass, Winds, Bells, Mallets, Gongs, Organ, Voice, Drums, FX,
-	Church, Jazz, Rock, Stops, Leslie, Grand, Upright, Historic, Colour, Ambient, Choirs, Solo, Breath, Speech}
+	Church, Jazz, Rock, Stops, Leslie, Grand, Upright, Historic, Colour, Ambient, Choirs, Solo, Breath, Speech,
+	Figures, Chops, Polymeter, Morphs, Ratchets, Nature}
 
 // Rank is the place of a kind in Order (the last for one that is not in it)
 func Rank(c Category) int {
@@ -141,7 +150,7 @@ var defaults = map[string]Category{
 // Known says whether the presets of a synth (the name of its package) are sorted into kinds
 func Known(synth string) bool {
 	switch synth {
-	case "subtractive", "shaper", "supersaw", "wavetable", "pulsar", "dx", "grains", "waveguide", "modal", "organ", "vocal", "piano":
+	case "subtractive", "shaper", "supersaw", "wavetable", "pulsar", "dx", "grains", "waveguide", "modal", "organ", "vocal", "piano", "wavesequence":
 		return true
 	}
 	return false
@@ -161,6 +170,8 @@ func Of(synth, preset string) Category {
 		return vocalOf(preset)
 	case "modal":
 		return modalOf(preset)
+	case "wavesequence":
+		return wavesequenceOf(preset)
 	}
 	return ofWords(synth, preset)
 }

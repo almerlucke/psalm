@@ -340,3 +340,18 @@ func (t *Table) Sample(phase float64, position float64, inc float64) float64 {
 	c := t.cursor(position, inc)
 	return c.read(phase)
 }
+
+// Reader reads one place of a table at one pitch: the frames and the band limited level are found once, so a voice that reads the same place
+// sample after sample (a step of a wave sequence) does not look them up every sample
+type Reader struct{ c cursor }
+
+// Reader returns a reader of the table at a frame position (0-1, morphing between frames) and a phase increment (cycles per sample, picks the
+// band limited level); it reads the same as Sample does at that position and increment
+func (t *Table) Reader(position float64, inc float64) Reader {
+	return Reader{t.cursor(position, inc)}
+}
+
+// Read reads the table at a phase (0-1)
+func (r *Reader) Read(phase float64) float64 {
+	return r.c.read(phase)
+}

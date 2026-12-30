@@ -18,6 +18,7 @@ import (
 	"github.com/almerlucke/psalm/synths/shaper"
 	"github.com/almerlucke/psalm/synths/subtractive"
 	"github.com/almerlucke/psalm/synths/supersaw"
+	"github.com/almerlucke/psalm/synths/wavesequence"
 	"github.com/almerlucke/psalm/synths/wavetable"
 	"github.com/almerlucke/psalm/synths/wavetable/gen"
 )
@@ -159,6 +160,11 @@ func TestAliasScan(t *testing.T) {
 				cfg.Oversample = over
 				return wavetable.New(cfg)
 			})
+		}
+	}
+	if only("wavesequence") {
+		for n, f := range wavesequence.Presets {
+			add("wavesequence/"+n, func() played { return wavesequence.New(f()) })
 		}
 	}
 	if only("organ") {

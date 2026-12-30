@@ -17,6 +17,7 @@ import (
 	"github.com/almerlucke/psalm/synths/supersaw"
 	"github.com/almerlucke/psalm/synths/vocal"
 	"github.com/almerlucke/psalm/synths/waveguide"
+	"github.com/almerlucke/psalm/synths/wavesequence"
 	"github.com/almerlucke/psalm/synths/wavetable"
 )
 
@@ -55,7 +56,7 @@ func TestKnown(t *testing.T) {
 func TestEveryPreset(t *testing.T) {
 	for synth, m := range map[string]any{"dx": dx.Presets, "grains": grains.Presets, "modal": modal.Presets, "organ": organ.Presets,
 		"piano": piano.Presets, "pulsar": pulsar.Presets, "shaper": shaper.Presets, "subtractive": subtractive.Presets,
-		"supersaw": supersaw.Presets, "vocal": vocal.Presets, "waveguide": waveguide.Presets, "wavetable": wavetable.Presets} {
+		"supersaw": supersaw.Presets, "vocal": vocal.Presets, "waveguide": waveguide.Presets, "wavetable": wavetable.Presets, "wavesequence": wavesequence.Presets} {
 		kinds := map[Category]int{}
 		for _, k := range reflect.ValueOf(m).MapKeys() {
 			c := Of(synth, k.String())
@@ -75,7 +76,8 @@ func TestTablesNameRealPresets(t *testing.T) {
 	for synth, c := range map[string]struct {
 		table  map[string]Category
 		preset any
-	}{"organ": {organKinds, organ.Presets}, "piano": {pianoKinds, piano.Presets}, "vocal": {vocalKinds, vocal.Presets}} {
+	}{"organ": {organKinds, organ.Presets}, "piano": {pianoKinds, piano.Presets}, "vocal": {vocalKinds, vocal.Presets},
+		"wavesequence": {wavesequenceKinds, wavesequence.Presets}} {
 		have := map[string]bool{}
 		for _, k := range reflect.ValueOf(c.preset).MapKeys() {
 			have[k.String()] = true
@@ -112,6 +114,15 @@ func TestTablesNameRealPresets(t *testing.T) {
 		}
 		if !reflect.ValueOf(m).MapIndex(reflect.ValueOf(name)).IsValid() {
 			t.Errorf("override %q: no such preset", key)
+		}
+	}
+}
+
+// every preset of the wave sequencer is sorted by hand: the default is for a preset nobody has sorted yet
+func TestEveryWavesequencePresetIsSorted(t *testing.T) {
+	for name := range wavesequence.Presets {
+		if _, ok := wavesequenceKinds[name]; !ok {
+			t.Errorf("%s is not in wavesequenceKinds", name)
 		}
 	}
 }

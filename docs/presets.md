@@ -8,6 +8,7 @@ They were designed from knowledge of the classic sounds and checked by measureme
 |---|---|
 | [subtractive](presets/subtractive.md) | the presets of the subtractive synth, see also [synths](synths/subtractive.md) |
 | [supersaw](presets/supersaw.md) | the presets of the supersaw synth, see also [synths](synths/supersaw.md) |
+| [wavesequence](presets/wavesequence.md) | the presets of the wave sequence synth, see also [synths](synths/wavesequence.md) |
 | [wavetable](presets/wavetable.md) | the presets of the wavetable synth, see also [synths](synths/wavetable.md) |
 | [pulsar](presets/pulsar.md) | the presets of the pulsar synth, see also [synths](synths/pulsar.md) |
 | [shaper](presets/shaper.md) | the presets of the shaper synth, see also [synths](synths/shaper.md) |

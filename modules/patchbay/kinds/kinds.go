@@ -59,6 +59,7 @@ import (
 	"github.com/almerlucke/psalm/synths/supersaw"
 	"github.com/almerlucke/psalm/synths/vocal"
 	"github.com/almerlucke/psalm/synths/waveguide"
+	"github.com/almerlucke/psalm/synths/wavesequence"
 	"github.com/almerlucke/psalm/synths/wavetable"
 	"github.com/almerlucke/psalm/synths/wavetable/gen"
 	"github.com/almerlucke/sndfile"
@@ -582,6 +583,8 @@ func Kinds(cfg Config) []patchbay.Kind {
 		DX(v),
 		synth("wavetable", sorted(wavetable.Presets), func(n string, v int) psalm.Modular { return wavetable.NewPoly(wavetable.Presets[n](gen.For(n)), v) },
 			func(n string) params.Set { return wavetable.Describe(wavetable.Presets[n](gen.For(n))) }, v),
+		synth("wavesequence", sorted(wavesequence.Presets), func(n string, v int) psalm.Modular { return wavesequence.NewPoly(wavesequence.Presets[n](), v) },
+			func(n string) params.Set { return wavesequence.Describe(wavesequence.Presets[n]()) }, v),
 		synth("supersaw", sorted(supersaw.Presets), func(n string, v int) psalm.Modular { return supersaw.NewPoly(supersaw.Presets[n](), v) },
 			func(n string) params.Set { return supersaw.Describe(supersaw.Presets[n]()) }, v),
 		shaperKind(v),

@@ -130,7 +130,7 @@ func TestNoNaNAcrossMatrix(t *testing.T) {
 	everything.Inharmonicity, everything.Polarization, everything.BodyCoupling = 0.005, 1, 1
 	everything.TensionMod, everything.FretNoise, everything.FretBuzz, everything.Harmonic = 1, 1, 1, 0.5
 	for _, cfg := range []Config{Steel(), Violin(), Tom(), SnareDrum(), Flute(), Clarinet(), Rosin(), UprightBass(), everything} {
-		for src := modmatrix.FilterEnv; src < modmatrix.NumSources; src++ {
+		for src := modmatrix.FilterEnv; src < modmatrix.PlainSources; src++ {
 			for d := range Dests {
 				c := cfg
 				c.Filter = voicefilter.Config{Type: voicefilter.Ladder24, Cutoff: 1500, Resonance: 0.5}

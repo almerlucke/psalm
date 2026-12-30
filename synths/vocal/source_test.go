@@ -489,7 +489,7 @@ func TestNewSourceNoNaN(t *testing.T) {
 			}
 		}
 	}
-	for src := modmatrix.FilterEnv; src < modmatrix.NumSources; src++ {
+	for src := modmatrix.FilterEnv; src < modmatrix.PlainSources; src++ {
 		for d := range Dests {
 			c := cfg
 			c.Mods[0] = modmatrix.Slot{Src: src, Dest: Dests[d].Key, Amount: 1}

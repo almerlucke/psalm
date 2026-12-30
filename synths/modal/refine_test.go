@@ -252,11 +252,11 @@ func TestWoodBlockTempleBlockAndBottle(t *testing.T) {
 
 func TestNoNaNAcrossTheMatrixForNonlinearInstruments(t *testing.T) {
 	for _, ins := range []Instrument{InstGong, InstCymbal, InstMarimbaBar, InstVibraphoneBar} {
-		for src := modmatrix.Source(1); src < modmatrix.NumSources; src++ {
+		for src := modmatrix.Source(1); src < modmatrix.PlainSources; src++ {
 			for i, d := range Dests {
 				c := Config{Instrument: ins, Decay: 2, Hardness: 1, Position: 0.4, Spread: 1, Nonlinearity: 1, Undercut: 0.3, Level: 1}
 				c.Mods[0] = modmatrix.Slot{Src: src, Dest: d.Key, Amount: 1}
-				c.Mods[1] = modmatrix.Slot{Src: modmatrix.Source(1 + (int(src)+i)%int(modmatrix.NumSources-1)), Dest: d.Key, Amount: -1}
+				c.Mods[1] = modmatrix.Slot{Src: modmatrix.Source(1 + (int(src)+i)%int(modmatrix.PlainSources-1)), Dest: d.Key, Amount: -1}
 				c.Ext = [4]float64{1, 0, 1, 0}
 				_, z := strike(c, 60, 0.05)
 				finite(t, Instruments[ins]+" "+d.Key, z)

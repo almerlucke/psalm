@@ -358,7 +358,7 @@ func TestInstrumentMessagesAndPresets(t *testing.T) {
 func TestInstrumentsAreFinite(t *testing.T) {
 	for ins := Custom; int(ins) < len(Instruments); ins++ {
 		for i, d := range Dests {
-			src := modmatrix.Source(1 + (i+int(ins))%int(modmatrix.NumSources-1))
+			src := modmatrix.Source(1 + (i+int(ins))%int(modmatrix.PlainSources-1))
 			c := Config{Instrument: ins, Modes: Marimba().Modes, Decay: 1, Hardness: 0.5, Position: 0.4, Spread: 1, Drift: 1,
 				Resonator: 0.6, Contact: 1, Mass: 1, Noise: 0.2, Nonlinearity: 1, Undercut: 0.5, Level: 1}
 			c.Mods[0] = modmatrix.Slot{Src: src, Dest: d.Key, Amount: 1}

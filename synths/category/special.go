@@ -85,3 +85,33 @@ func modalOf(preset string) Category {
 	}
 	return Mallets
 }
+
+// wavesequence: by what the sequence does
+var wavesequenceKinds = map[string]Category{
+	"glassFigure": Figures, "ringCascade": Figures, "stringFigure": Figures, "brokenMusicBox": Figures, "fifthsFigure": Figures, "foldLadder": Figures, "downPour": Figures, "tripletFigure": Figures, "sparkleFigure": Figures,
+	"stairwellFigure": Figures, "chimeFigure": Figures, "contourFigure": Figures, "wanderFigure": Figures, "pulsingMotion": Figures,
+	"choirWordLoop": Voice, "syllableSweep": Voice,
+	"tideStairs": Morphs, "foldStairs": Morphs, "bellSlowMorph": Morphs, "combDescend": Morphs, "registrationStairs": Morphs,
+	"bitDustStairs": Morphs, "wireStairs": Morphs, "lowAndHighMorph": Morphs,
+	"threeAgainstFour": Polymeter, "fiveSevenBells": Polymeter, "driftingVowels": Polymeter, "phasingFigure": Polymeter,
+	"phasingMallet": Polymeter, "phasingBells": Polymeter, "phasingPad": Polymeter, "phasingMarimba": Polymeter, "phasingGlass": Polymeter, "phasingBass": Polymeter, "threeAgainstTwoPulse": Polymeter, "clockworkBells": Polymeter,
+	"tresilloChop": Chops, "offbeatChop": Chops, "stutterGlassChop": Chops, "echoOfWaves": Chops,
+	"ratchetRise": Ratchets, "bouncingBall": Ratchets, "slowingClock": Ratchets,
+	"starfield": Nature, "shootingStar": Nature, "driftingClouds": Nature, "waterDrops": Nature, "brook": Nature, "gentleRain": Nature,
+	"windInTrees": Nature, "distantThunder": Nature, "birdsong": Nature, "nightCrickets": Nature,
+	"tubularBells": Bells, "musicBoxBell": Bells, "gamelanPair": Bells, "churchBell": Bells, "windChimes": Bells, "celestaBells": Bells, "templeGong": Gongs,
+	"steelPan": Mallets,
+	// everyday sounds with a sequence inside
+	"arpBass": Bass, "squareHopBass": Bass, "gateChordPad": Pad, "sweepPad": Pad, "growlLead": Lead, "tableTurnsKeys": Keys, "stutterPluck": Plucked,
+	"growlBass": Bass, "octaveSubBass": Bass, "vowelWobbleBass": Bass, "reeseDriftBass": Bass, "eighthPulseBass": Bass,
+	"driftingStringPad": Pad, "glassStepPad": Pad, "choirStepPad": Pad, "breathingMotionPad": Pad,
+	"bowedStringsBody": Strings, "pingPongLead": Lead, "syncSweepLead": Lead, "oohAahLead": Lead,
+	"tineEPianoKeys": Keys, "harpPluckSeq": Plucked, "clavStepKeys": Keys, "rotaryOrganStep": Organ, "biteBrassSwell": Brass, "echoBellKeys": Bells,
+}
+
+func wavesequenceOf(preset string) Category {
+	if c, ok := wavesequenceKinds[preset]; ok {
+		return c
+	}
+	return Figures
+}

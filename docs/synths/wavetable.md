@@ -71,10 +71,33 @@ _ = gen.Fold(64, 6, 0.2).Save("fold.wav")
 | `NoiseTilt(numFrames, maxTilt, seed)` | A fixed cycle of noise whose highs go away as the position rises, from a hissing buzz to a rough low tone |
 | `HarmonicWalk(numFrames, maxHarmonic)` | One harmonic at a time, crossfading up from the fundamental to the `maxHarmonic`'th |
 | `StackedFM(numFrames, ratio1, ratio2, maxIndex)` | Three operators in a chain: dense, glassy and clangorous sidebands |
+| `BowPoint(numFrames, minWidth)` | A string plucked or bowed at a point along it: from the middle (only the odd harmonics, hollow) to near the end (all of them, bright) |
+| `Mallet(numFrames)` | A struck bar, the fundamental with the partials at 4 and 10 times (a marimba), and 6 and 8 more of them as the position rises (a vibraphone) |
+| `Tine(numFrames)` | An electric piano tine: a strong second harmonic that falls away, and the bark of a high partial that rises |
+| `Reed(numFrames)` | A clarinet: the odd harmonics, from nearly a sine to an open, hollow tone |
+| `Octaves(numFrames)` | A stack of octaves (1, 2, 4, 8, 16 times the pitch) whose weight moves up from the fundamental |
+| `Pipe(numFrames)` | A flue pipe, from a flute (nearly pure) to a full principal |
+| `Wah(numFrames)` | One soft peak of harmonics that moves up the spectrum: a wah pedal or a band pass sweep |
+| `TriFold(numFrames, maxGain)` | A triangle folded through a sine, a smoother fold than `Fold` |
+| `Chaos(numFrames)` | The orbit of the logistic map round a cycle: a rounded square that doubles its period and ends in chaos |
+| `Primes(numFrames)` | The harmonics at the prime numbers, more of them as the position rises: a hollow tone without an octave |
+| `Golden(numFrames)` | The harmonics at floor(n times the golden ratio) (the Beatty sequence): an uneven, shimmering spectrum |
+| `Fractal(numFrames)` | The Weierstrass function, cosines at the harmonics 1, 3, 9, 27, 81, 243 that grow equal: a wave that looks the same at every scale |
+| `MetalBar(numFrames)` | The harmonics at the squares (1, 4, 9, 16, ...): the ringing partials of a struck metal bar |
+| `Automaton(numFrames)` | The rule 90 cellular automaton on a ring of 48 cells, the position the number of generations: from a few bumps to a Sierpinski pattern |
+| `Chirp(numFrames)` | A rising chirp in every cycle under a window that closes it: a zap, more of it as the position rises |
+| `HPSweep(numFrames)` | A sawtooth with a high pass that sweeps down, from only the harmonics above the eighth to a full saw |
+| `SquareSweep(numFrames)` | From a sine to a square, the odd harmonics coming in one after the other (the Microwave's 'Sqr-Sweep') |
+| `Echoes(numFrames)` | A short grain with two echoes of it in the cycle, moving away from it (the Microwave's 'PercOrgan' and '2 Echoes') |
+| `Fuzz(numFrames)` | A sawtooth into a hard, uneven clipper, the gain rising from 1 to 26 |
+| `SineSync(numFrames)`, `PulseSync(numFrames)` | A sine and a pulse that are hard synced, the ratio rising from 1 to 7 |
+| `FMPiano(numFrames)` | The electric piano of an FM synth: a carrier and a modulator at the same pitch, and a thin one at 14 times |
+| `ChorusSaw(numFrames)` | A sawtooth with a copy of itself that is bent by a slow sine: phasing, the sound of a chorus in one wave |
+| `Harmonium(numFrames)` | From the harmonics 1, 2 and 3 (a harmonium or an accordion) to a full sawtooth |
 | `Crossfade(numFrames, shapes...)` | Through any single cycle shapes in turn: `gen.Sine`, `gen.Triangle`, `gen.Saw`, `gen.Square` or your own functions of the phase |
 | `FromSound(samples, numFrames)`, `LoadSound(path, numFrames)` | Slices of a recording taken evenly through the parts that sound (silence is skipped), each looped with a short crossfade |
 
-`gen.Named(name)` gives a ready made table by name (made once and shared, `gen.Names()` lists them: the generators above with settings that suit them, for example `pdSaw`, `walsh`, `karplus`, `bell`, `stackedFM`), and `gen.For(preset)` the table a wavetable preset is made for (`gen.PresetTables`), else the brightness table. The brightness table is a full sawtooth from a third of the way on, so a position is heard best on a table that changes along all its frames.
+`gen.Named(name)` gives a ready made table by name (made once and shared, `gen.Names()` lists them: the generators above with settings that suit them, for example `pdSaw`, `walsh`, `karplus`, `bell`, `stackedFM`, and the softer and stranger ones: `bowPoint`, `mallet`, `tine`, `reed`, `wah`, `golden`, `metalBar`, `automaton`; 57 in all), and `gen.For(preset)` the table a wavetable preset is made for (`gen.PresetTables`), else the brightness table. The brightness table is a full sawtooth from a third of the way on, so a position is heard best on a table that changes along all its frames.
 
 A slice of a recording is not a single cycle. Its 2048 samples last one cycle at 21.5 Hz, so a note
 plays the slice that many times faster: at 220 Hz the recording is about 10 times sped up and

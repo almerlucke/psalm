@@ -98,7 +98,7 @@ func TestMatrixMovesDestinations(t *testing.T) {
 
 	// everything from every source stays finite
 	for _, d := range Dests {
-		for src := modmatrix.Source(1); src < modmatrix.NumSources; src++ {
+		for src := modmatrix.Source(1); src < modmatrix.PlainSources; src++ {
 			c := Gamelan()
 			c.Filter = voicefilter.Config{Type: voicefilter.Ladder24, Cutoff: 1000}
 			c.Mods[0] = modmatrix.Slot{Src: src, Dest: d.Key, Amount: 1}

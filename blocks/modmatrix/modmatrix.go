@@ -40,15 +40,22 @@ const (
 	Ext2
 	Ext3
 	Ext4
+	// the sources of the wave sequence synth (a matrix made with NewSteps lists them, the others do not)
+	StepPos // 0 to 1: how far the step that sounds has gone
+	StepNum // 0 to 1: where that step is in the sequence (the first step 0, the last 1)
+	Motion  // 0 to 1: the value of the motion lane at the step
 	NumSources
 )
+
+// PlainSources is the number of sources (None included) of a matrix made with New: the sources of the other synths, up to Ext 4
+const PlainSources = Ext4 + 1
 
 // Exts is how many values can be cabled in from outside
 const Exts = 4
 
 // SourceNames are the names of the sources, by number
 var SourceNames = []string{"none", "filter env", "amp env", "lfo 1", "lfo 2", "velocity", "key", "random", "wheel",
-	"ext 1", "ext 2", "ext 3", "ext 4"}
+	"ext 1", "ext 2", "ext 3", "ext 4", "step position", "step number", "motion"}
 
 // Slots is how many sources and destinations a matrix joins
 const Slots = 12
@@ -85,6 +92,7 @@ type slot struct {
 
 // Matrix holds the slots of a voice
 type Matrix struct {
+	limit Source // the sources a slot of this matrix can have: up to Ext 4, or all of them (NewSteps)
 	dests []Dest
 	slots [Slots]slot
 	used  [NumSources]bool
@@ -100,10 +108,17 @@ type Matrix struct {
 
 // New returns a matrix for the destinations a voice has, with every slot empty
 func New(dests []Dest) *Matrix {
-	m := &Matrix{dests: dests, out: make([]float64, len(dests))}
+	m := &Matrix{limit: Ext4 + 1, dests: dests, out: make([]float64, len(dests))}
 	for i := range m.slots {
 		m.slots[i].dest = -1
 	}
+	return m
+}
+
+// NewSteps returns a matrix that also has the sources of the wave sequence synth (the position in the step, the number of the step, the motion lane)
+func NewSteps(dests []Dest) *Matrix {
+	m := New(dests)
+	m.limit = NumSources
 	return m
 }
 
@@ -121,6 +136,9 @@ func (m *Matrix) Index(key string) int {
 func (m *Matrix) Set(i int, s Slot) {
 	if i < 0 || i >= Slots {
 		return
+	}
+	if s.Src < None || s.Src >= m.limit { // a source this matrix does not have
+		s.Src = None
 	}
 	d := -1
 	if s.Dest != "" {
@@ -242,7 +260,7 @@ func (m *Matrix) Receive(msg psalm.Message) {
 		k := &slotKeys[i]
 		s := m.Slot(i)
 		set := false
-		msg.IfIntVal(k.src, func(v int) { s.Src, set = Source(max(0, min(v, int(NumSources)-1))), true })
+		msg.IfIntVal(k.src, func(v int) { s.Src, set = Source(max(0, min(v, int(m.limit)-1))), true }) // (as it always was: the last source a matrix has)
 		msg.IfIntVal(k.dest, func(v int) {
 			s.Dest, set = "", true
 			if v > 0 && v <= len(m.dests) {
@@ -274,7 +292,7 @@ func (m *Matrix) Describe(group string) []params.Param {
 			d = k + 1
 		}
 		ps = append(ps,
-			params.C(group, p+"Src", SourceNames, int(s.Src), params.Label(fmt.Sprintf("%d source", i+1))),
+			params.C(group, p+"Src", SourceNames[:m.limit], int(s.Src), params.Label(fmt.Sprintf("%d source", i+1))),
 			params.C(group, p+"Dest", dests, d, params.Label(fmt.Sprintf("%d to", i+1))),
 			params.K(group, p+"Amount", -1, 1, s.Amount, params.Label(fmt.Sprintf("%d amount", i+1))),
 			params.S(group, p+"Unipolar", s.Unipolar, params.Label(fmt.Sprintf("%d unipolar", i+1)), params.Hint("a source that swings both ways (an LFO, the key, a random value) as 0 to 1: it moves the setting one way from where it is set")),

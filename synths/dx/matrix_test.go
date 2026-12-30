@@ -47,7 +47,7 @@ func TestMatrixLFOToGain(t *testing.T) {
 
 func TestMatrixEverything(t *testing.T) {
 	for _, name := range []string{"bellPad", "lead"} {
-		for src := modmatrix.FilterEnv; src < modmatrix.NumSources; src++ {
+		for src := modmatrix.FilterEnv; src < modmatrix.PlainSources; src++ {
 			for _, d := range Dests {
 				p := Presets[name]()
 				p.LFO2Rate = 3

@@ -400,7 +400,7 @@ func TestRefinedDescribeAndMatrix(t *testing.T) {
 	bowed := Violin()
 	bowed.Slide = 0.1
 	for _, cfg := range []Config{all, bowed, Cello(), Scrape()} {
-		for src := modmatrix.FilterEnv; src < modmatrix.NumSources; src++ {
+		for src := modmatrix.FilterEnv; src < modmatrix.PlainSources; src++ {
 			for d := range Dests {
 				c := cfg
 				c.Mods[0] = modmatrix.Slot{Src: src, Dest: Dests[d].Key, Amount: 1}

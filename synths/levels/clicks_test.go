@@ -15,6 +15,7 @@ import (
 	"github.com/almerlucke/psalm/synths/supersaw"
 	"github.com/almerlucke/psalm/synths/vocal"
 	"github.com/almerlucke/psalm/synths/waveguide"
+	"github.com/almerlucke/psalm/synths/wavesequence"
 	"github.com/almerlucke/psalm/synths/wavetable"
 	"github.com/almerlucke/psalm/synths/wavetable/gen"
 )
@@ -137,6 +138,9 @@ func TestClickSweep(t *testing.T) {
 	}
 	for n, f := range wavetable.Presets {
 		sweep(t, "wavetable/"+n, func(m bool) instrument { return one(wavetable.NewPoly(f(gen.For(n)), 1), m) })
+	}
+	for n, f := range wavesequence.Presets {
+		sweep(t, "wavesequence/"+n, func(m bool) instrument { return one(wavesequence.NewPoly(f(), 1), m) })
 	}
 	for n, f := range waveguide.Presets {
 		cfg := f()

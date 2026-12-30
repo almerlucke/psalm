@@ -394,7 +394,7 @@ func TestMatrixLFOToPitch(t *testing.T) {
 
 // every source into every destination plays no NaN, and the slots arrive by message
 func TestMatrixEverything(t *testing.T) {
-	for src := modmatrix.FilterEnv; src < modmatrix.NumSources; src++ {
+	for src := modmatrix.FilterEnv; src < modmatrix.PlainSources; src++ {
 		for _, d := range Dests {
 			cfg := DefaultConfig()
 			cfg.LFO1.Rate, cfg.LFO2.Rate = 3, 4

@@ -280,7 +280,7 @@ func TestMatrixMovesDestinations(t *testing.T) {
 
 // every source into every destination plays no NaN
 func TestMatrixEverything(t *testing.T) {
-	for src := modmatrix.FilterEnv; src < modmatrix.NumSources; src++ {
+	for src := modmatrix.FilterEnv; src < modmatrix.PlainSources; src++ {
 		for _, d := range Dests {
 			cfg := TrancePad()
 			cfg.LFORate, cfg.LFO2Rate = 3, 4

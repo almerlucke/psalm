@@ -491,7 +491,7 @@ func TestNoNaNNewFeatures(t *testing.T) {
 	cfg.Phoneme, cfg.PhonemeTo, cfg.Nasal, cfg.Training = 4, 10, 0.7, 1
 	cfg.Jitter, cfg.Shimmer, cfg.Consonant = 0.03, 0.2, Ng
 	cfg.Filter = voicefilter.Config{Type: voicefilter.Ladder24, Cutoff: 1500, Resonance: 0.5}
-	for src := modmatrix.FilterEnv; src < modmatrix.NumSources; src++ {
+	for src := modmatrix.FilterEnv; src < modmatrix.PlainSources; src++ {
 		for d := range Dests {
 			c := cfg
 			c.Mods[0] = modmatrix.Slot{Src: src, Dest: Dests[d].Key, Amount: 1}

@@ -317,7 +317,7 @@ func TestNewSettingsAndMatrixAreFinite(t *testing.T) {
 	cfg.Leslie, cfg.LeslieSpeed, cfg.Leakage, cfg.Drive, cfg.Tone = 1, 1, 1, 1, 0.9
 	cfg.ClickRand, cfg.Click = 1, 1
 	for _, d := range []string{"leslie", "leslieSpeed", "tone", "drive", "pitch"} {
-		for src := modmatrix.Source(1); src < modmatrix.NumSources; src++ {
+		for src := modmatrix.Source(1); src < modmatrix.PlainSources; src++ {
 			c := cfg
 			c.Mods[0] = modmatrix.Slot{Src: src, Dest: d, Amount: 1}
 			c.Mods[1] = modmatrix.Slot{Src: src, Dest: d, Amount: -1}

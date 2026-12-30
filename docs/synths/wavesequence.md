@@ -5,7 +5,7 @@ position in it), a pitch offset, a level and a length, and the sequence goes rou
 a filter and an envelope move: it is a short composed texture, a rhythm of different waveforms, which then goes through the usual filter and
 envelopes. It is the idea of the wave sequencing of the Korg Wavestation (1990), and of its successor, the Korg wavestate (2020).
 
-This page is the design; the core voice is in the package, the rest is listed under *Not yet*.
+This page says what it is and how it is built. The presets are listed at the end.
 
 ## Why a synth of its own
 
@@ -26,7 +26,8 @@ timing, and every wavetable preset would carry them. So it is a package of its o
 | `Semitones` | pitch offset from the note, so a step can sit an octave up or a fifth down |
 | `Level` | 0 to 1; 0 is a rest |
 | `Length` | in sixteenths of a beat (0 takes 1), so the sequence follows the tempo; `Config.Rate` scales all of them |
-| `Fade` | 0 to 1: the part of the step, at its end, spent crossing over to the next (equal power); 0 is a hard cut |
+| `Fade` | 0 to 1: the part of the step, at its end, spent crossing over to the next (equal power for unlike waves, linear for two positions of one wave at one pitch); 0 is a hard cut, which is still a crossfade of a millisecond, so a cut and a rest do not tick |
+| `Motion` | 0 to 1: the value of the matrix source *motion* while the step sounds; it glides to the next step's over the crossfade, so a lane of values never zippers |
 
 `Config.Mode` says how the steps follow each other: `Loop` (the last step goes to the first), `OneShot` (the last step is held) and
 `PingPong` (there and back, the ends played once).
@@ -40,24 +41,59 @@ After the oscillator: a low pass filter (cutoff, resonance, filter envelope amou
 the RC curves of the other synths, and a level. These are what the wavetable synth has, with the same message names (`cutoff`, `resonance`,
 `ampAttack`...), so a script and a mixer treat them alike.
 
+## The second sequence
+
+`StepsB`, `ModeB`, `RateB` (its speed against the first: 1.5 is a fifth faster) and `LevelB` (0 is off, and costs nothing) make a second
+sequence that is played with the first. Sequences of different lengths drift against each other and come back after the least common multiple
+(three steps against four meet every twelve); the same figure at `RateB` 1.0125 phases, as in Steve Reich's pieces. Both read the same `Tables`. While the matrix
+moves the level of the second, it goes on at its own pace when it is silent, so it comes back where it would be.
+
+## Modulation
+
+The matrix of the other synths (12 slots, `blocks/modmatrix`), made with `NewSteps` so that it also has the sources of the steps:
+
+* **step position** (0 to 1 over the step that sounds in the first sequence), **step number** (the first step 0, the last 1) and **motion** (the lane
+  of values of the steps). A filter that closes over every step plucks every step again; the step number moves the pitch up an octave over the sequence;
+  the motion lane moves the cutoff or the detune with a pattern of its own.
+* the usual: filter envelope, amp envelope, two LFOs, velocity, key, a random value for the note, the mod wheel, and four values cabled in.
+* the destinations: position, cutoff, resonance, pitch, detune, spread, level, **rate** (the speed of both sequences), **rate b**, **level b**, and the LFO
+  rates. The level destination is in the setting itself (absolute), the others as the wavetable synth has them.
+
+A voice also has the **unison** of the wavetable synth (1 to 7 oscillators, detune in cents, stereo spread), the pitch bend, the mod wheel and the aftertouch.
+
 ## How it is built
 
-* **One oscillator at a time**, two during a crossfade (the wave that goes and the wave that comes). Each reads
-  `Table.Sample(phase, position, inc)`, which picks the band limited level for its own pitch, so a high step does not alias.
+* **One oscillator at a time** per sequence, two during a crossfade (the wave that goes and the wave that comes), each through the unison. Each reads a
+  `wavetable.Reader`: the frames and the band limited level of a step are found once, when its table, position or pitch change, and not every sample
+  (for a note that is not moved by the matrix or by bend, a voice costs 3.7 ms of CPU per second of audio for one sequence of four steps with crossfades; where something changes the pitch or the position at each sample, the cursor is built again at each, and the cost is nearer the old one, against 20.7 before and 11.7 for a wavetable voice).
+  The band limited level is picked for the highest unison oscillator, so a high step does not alias.
 * **Tempo**: the length of a step in samples is `Length * (60 / BPM / 4) * sampleRate / Rate`, worked out every buffer from the tempo of
-  the patch, so a tempo change moves the sequence at once.
+  the patch (`v.BPM()`), so a tempo change moves the sequence at once. The end of a step is a crossfade of at least a millisecond whatever moves it:
+  a rate that rises in the middle of a step starts the crossfade at once, and the rate does not move a crossfade that has begun.
+* **Editing**: `Describe(cfg)` gives the settings as groups of the other synths do: sixteen groups *Step 1..16* for the first sequence and eight
+  *Step B 1..8* for the second (wave, position, pitch, level, length, fade, motion each), `stepCount` and `stepCountB` for how many play. A field of a step
+  that does not play yet is kept, and a field of a step past the end makes a new step without making it play. `Config.TableNames` names the waves.
+  The messages are `step3Level`, `stepB2Position` and so on, and `steps` / `stepsB` with a list of `Step`.
 * **Poly**: `NewPoly(cfg, voices)` as the other synths.
+
+## Presets
+
+87 presets, in kinds of sound that say what they do in time (`synths/category`): **Figures** (a key plays a whole pattern, each step plucked again by the
+filter), **Voice** (words of vowels that go round), **Morphs & stairs** (a table that moves in steps), **Polymeter & phasing** (two sequences of
+different lengths, and one figure against itself), **Chops & gates** (gates cut from waves and rests, an echo whose repeats change wave),
+**Ratchets & bounces** (steps that get shorter or longer) and **Nature** (stars, clouds, water, rain, wind, thunder, birds and crickets: two sequences of lengths with no common factor, so nothing repeats the same way twice), twenty six everyday sounds (basses, pads, leads, keys, a brass, a bell) in which the timbre moves while the note sounds: in a groove, a little arpeggio, a gate or a slow morph. Then there are bells and gongs (a long ring, music boxes, gamelan, chimes), and phasing (one figure on both sequences, the second a little faster, its speed moved by a slow LFO). Most presets use the matrix: slow LFOs on the cutoff and the position, a velocity that opens the filter, a random value a note, and, for the second sequence, its level and speed on LFOs; `TestPresetsAreModulated` checks that the matrix is heard. The full list is in [presets](../presets/wavesequence.md).
+The figures are made for 100 to 130 bpm; the everyday ones are no plain pads or leads: the sequence is what they are made of. Their levels are calibrated like the others'
+(`presetlevels.go`, written by the calibration; `synths/levels` checks them, the click sweep and the alias scan include them).
+
+    go run ./cmd/examples/wavepresets                        all of them, two bars each (about 4 minutes)
+    go run ./cmd/examples/wavepresets -kind Figures          one kind of sound
+    go run ./cmd/examples/wavepresets -only glassFigure      one preset
+    go run ./cmd/examples/wavepresets -list                  the names, by kind
+
+`go run ./cmd/examples/wavesequence` is a tour of the settings (fifteen demos), and `go run ./cmd/examples/wavemini` a minute of music made of them. `go run ./cmd/examples/wavecross` is a second miniature, light (never more than three parts at once) and warm, about the cross, in short sections that each show one thing: a bell with its echo, a pad that moves by itself, the phasing mallet, the sparkle figure, a tune inside one note.
 
 ## Not yet
 
-These are in the plan and not in the core voice:
-
-1. The modulation matrix (12 slots, the sources of the other synths, plus **step** sources: the step number, the position in the step) and
-   the unison and detune.
-2. A second sequence, the other oscillator of the voice, at its own length: two sequences of different lengths drift against each other.
-3. Motion lanes: a list of values that steps in time (a lane per modulation source), which the patchbay lanes can already draw.
-4. The kind in the patchbay and the editor (the steps as a list), the presets (about 12), the kinds of sound, the level calibration, and the
-   click and alias scans of `synths/levels`.
-5. Cost: the core voice builds the table cursor every sample, which is simple and not cheap. Measured (44.1 kHz, a sequence of four steps with
-   crossfades, the filter on): 20.7 ms of CPU per second of audio per voice, against 11.7 ms for one voice of the wavetable synth. A cursor
-   kept for the length of a step (the pitch and the position change only at a step) would take most of the difference.
+* A patchbay editor of its own (the steps as a row of cells): the generic editor draws the step groups.
+* A third envelope for the position, and a motion lane for the second sequence.
+* Wav tables per preset (the presets use the named tables of `wavetable/gen`).

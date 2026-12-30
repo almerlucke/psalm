@@ -144,7 +144,7 @@ func TestDescribeModulation(t *testing.T) {
 
 func TestNoNaNAcrossMatrix(t *testing.T) {
 	for _, cfg := range []Config{Solo(), Choir()} {
-		for src := modmatrix.FilterEnv; src < modmatrix.NumSources; src++ {
+		for src := modmatrix.FilterEnv; src < modmatrix.PlainSources; src++ {
 			for d := range Dests {
 				c := cfg
 				c.Filter = voicefilter.Config{Type: voicefilter.Ladder24, Cutoff: 1500, Resonance: 0.5}

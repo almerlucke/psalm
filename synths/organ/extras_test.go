@@ -139,7 +139,7 @@ func TestMatrixMovesDestinations(t *testing.T) {
 	}
 	// every destination, from every source, stays finite
 	for _, d := range Dests {
-		for src := modmatrix.Source(1); src < modmatrix.NumSources; src++ {
+		for src := modmatrix.Source(1); src < modmatrix.PlainSources; src++ {
 			cfg := base
 			cfg.Filter = voicefilter.Config{Type: voicefilter.Ladder24, Cutoff: 1000}
 			cfg.Mods[0] = modmatrix.Slot{Src: src, Dest: d.Key, Amount: 1}

@@ -108,7 +108,7 @@ func TestDescribeNew(t *testing.T) {
 }
 
 func TestMatrixEverything(t *testing.T) {
-	for src := modmatrix.FilterEnv; src < modmatrix.NumSources; src++ {
+	for src := modmatrix.FilterEnv; src < modmatrix.PlainSources; src++ {
 		for _, d := range Dests {
 			for _, mode := range []WarpMode{WarpOff, WarpBendUp, WarpFMB, WarpSync} {
 				cfg := DefaultConfig()

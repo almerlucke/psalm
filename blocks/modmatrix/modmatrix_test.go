@@ -162,3 +162,34 @@ func TestBipolarSources(t *testing.T) {
 		t.Errorf("a stopped LFO: %v, want 1.5", got)
 	}
 }
+
+// the sources of the wave sequence synth are only in a matrix made for it: a matrix of any other synth does not list them or take them
+func TestStepSourcesOnlyInNewSteps(t *testing.T) {
+	plain, steps := New(testDests), NewSteps(testDests)
+	count := func(m *Matrix) int { return len(m.Describe("m")[0].Options) }
+	if count(plain) != int(Ext4)+1 || count(steps) != int(NumSources) {
+		t.Errorf("%d and %d sources listed, want %d and %d", count(plain), count(steps), int(Ext4)+1, int(NumSources))
+	}
+	for _, src := range []Source{StepPos, StepNum, Motion} {
+		plain.Set(0, Slot{Src: src, Dest: testDests[0].Key, Amount: 1})
+		if plain.Slot(0).Src != None {
+			t.Errorf("a plain matrix took %s", SourceNames[src])
+		}
+		steps.Set(0, Slot{Src: src, Dest: testDests[0].Key, Amount: 1})
+		if steps.Slot(0).Src != src {
+			t.Errorf("a steps matrix did not take %s", SourceNames[src])
+		}
+	}
+	// by message too: the number of a source the matrix does not have is the last it has (as it was before the step sources)
+	plain.Receive(psalm.Message{"mod1Src": float64(Motion)})
+	if plain.Slot(0).Src != Ext4 {
+		t.Errorf("a message of a source a plain matrix does not have gave %d", plain.Slot(0).Src)
+	}
+	steps.Receive(psalm.Message{"mod1Src": float64(Motion)})
+	if steps.Slot(0).Src != Motion {
+		t.Errorf("a steps matrix did not take a message of the motion")
+	}
+	if len(SourceNames) != int(NumSources) {
+		t.Errorf("%d names for %d sources", len(SourceNames), NumSources)
+	}
+}

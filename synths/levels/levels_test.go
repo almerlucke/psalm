@@ -16,6 +16,7 @@ import (
 	"github.com/almerlucke/psalm/synths/supersaw"
 	"github.com/almerlucke/psalm/synths/vocal"
 	"github.com/almerlucke/psalm/synths/waveguide"
+	"github.com/almerlucke/psalm/synths/wavesequence"
 	"github.com/almerlucke/psalm/synths/wavetable"
 	"github.com/almerlucke/psalm/synths/wavetable/gen"
 	"github.com/almerlucke/sndfile"
@@ -94,6 +95,13 @@ func TestWavetable(t *testing.T) {
 	for n, f := range wavetable.Presets {
 		fresh()
 		check(t, n, wavetable.New(f(gen.For(n))), note)
+	}
+}
+
+func TestWavesequence(t *testing.T) {
+	for n, f := range wavesequence.Presets {
+		fresh()
+		check(t, n, wavesequence.New(f()), note)
 	}
 }
 

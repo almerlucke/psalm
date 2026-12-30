@@ -189,12 +189,49 @@ func TestNoteRestartsTheSequence(t *testing.T) {
 	for range 130 { // 0.75 s: in the second step
 		v.Synthesize()
 	}
-	if v.idx != 1 {
-		t.Fatalf("step %d, want 1", v.idx)
+	if v.a.idx != 1 {
+		t.Fatalf("step %d, want 1", v.a.idx)
 	}
 	v.NoteOn(1, psalm.Message{"pitch": 57.0}, psalm.CtrlTick{}, v.Config())
-	if v.idx != 0 || v.pos != 0 {
-		t.Errorf("a new note is at step %d, %.0f samples in", v.idx, v.pos)
+	v.Synthesize() // a voice that sounds crosses to the first step in a millisecond
+	if v.a.idx != 0 || v.a.pos > 300 {
+		t.Errorf("a new note is at step %d, %.0f samples in", v.a.idx, v.a.pos)
+	}
+}
+
+// a note that comes to a voice that still sounds does not click: the sequence goes to its first step through a crossfade, from the wave it is on
+// (at several pitches: how big a cut from the sine to the cosine is depends on where in the cycle it falls)
+func TestRetriggerDoesNotClick(t *testing.T) {
+	psalm.PushConfig(psalm.Config{BPM: 120, PPQ: 240, SampleRate: testRate, BufferSize: 64})
+	defer psalm.PopConfig()
+	for _, pitch := range []float64{45, 47, 49, 51, 53, 55, 57} {
+		// the sine, then a rest of a second: the note comes in the rest (silence), and the first step is the sine again
+		cfg := plain(S(0, 0, 0, 4, 0), Step{Length: 8})
+		cfg.AmpEnv = *adsr.NewSetting(1.0, 0.01, 1.0, 10.0, 1.0, 50.0) // no attack to speak of: nothing but the sequence softens the entry
+		v := New(cfg)
+		v.NoteOn(1, psalm.Message{"pitch": pitch}, psalm.CtrlTick{}, v.Config())
+		var x []float64
+		for i := range 500 {
+			if i == 400 { // 0.58 s in: the rest sounds (it started at 0.5 s)
+				v.NoteOn(1, psalm.Message{"pitch": pitch}, psalm.CtrlTick{}, v.Config())
+			}
+			v.Synthesize()
+			for _, s := range v.Output(0).Channels[0] {
+				x = append(x, float64(s))
+			}
+		}
+		if v.a.idx != 0 { // 0.14 s after the note, in a step of 0.5 s
+			t.Fatalf("pitch %v: the sequence is at step %d, not the first", pitch, v.a.idx)
+		}
+		biggest := 0.0
+		for i := 25600; i < len(x); i++ { // from the sample of the note on (the jump from the one before is the one that counts)
+			biggest = max(biggest, math.Abs(x[i]-x[i-1]))
+		}
+		// the sine comes in over a millisecond (a crossfade out of the rest): at 220 Hz it moves 0.031 a sample at most, and the fade adds a little; a cut
+		// into it is the whole value of the wave there, up to 1
+		if biggest > 0.085 {
+			t.Errorf("pitch %v: the largest step is %.3f", pitch, biggest)
+		}
 	}
 }
 
@@ -269,12 +306,105 @@ func TestTempoRiseDoesNotSkipSteps(t *testing.T) {
 	for range 400 { // 2.3 s in a step of 6 s
 		v.Synthesize()
 	}
-	if v.idx != 0 {
-		t.Fatalf("step %d before the rise", v.idx)
+	if v.a.idx != 0 {
+		t.Fatalf("step %d before the rise", v.a.idx)
 	}
 	v.Env().SetBPM(400) // a step is 0.6 s now, and the voice is 2.3 s into the first
 	v.Synthesize()
-	if v.idx != 1 {
-		t.Errorf("step %d after a buffer at the new tempo, want 1", v.idx)
+	if v.a.idx != 1 {
+		t.Errorf("step %d after a buffer at the new tempo, want 1", v.a.idx)
+	}
+}
+
+func wavetableSaw() *wavetable.Table {
+	return wavetable.FromFunc(1, 2048, func(_, phase float64) float64 { return 2*phase - 1 })
+}
+
+// a note that comes to a voice in the middle of a crossfade (steps that always fade) does not click either
+func TestRetriggerInACrossfade(t *testing.T) {
+	psalm.PushConfig(psalm.Config{BPM: 120, PPQ: 240, SampleRate: testRate, BufferSize: 64})
+	defer psalm.PopConfig()
+	for _, pitch := range []float64{45, 49, 53, 57} {
+		a, b, c := S(0, 0, 0, 4, 1), S(1, 0, 0, 4, 1), S(0, 0, 0, 4, 1)
+		cfg := plain(a, b, c)
+		cfg.AmpEnv = *adsr.NewSetting(1.0, 0.01, 1.0, 10.0, 1.0, 50.0)
+		v := New(cfg)
+		v.NoteOn(1, psalm.Message{"pitch": pitch}, psalm.CtrlTick{}, v.Config())
+		var x []float64
+		for i := range 400 {
+			if i == 300 {
+				v.NoteOn(1, psalm.Message{"pitch": pitch}, psalm.CtrlTick{}, v.Config())
+			}
+			v.Synthesize()
+			for _, s := range v.Output(0).Channels[0] {
+				x = append(x, float64(s))
+			}
+		}
+		biggest := 0.0
+		for i := 19200; i < len(x); i++ {
+			biggest = max(biggest, math.Abs(x[i]-x[i-1]))
+		}
+		if biggest > 0.085 {
+			t.Errorf("pitch %v: the largest step is %.3f", pitch, biggest)
+		}
+	}
+}
+
+// fewer steps that play than the sequence is at: it goes back to the first step
+func TestCountBelowTheStep(t *testing.T) {
+	psalm.PushConfig(psalm.Config{BPM: 120, PPQ: 240, SampleRate: testRate, BufferSize: 64})
+	defer psalm.PopConfig()
+	st := make([]Step, 8)
+	for i := range st {
+		st[i] = S(0, 0, 0, 4, 0)
+	}
+	v := New(plain(st...))
+	v.NoteOn(1, psalm.Message{"pitch": 57.0}, psalm.CtrlTick{}, v.Config())
+	for range 1300 { // 1.9 s, in steps of 0.5 s
+		v.Synthesize()
+	}
+	if v.a.idx < 3 {
+		t.Fatalf("at step %d", v.a.idx)
+	}
+	v.ReceiveMessage(psalm.Message{"stepCount": 2})
+	if v.a.idx > 1 {
+		t.Errorf("step %d with two that play", v.a.idx)
+	}
+	for range 4 { // a millisecond's crossfade, and the sequence is at the first step
+		v.Synthesize()
+	}
+	if v.a.idx != 0 {
+		t.Errorf("step %d, want the first", v.a.idx)
+	}
+}
+
+// a one shot that holds its last step: a new note crosses to the first step, and the crossfade is not cancelled
+func TestRetriggerOnAHeldLastStep(t *testing.T) {
+	psalm.PushConfig(psalm.Config{BPM: 120, PPQ: 240, SampleRate: testRate, BufferSize: 64})
+	defer psalm.PopConfig()
+	cfg := plain(S(0, 0, 0, 4, 0), S(1, 0, 0, 4, 0))
+	cfg.Mode = OneShot
+	cfg.AmpEnv = *adsr.NewSetting(1.0, 0.01, 1.0, 10.0, 1.0, 50.0)
+	v := New(cfg)
+	v.NoteOn(1, psalm.Message{"pitch": 57.0}, psalm.CtrlTick{}, v.Config())
+	var x []float64
+	for i := range 800 { // 1.16 s: the second step is held from 0.5 s on
+		if i == 700 {
+			v.NoteOn(1, psalm.Message{"pitch": 57.0}, psalm.CtrlTick{}, v.Config())
+		}
+		v.Synthesize()
+		for _, s := range v.Output(0).Channels[0] {
+			x = append(x, float64(s))
+		}
+	}
+	if v.a.idx != 0 {
+		t.Errorf("at step %d, want the first", v.a.idx)
+	}
+	biggest := 0.0
+	for i := 44800; i < len(x); i++ {
+		biggest = max(biggest, math.Abs(x[i]-x[i-1]))
+	}
+	if biggest > 0.085 {
+		t.Errorf("the largest step is %.3f", biggest)
 	}
 }
