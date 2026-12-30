@@ -438,6 +438,12 @@ func (v *Voice) Note(duration float64, amplitude float64, message psalm.Message,
 func (v *Voice) note(mode adsr.ReleaseMode, duration float64, amplitude float64, message psalm.Message, tick psalm.CtrlTick) {
 	wasActive := v.IsActive()
 	v.ReceiveMessage(message)
+	// a new note starts at the filter settings it is given: the smoothed cutoff, resonance and vowel are where the voice last had them
+	// (what it was told in the run before: from a mod cable, a lane), and a note that glided from there to the target would sound the old
+	// cutoff for a buffer, a burst of the top when the setting fell just before it
+	// (also for a voice that still sounds: the glide from the old cutoff stepped the output by 0.77 where the new start steps by 0.10,
+	// TestNewNoteOnASoundingVoiceDoesNotJump)
+	v.resetSmoothing()
 	if v.cfg.GlideLegato && !wasActive && !v.stolen {
 		v.glideFreq = v.frequency
 	}
