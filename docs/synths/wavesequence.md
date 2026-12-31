@@ -90,7 +90,7 @@ The figures are made for 100 to 130 bpm; the everyday ones are no plain pads or 
     go run ./cmd/examples/wavepresets -only glassFigure      one preset
     go run ./cmd/examples/wavepresets -list                  the names, by kind
 
-`go run ./cmd/examples/wavesequence` is a tour of the settings (fifteen demos), and `go run ./cmd/examples/wavemini` a minute of music made of them. `go run ./cmd/examples/wavecross` is a second miniature, light (never more than three parts at once) and warm, about the cross, in short sections that each show one thing: a bell with its echo, a pad that moves by itself, the phasing mallet, the sparkle figure, a tune inside one note.
+`go run ./cmd/examples/wavesequence` is a tour of the settings (fifteen demos), and `go run ./cmd/examples/wavemini` a minute of music made of them. `go run ./cmd/examples/wavecross` is a second miniature, light (never more than three parts at once) and warm, about the cross, in short sections that each show one thing, and it goes three rounds, each with other presets, another tune and another rhythm: a bell with its echo, a pad that moves by itself, the phasing mallet, the sparkle figure, a tune inside one note.
 
 ## Not yet
 
