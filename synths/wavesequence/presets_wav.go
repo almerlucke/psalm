@@ -85,13 +85,13 @@ func init() {
 	register("terraBendPluck", func() Config { // a pluck that starts on a bright frame and settles to the soft end of its table
 		cfg := newConfig("wav:Terra Bend+PD IcarusDenoise.wav|fmPiano")
 		cfg.Steps = []Step{S(0, 0.9, 0, 2, 0.2), rest(1), S(0, 0.88, 7, 2, 0.2), rest(1), S(0, 0.92, 12, 2, 0.2), rest(2), S(0, 0.9, 5, 2, 0.2), rest(2)}
-		cfg.PosEnv = *adsr.NewSetting(1.0, 2.0, 0.0, 500.0, 1.0, 300.0)
-		cfg.PosEnvAmount = -0.5
-		cfg.route(0, modmatrix.Velocity, "cutoff", 0.3)
-		cfg.route(1, modmatrix.PosEnv, "cutoff", 0.5) // the strike is bright in the filter as well, and closes with the position
+		cfg.PosEnv = *adsr.NewSetting(1.0, 14.0, 0.0, 500.0, 1.0, 300.0)
+		cfg.PosEnvAmount = -0.3
+		cfg.route(0, modmatrix.Velocity, "cutoff", 0.15)
+		cfg.route(1, modmatrix.PosEnv, "cutoff", 0.25) // the strike is bright in the filter as well, and closes with the position
 		cfg.route(2, modmatrix.Random, "position", 0.04)
-		cfg.Cutoff = 2200
-		cfg.amp(1, 700, 0.3, 500)
+		cfg.Cutoff = 2000
+		cfg.amp(6, 700, 0.3, 500)
 		cfg.rc(true, false)
 		return cfg
 	})

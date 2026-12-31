@@ -13,11 +13,21 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/almerlucke/psalm/synths/wavetable"
 )
 
-var files = []string{"Melda CustumWave3 IcarusBell.wav", "Add Bell.wav", "OPFoldFMFB.wav", "VS Morph3.wav", "DN Harm.wav", "MS 20 Pulse2 PS1.wav", "Terra Bend+PD IcarusDenoise.wav"}
+// files are the tables (in assets/wavetables2048, with the folder of their collection): what a preset names by the name of the file alone ("wav:Pipe1.wav")
+var files = []string{
+	"Melda CustumWave3 IcarusBell.wav", "Add Bell.wav", "OPFoldFMFB.wav", "VS Morph3.wav", "DN Harm.wav", "MS 20 Pulse2 PS1.wav", "Terra Bend+PD IcarusDenoise.wav",
+	"Karplus Strong[2048-44.1khz-32bit]/StringCp1.wav", "Karplus Strong[2048-44.1khz-32bit]/Pipe1.wav",
+	"Prophet VS[2048-44.1khz-32bit]/VS VMorph2.wav", "Prophet VS[2048-44.1khz-32bit]/VS VMorph5.wav",
+	"Additive Synth[2048-44.1khz-32bit]/Add Synth5 IcarusBell.wav", "Additive Synth[2048-44.1khz-32bit]/Add Synth2.wav",
+	"Random Spectrum[2048-44.1khz-32bit]/RandomFFT3.wav", "Random Spectrum[2048-44.1khz-32bit]/Random Spectrum2.wav",
+	"K-Devicees Terra[2048-44.1khz-32bit]/Terra Bend1.wav", "K-Devicees Terra[2048-44.1khz-32bit]/Terra CpxMod2.wav",
+	"Softbe Modular[2048-44.1khz-32bit]/259E-G5.wav",
+}
 
 func pack(samples []float32, frameSize, keep int) ([]byte, error) {
 	n := len(samples) / frameSize
@@ -102,13 +112,13 @@ func main() {
 		if err != nil {
 			fail(err)
 		}
-		fmt.Printf("%-36s %3d frames keep 1 in %d: %6d KB (was %5d KB), worst error %.4f, rms error %.5f\n", f, n, keep, len(data)/1024, n*2048*4/1024, worst, math.Sqrt(sum/float64(cnt)))
+		fmt.Printf("%-52s %3d frames keep 1 in %d: %6d KB (was %5d KB), worst error %.4f, rms error %.5f\n", f, n, keep, len(data)/1024, n*2048*4/1024, worst, math.Sqrt(sum/float64(cnt)))
 		total += len(data)
 		if write {
 			if err := os.MkdirAll("synths/wavesequence/tables", 0o755); err != nil {
 				fail(err)
 			}
-			if err := os.WriteFile(filepath.Join("synths/wavesequence/tables", f[:len(f)-4]+".w16"), data, 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join("synths/wavesequence/tables", strings.TrimSuffix(filepath.Base(f), ".wav")+".w16"), data, 0o644); err != nil {
 				fail(err)
 			}
 		}

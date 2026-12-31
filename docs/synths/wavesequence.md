@@ -83,8 +83,8 @@ A voice also has the **unison** of the wavetable synth (1 to 7 oscillators, detu
   The messages are `step3Level`, `stepB2Position` and so on, and `steps` / `stepsB` with a list of `Step`.
 * **Poly**: `NewPoly(cfg, voices)` as the other synths.
 * **Tables**: a table of a preset is named by a spec (`ResolveTable`): `pdSaw` is a generated table (`gen.Names`), `wav:DN Harm.wav` a wav table of
-  frames of 2048 samples, and `wav:DN Harm.wav|harmonium` the same with the generated table to play when there is no such table. The seven wav tables
-  the presets use are **embedded** (`tables/*.w16`, 4 MB: 16 bit, deflated; see `tables/README.md`), so these presets sound the same everywhere and need no
+  frames of 2048 samples, and `wav:DN Harm.wav|harmonium` the same with the generated table to play when there is no such table. The eighteen wav tables
+  the presets use are **embedded** (`tables/*.w16`, 7 MB: 16 bit, deflated; see `tables/README.md`), so these presets sound the same everywhere and need no
   assets. A wav spec is made from, in this order: a file in `TableDir` (or the directory `PSALM_WAVETABLES` names), if one is set (so your own file of the
   name of an embedded one wins); the embedded table; a file of `assets/wavetables2048` (found from the working directory and from the program up);
   the fallback. `TableFound(spec)` says whether it will be as named. `Config.TableSpecs` keeps the specs, `TableNames` the labels (`TableLabel`).
@@ -94,10 +94,10 @@ A voice also has the **unison** of the wavetable synth (1 to 7 oscillators, detu
 
 ## Presets
 
-93 presets, in kinds of sound that say what they do in time (`synths/category`): **Figures** (a key plays a whole pattern, each step plucked again by the
+103 presets, in kinds of sound that say what they do in time (`synths/category`): **Figures** (a key plays a whole pattern, each step plucked again by the
 filter), **Voice** (words of vowels that go round), **Morphs & stairs** (a table that moves in steps), **Polymeter & phasing** (two sequences of
 different lengths, and one figure against itself), **Chops & gates** (gates cut from waves and rests, an echo whose repeats change wave),
-**Ratchets & bounces** (steps that get shorter or longer) and **Nature** (stars, clouds, water, rain, wind, thunder, birds and crickets: two sequences of lengths with no common factor, so nothing repeats the same way twice), twenty six everyday sounds (basses, pads, leads, keys, a brass, a bell) in which the timbre moves while the note sounds: in a groove, a little arpeggio, a gate or a slow morph. Then there are bells and gongs (a long ring, music boxes, gamelan, chimes), and phasing (one figure on both sequences, the second a little faster, its speed moved by a slow LFO). Most presets use the matrix: slow LFOs on the cutoff and the position, a velocity that opens the filter, a random value a note, and, for the second sequence, its level and speed on LFOs; `TestPresetsAreModulated` checks that the matrix is heard. The full list is in [presets](../presets/wavesequence.md).
+**Ratchets & bounces** (steps that get shorter or longer) and **Nature** (stars, clouds, water, rain, wind, thunder, birds and crickets: two sequences of lengths with no common factor, so nothing repeats the same way twice), everyday sounds (basses, pads, leads, keys, a brass, a bell) in which the timbre moves while the note sounds: in a groove, a little arpeggio, a gate or a slow morph. Then there are bells and gongs (a long ring, music boxes, gamelan, chimes), and phasing (one figure on both sequences, the second a little faster, its speed moved by a slow LFO). Most presets use the matrix: slow LFOs on the cutoff and the position, a velocity that opens the filter, a random value a note, and, for the second sequence, its level and speed on LFOs; `TestPresetsAreModulated` checks that the matrix is heard. The full list is in [presets](../presets/wavesequence.md).
 The figures are made for 100 to 130 bpm; the everyday ones are no plain pads or leads: the sequence is what they are made of. Their levels are calibrated like the others'
 (`presetlevels.go`, written by the calibration; `synths/levels` checks them, the click sweep and the alias scan include them).
 
@@ -111,6 +111,11 @@ The figures are made for 100 to 130 bpm; the everyday ones are no plain pads or 
 Six of the presets are on wav tables (embedded: they need no assets), and show the third envelope and the lane of the second sequence: `icarusBellFigure` and
 `terraBendPluck` (a struck position that settles), `foldSweepBass` (a fold that closes on every note), `harmBloomPad` (a pad that blooms),
 `pulsePhaseLead` and `vsMorphPad` (the motion lane of the second sequence moving the position and the filter).
+
+Ten more are on the strings, pipes, vector morphs, additive bells, random spectra, Terra and Buchla tables: `stringBloom` and `pipeBreathLead` (strings and pipes whose
+position opens through each note), `glassLattice` (eight steps against five, a motion lane on each sequence), `bellGarden` (13 steps against 7), `colorWheel` (a
+different colour at every step), `metalPlate` (a struck plate that darkens as it rings), `dawnSub` (a sub bass that opens and closes), `terraKeys` (a gated figure),
+`phasingPipes` (the same figure on both sequences, the second a little faster) and `weaveStrings` (three against four, a string against a bell).
 
 ## Not yet
 

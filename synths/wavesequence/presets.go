@@ -38,7 +38,7 @@ var crisp = map[string]bool{
 	"tresilloChop": true, "offbeatChop": true, "stutterGlassChop": true, "echoOfWaves": true,
 	"ratchetRise": true, "bouncingBall": true, "slowingClock": true,
 	"eighthPulseBass": true, "clavStepKeys": true, "gateChordPad": true, "stutterPluck": true, "nightCrickets": true, "birdsong": true,
-	"gentleRain": true, "waterDrops": true, "bitDustStairs": true,
+	"gentleRain": true, "waterDrops": true, "bitDustStairs": true, "terraKeys": true,
 }
 
 func smoothSteps(steps []Step) {

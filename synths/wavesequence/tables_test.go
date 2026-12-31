@@ -209,3 +209,28 @@ func TestAskedFileThatFails(t *testing.T) {
 		t.Errorf("a file that was changed is the table it was (%v)", err)
 	}
 }
+
+// a table of a collection of the assets is found by its file name alone, as the presets name them
+func TestAssetsCollectionsAreSearched(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "assets", "wavetables2048", "Some Collection")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "x.wav"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old, _ := os.Getwd()
+	if err := os.Chdir(root); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chdir(old)
+	withTableDir(t, "")
+	t.Setenv("PSALM_WAVETABLES", "")
+	if got := findWav("x.wav"); got == "" {
+		t.Errorf("a file in a collection of the assets is not found")
+	}
+	if got := findWav("../x.wav"); got != "" {
+		t.Errorf("a name that leaves the tables is found: %s", got)
+	}
+}

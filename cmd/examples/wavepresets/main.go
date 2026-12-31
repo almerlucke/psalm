@@ -4,6 +4,7 @@
 //	go run ./cmd/examples/wavepresets                       all of them (about 4 minutes)
 //	go run ./cmd/examples/wavepresets -kind Figures         the presets of one kind of sound
 //	go run ./cmd/examples/wavepresets -only glassFigure     one preset
+//	go run ./cmd/examples/wavepresets -only glassFigure,vsMorphPad   some, in the order given
 //	go run ./cmd/examples/wavepresets -list                 the names, by kind
 //	go run ./cmd/examples/wavepresets -render presets.wav   render the chosen ones
 package main
@@ -27,7 +28,7 @@ import (
 )
 
 func main() {
-	only := flag.String("only", "", "play only this preset")
+	only := flag.String("only", "", "play only these presets (names with commas between, played in that order)")
 	kind := flag.String("kind", "", "play only the presets of this kind of sound (see -list)")
 	list := flag.Bool("list", false, "list the presets by kind and stop")
 	renderTo := flag.String("render", "", "render to this WAV file instead of playing")
@@ -57,9 +58,22 @@ func main() {
 		return
 	}
 	var chosen []string
-	for _, n := range names {
-		if (*only == "" || *only == n) && (*kind == "" || strings.EqualFold(*kind, string(category.Of("wavesequence", n)))) {
+	if *only != "" {
+		for _, n := range strings.Split(*only, ",") {
+			n = strings.TrimSpace(n)
+			if _, ok := wavesequence.Presets[n]; !ok {
+				log.Fatalf("no such preset %q (-list shows them)", n)
+			}
+			if *kind != "" && !strings.EqualFold(*kind, string(category.Of("wavesequence", n))) {
+				log.Fatalf("%s is not of the kind %s", n, *kind)
+			}
 			chosen = append(chosen, n)
+		}
+	} else {
+		for _, n := range names {
+			if *kind == "" || strings.EqualFold(*kind, string(category.Of("wavesequence", n))) {
+				chosen = append(chosen, n)
+			}
 		}
 	}
 	if len(chosen) == 0 {

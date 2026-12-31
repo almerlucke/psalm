@@ -15,6 +15,7 @@ The first group is what only a wave sequencer does (figures, words, morphs, two 
 | fifthsFigure | Fifths and an octave in six steps, pulse and saw waves, three detuned oscillators and a short filter pluck |
 | foldLadder | A flourish at every note: a ladder of eight steps up in whole tones that holds the top, folded waves alternating |
 | glassFigure | A glass figure in one key: eight steps up and down a major seventh, double-bent glass and ring waves alternating, each plucked again by the filter |
+| glassLattice | Eight steps against five on two vector morph tables, a lane of motion on each sequence moving the filter and the level of the other |
 | icarusBellFigure | A pentatonic figure on two bell tables of the assets: every note is struck on a brighter frame, which the third envelope lets fall back |
 | pulsingMotion | Six steps whose motion lane pulses the filter and the detune |
 | ringCascade | Six notes of ring modulated bell that go up and back down (ping pong), the filter plucking each and opening a little over the run |
@@ -37,6 +38,7 @@ The first group is what only a wave sequencer does (figures, words, morphs, two 
 |---|---|
 | bellSlowMorph | A mallet that morphs through the frames of the stacked FM table in six slow steps, a fade of a whole step |
 | bitDustStairs | Crushed, stepped and random waves in nine steps at one and a half times the speed: dust |
+| colorWheel | A pad that is a different colour at every step: random spectra, nine steps against five, the motion lanes moving the filter and the position |
 | combDescend | A comb that closes, step by step, and holds the end |
 | foldStairs | Folded waves in six steps of two sixteenths, the step number opening the filter |
 | lowAndHighMorph | A low morph of four slow steps under a high figure of bells |
@@ -58,8 +60,10 @@ The first group is what only a wave sequencer does (figures, words, morphs, two 
 | phasingMallet | Mallet strings phasing the other way (the second a little slower) |
 | phasingMarimba | A marimba figure that phases the other way (the second a little slower), as in a Reich piece |
 | phasingPad | A slow chord figure on a pipe and a chorus saw, twice, the second 2% faster, so the pad moves against itself |
+| phasingPipes | The same figure on both sequences, the second a little faster with its speed wobbling slowly: a pipe and a string that drift apart |
 | threeAgainstFour | A saw figure of three steps against a bell figure of four: the meter is twelve |
 | threeAgainstTwoPulse | Pulse waves in three against two: the second sequence runs at one and a half times the speed |
+| weaveStrings | Three steps against four, a string against a bell, a lane of motion on each: the weave closes every thirty-six sixteenths |
 
 ## Chops and gates
 
@@ -98,6 +102,7 @@ The first group is what only a wave sequencer does (figures, words, morphs, two 
 | Name | Sound |
 |---|---|
 | arpBass | A bass note that is a little arpeggio, 0, 12, 7, 12 in eighths, on a string plucked at a point, held |
+| dawnSub | A sub bass on a soft additive table: every note opens on a brighter place of the table and the filter, and closes |
 | eighthPulseBass | A pulse bass in eighths: the rests and the waves are the groove, RC envelopes |
 | foldSweepBass | A bass on the OPFoldFMFB table: the wave starts folded and closes in a quarter of a second, on every note (the third envelope); velocity and the step number open it |
 | growlBass | A bass whose timbre has a rhythm: eight sixteenths, plain to rough, crossfaded, on RC envelopes |
@@ -116,6 +121,7 @@ The first group is what only a wave sequencer does (figures, words, morphs, two 
 | gateChordPad | A pad of stacked octaves chopped into sixteenths by the levels of its steps: no LFO or envelope does the gate |
 | glassStepPad | A glass pad that walks the frames of the bent glass table up and back, a mallet second sequence an octave up under it |
 | harmBloomPad | A pad that blooms: the position opens through each note (the third envelope, 2.5 seconds), the filter with it |
+| stringBloom | A pad of string frames that bloom through each note (the third envelope), a pipe figure on the second sequence opening the filter at its high notes |
 | sweepPad | A pad whose wave is a wah that sweeps up and back through eight places, half a bar a step |
 | vsMorphPad | A pad of two sequences of six and five steps, the lane of motion of the second moving the position and the filter |
 
@@ -126,6 +132,7 @@ The first group is what only a wave sequencer does (figures, words, morphs, two 
 | growlLead | A lead on a soft fold whose timbre goes to and fro in eighths |
 | oohAahLead | A lead that opens from ooh to aah in the first beat of the note |
 | pingPongLead | A lead that sweeps up and back through five places of the bent phase distortion table, crossfaded |
+| pipeBreathLead | A lead on pipe and string tables where every note is a breath: the position opens and settles, a light vibrato behind it |
 | pulsePhaseLead | A lead on a pulse table of the assets, each note biting for a moment (the third envelope) and settling, a vibrato, the step number moving the place in the table |
 | syncSweepLead | A sync lead that sweeps once at every note |
 
@@ -135,6 +142,7 @@ The first group is what only a wave sequencer does (figures, words, morphs, two 
 |---|---|
 | clavStepKeys | A thin clavinet (no fundamental) that chops itself: eight sixteenths, the levels a funk pattern, staccato |
 | tableTurnsKeys | Sustained keys whose wave goes from the golden ratio table to an FM piano and back, a beat each |
+| terraKeys | Keys that play a gated figure on two Terra tables, each hit struck on a brighter frame and closing within a quarter of a second |
 | tineEPianoKeys | An electric piano of a tine and an FM piano wave that breathe in eighths while the note dies away slowly |
 
 ## Plucked
@@ -161,6 +169,7 @@ The first group is what only a wave sequencer does (figures, words, morphs, two 
 
 | Name | Sound |
 |---|---|
+| bellGarden | Bells that ring through each other at moments that do not repeat (13 steps against 7), each struck on a brighter frame |
 | celestaBells | A celesta: four hits an octave up, soft and loud in turn |
 | churchBell | A church bell: low, three bells a little apart in pitch that beat, a ring of nine seconds |
 | echoBellKeys | A metal bar that comes back: an octave up, a fifth, an octave, each softer, then silence |
@@ -173,6 +182,7 @@ The first group is what only a wave sequencer does (figures, words, morphs, two 
 
 | Name | Sound |
 |---|---|
+| metalPlate | A struck metal plate on a Buchla 259 table that darkens as it rings, with a few quiet echoes of a random spectrum |
 | templeGong | A gong that swells after the strike: the bar's partials come in over eight beats |
 
 ## Mallets

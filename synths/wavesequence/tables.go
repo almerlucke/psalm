@@ -124,9 +124,16 @@ func findWav(name string) string {
 	}
 	for _, d := range starts {
 		for range 8 {
-			p := filepath.Join(d, "assets", "wavetables2048", name)
-			if _, err := os.Stat(p); err == nil {
+			root := filepath.Join(d, "assets", "wavetables2048")
+			if p := filepath.Join(root, name); fileExists(p) {
 				return p
+			}
+			if es, err := os.ReadDir(root); err == nil { // (a table of a collection: the assets keep them in a folder each)
+				for _, e := range es {
+					if p := filepath.Join(root, e.Name(), name); e.IsDir() && fileExists(p) {
+						return p
+					}
+				}
 			}
 			up := filepath.Dir(d)
 			if up == d {
@@ -136,6 +143,11 @@ func findWav(name string) string {
 		}
 	}
 	return ""
+}
+
+func fileExists(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && !fi.IsDir()
 }
 
 // TableFound says whether a spec is made as it names itself: a generated table always, a wav table when it is embedded or its file is found (when neither,
