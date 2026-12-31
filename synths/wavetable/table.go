@@ -237,6 +237,15 @@ func (t *Table) Save(path string) error {
 	return w.Close()
 }
 
+// Samples returns the frames one after the other (all harmonics, as in the table: what Save writes, and NewTable takes back)
+func (t *Table) Samples() []float32 {
+	out := make([]float32, 0, len(t.frames)*t.frameSize)
+	for _, levels := range t.frames {
+		out = append(out, levels[0].data[:t.frameSize]...)
+	}
+	return out
+}
+
 // Basic is a table morphing from a sine through a triangle and a sawtooth to a square, so the synth
 // works without table files
 func Basic() *Table {

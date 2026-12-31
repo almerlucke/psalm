@@ -71,7 +71,8 @@ var (
 	keyKinds  = names("tineEPianoKeys", "harpPluckSeq", "clavStepKeys", "tableTurnsKeys", "rotaryOrganStep", "biteBrassSwell", "stutterPluck", "steelPan")
 	bellKinds = names("tubularBells", "musicBoxBell", "celestaBells", "templeGong", "echoBellKeys", "churchBell", "gamelanPair", "windChimes", "phasingBells", "phasingGlass", "phasingMarimba")
 	// the presets that have their own matrix (made for it) or that are the way they are: nothing is added
-	leave = names("driftingClouds", "windInTrees", "phasingFigure", "phasingMallet")
+	leave = names("driftingClouds", "windInTrees", "phasingFigure", "phasingMallet",
+		"icarusBellFigure", "foldSweepBass", "vsMorphPad", "harmBloomPad", "pulsePhaseLead", "terraBendPluck") // (the wav table presets have their own)
 )
 
 // modulate adds the routes of a preset's group (the ones that have none of their own are given a slow movement of the position and a velocity)

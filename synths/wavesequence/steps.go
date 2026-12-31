@@ -136,6 +136,12 @@ func Describe(cfg Config) params.Set {
 	if len(tables) == 0 {
 		tables = []string{"table 1"}
 	}
+	tables = append([]string(nil), tables...)
+	for i := range tables {
+		if tables[i] == "" { // (a label that is not there is a number)
+			tables[i] = fmt.Sprintf("table %d", i+1)
+		}
+	}
 	s := params.Set{Name: "wavesequence", Params: []params.Param{
 		params.C("Sequence", "mode", Modes, int(cfg.Mode)),
 		params.K("Sequence", "rate", 0.25, 4, max(0.25, min(orOneF(cfg.Rate), 4)), params.Exp(), params.Hint("how fast the steps go: 2 is twice as fast")),
@@ -160,10 +166,13 @@ func Describe(cfg Config) params.Set {
 		params.K("Filter", "filterEnvAmount", -6, 6, cfg.FilterEnvAmount, params.Unit("oct"), params.Label("env amount")),
 		params.K("Filter", "keyTrack", 0, 1, cfg.KeyTrack, params.Label("key track")),
 
+		params.K("Position envelope", "posEnvAmount", -1, 1, max(-1, min(cfg.PosEnvAmount, 1)), params.Label("amount"), params.Hint("how far the position goes at the full of the envelope (0 is off)")),
+
 		params.K("Output", "level", 0, 4, orOne(cfg.Level)),
 	}, Envelopes: []params.Envelope{
 		params.E("Envelopes", "amp", "amp", cfg.AmpEnv.AttackDuration, cfg.AmpEnv.DecayDuration, cfg.AmpEnv.DecayLevel, cfg.AmpEnv.ReleaseDuration),
 		params.E("Envelopes", "filter", "filter", cfg.FilterEnv.AttackDuration, cfg.FilterEnv.DecayDuration, cfg.FilterEnv.DecayLevel, cfg.FilterEnv.ReleaseDuration),
+		params.E("Envelopes", "position", "pos", cfg.PosEnv.AttackDuration, cfg.PosEnv.DecayDuration, cfg.PosEnv.DecayLevel, cfg.PosEnv.ReleaseDuration),
 	}}
 	add := func(group string, steps []Step, keys [][numFields]string) {
 		for i := range keys {

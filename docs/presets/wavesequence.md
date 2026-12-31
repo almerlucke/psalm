@@ -15,6 +15,7 @@ The first group is what only a wave sequencer does (figures, words, morphs, two 
 | fifthsFigure | Fifths and an octave in six steps, pulse and saw waves, three detuned oscillators and a short filter pluck |
 | foldLadder | A flourish at every note: a ladder of eight steps up in whole tones that holds the top, folded waves alternating |
 | glassFigure | A glass figure in one key: eight steps up and down a major seventh, double-bent glass and ring waves alternating, each plucked again by the filter |
+| icarusBellFigure | A pentatonic figure on two bell tables of the assets: every note is struck on a brighter frame, which the third envelope lets fall back |
 | pulsingMotion | Six steps whose motion lane pulses the filter and the detune |
 | ringCascade | Six notes of ring modulated bell that go up and back down (ping pong), the filter plucking each and opening a little over the run |
 | sparkleFigure | High glitter at twice the speed: stretched and comb waves up in a stack of fifths |
@@ -98,6 +99,7 @@ The first group is what only a wave sequencer does (figures, words, morphs, two 
 |---|---|
 | arpBass | A bass note that is a little arpeggio, 0, 12, 7, 12 in eighths, on a string plucked at a point, held |
 | eighthPulseBass | A pulse bass in eighths: the rests and the waves are the groove, RC envelopes |
+| foldSweepBass | A bass on the OPFoldFMFB table: the wave starts folded and closes in a quarter of a second, on every note (the third envelope); velocity and the step number open it |
 | growlBass | A bass whose timbre has a rhythm: eight sixteenths, plain to rough, crossfaded, on RC envelopes |
 | octaveSubBass | A sub in eighths that hops an octave and a fifth on the sine to square table, the wave a little brighter on the hops |
 | reeseDriftBass | A reese that swells every beat, with a chorus saw second sequence that slowly changes its wave |
@@ -113,7 +115,9 @@ The first group is what only a wave sequencer does (figures, words, morphs, two 
 | driftingStringPad | A string pad on the bow point table: its wave moves in steps, a chorus saw second sequence against it |
 | gateChordPad | A pad of stacked octaves chopped into sixteenths by the levels of its steps: no LFO or envelope does the gate |
 | glassStepPad | A glass pad that walks the frames of the bent glass table up and back, a mallet second sequence an octave up under it |
+| harmBloomPad | A pad that blooms: the position opens through each note (the third envelope, 2.5 seconds), the filter with it |
 | sweepPad | A pad whose wave is a wah that sweeps up and back through eight places, half a bar a step |
+| vsMorphPad | A pad of two sequences of six and five steps, the lane of motion of the second moving the position and the filter |
 
 ## Leads
 
@@ -122,6 +126,7 @@ The first group is what only a wave sequencer does (figures, words, morphs, two 
 | growlLead | A lead on a soft fold whose timbre goes to and fro in eighths |
 | oohAahLead | A lead that opens from ooh to aah in the first beat of the note |
 | pingPongLead | A lead that sweeps up and back through five places of the bent phase distortion table, crossfaded |
+| pulsePhaseLead | A lead on a pulse table of the assets, each note biting for a moment (the third envelope) and settling, a vibrato, the step number moving the place in the table |
 | syncSweepLead | A sync lead that sweeps once at every note |
 
 ## Keys
@@ -138,6 +143,7 @@ The first group is what only a wave sequencer does (figures, words, morphs, two 
 |---|---|
 | harpPluckSeq | A harp arpeggio inside one note: 0, 7, 12, 16, 12, 7, plucked again by the filter, bright |
 | stutterPluck | A marimba that stutters 3 + 3 + 2 and rests, in one note, short |
+| terraBendPluck | A pluck that starts on a bright frame of the Terra Bend table and settles to its soft end (a negative third envelope), the filter closing with it |
 
 ## Strings
 

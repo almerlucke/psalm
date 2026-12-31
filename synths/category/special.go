@@ -93,6 +93,7 @@ var wavesequenceKinds = map[string]Category{
 	"choirWordLoop": Voice, "syllableSweep": Voice,
 	"tideStairs": Morphs, "foldStairs": Morphs, "bellSlowMorph": Morphs, "combDescend": Morphs, "registrationStairs": Morphs,
 	"bitDustStairs": Morphs, "wireStairs": Morphs, "lowAndHighMorph": Morphs,
+	"icarusBellFigure": Figures, "foldSweepBass": Bass, "vsMorphPad": Pad, "harmBloomPad": Pad, "pulsePhaseLead": Lead, "terraBendPluck": Plucked,
 	"threeAgainstFour": Polymeter, "fiveSevenBells": Polymeter, "driftingVowels": Polymeter, "phasingFigure": Polymeter,
 	"phasingMallet": Polymeter, "phasingBells": Polymeter, "phasingPad": Polymeter, "phasingMarimba": Polymeter, "phasingGlass": Polymeter, "phasingBass": Polymeter, "threeAgainstTwoPulse": Polymeter, "clockworkBells": Polymeter,
 	"tresilloChop": Chops, "offbeatChop": Chops, "stutterGlassChop": Chops, "echoOfWaves": Chops,

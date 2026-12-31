@@ -57,11 +57,14 @@ func S(table int, position, semitones, length, fade float64) Step {
 type Config struct {
 	NumChannels int
 
-	Tables []*wavetable.Table
-	Steps  []Step // up to MaxSteps (32); an editor shows (and sends back) the first 16 (EditSteps), so a preset keeps to 16 of the first sequence and 8 of the second
-	Count  int    // how many of Steps play (0 is all): what the editor sets, so steps that are not played keep what they were given
+	Tables []*wavetable.Table `json:"-"` // (a saved preset keeps them in its own way: see Marshal)
+	Steps  []Step             // up to MaxSteps (32); an editor shows (and sends back) the first 16 (EditSteps), so a preset keeps to 16 of the first sequence and 8 of the second
+	Count  int                // how many of Steps play (0 is all): what the editor sets, so steps that are not played keep what they were given
 	// TableNames name the Tables, for an editor (empty: numbered)
 	TableNames []string
+	// TableSpecs say where each table came from (see ResolveTable: a generated table, or a wav file), so that a saved preset can name them and not hold
+	// them; a table with no spec is saved as its samples
+	TableSpecs []string
 	Mode       Mode
 	Rate       float64 // a factor of the speed of all the steps (0 is 1)
 
@@ -75,6 +78,10 @@ type Config struct {
 
 	// Position moves every step through its table (added to the position of the step, 0 to 1 in all)
 	Position float64
+	// PosEnv is the third envelope: it moves the position as the note goes, by PosEnvAmount (-1 to 1, of the whole table) at its full. It is also the
+	// source Position env of the matrix. It runs with every note (one more envelope for each voice), but moves nothing when the amount is 0 and no slot uses it
+	PosEnv       adsr.Setting
+	PosEnvAmount float64
 
 	// Unison stacks the oscillator in 1-7 (0 is 1), spread over Detune cents, over the stereo width Spread
 	Unison int
@@ -120,6 +127,7 @@ func DefaultConfig() Config {
 		Level:       0.6,
 		FilterEnv:   *adsr.NewSetting(1.0, 5.0, 0.3, 300.0, 1.0, 300.0),
 		AmpEnv:      *adsr.NewSetting(1.0, 5.0, 0.8, 300.0, 1.0, 300.0),
+		PosEnv:      *adsr.NewSetting(1.0, 5.0, 0.5, 600.0, 1.0, 300.0),
 	}
 }
 
@@ -187,6 +195,7 @@ type Voice struct {
 	cfg       Config
 	ampEnv    *adsr.ADSR
 	filterEnv *adsr.ADSR
+	posEnv    *adsr.ADSR
 	filters   [2]*svf.SVF // two when the unison makes the two channels differ, else the first is copied
 	filterOn  bool        // the filter was on in the buffer before
 	expr      expression.Expression
@@ -194,7 +203,7 @@ type Voice struct {
 
 	frequency float64
 	a, b      seq        // the first sequence and the second
-	sources   [3]float64 // the step position, the step number and the motion, as the matrix has them (they glide: see sourceGlide)
+	sources   [4]float64 // the step position, the step number and the motion of each sequence, as the matrix has them (they glide: see sourceGlide)
 	sourcesOn bool       // they have a value from the sample before (a note starts them at where they are)
 	twoOn     bool       // the second filter was in use in the buffer before
 	randomOn  bool       // a slot used the random source before
@@ -224,6 +233,7 @@ func New(cfg Config) *Voice {
 	sr := v.Config().SampleRate
 	v.ampEnv = adsr.New(&v.cfg.AmpEnv, adsr.NoteOff, sr)
 	v.filterEnv = adsr.New(&v.cfg.FilterEnv, adsr.NoteOff, sr)
+	v.posEnv = adsr.New(&v.cfg.PosEnv, adsr.NoteOff, sr)
 	for c := range v.filters {
 		v.filters[c] = svf.New(cfg.Cutoff, cfg.Resonance, sr)
 	}
@@ -262,10 +272,13 @@ func (v *Voice) ReceiveMessage(msg psalm.Message) {
 	}
 	envelope.Receive(msg, "amp", &v.cfg.AmpEnv)
 	envelope.Receive(msg, "filter", &v.cfg.FilterEnv)
+	envelope.Receive(msg, "pos", &v.cfg.PosEnv)
 	cfg := &v.cfg
 	msg.IfIntVal("unison", func(n int) { cfg.Unison = max(1, min(n, MaxUnison)) }) // (first: a sequence that comes in is seeded for it)
 	if t, ok := msg["tables"].([]*wavetable.Table); ok && len(t) > 0 {
 		cfg.Tables = t
+		cfg.TableSpecs = nil // (these tables are not the ones the specs name: a saved preset holds their samples)
+		cfg.TableNames = nil // (the old names are of the old tables: the editor numbers the new)
 	}
 	if s, ok := msg["steps"].([]Step); ok && len(s) > 0 {
 		cfg.Steps, cfg.Count = own(s), 0 // its own copy: the voices of a poly do not share what a caller edits
@@ -294,6 +307,7 @@ func (v *Voice) ReceiveMessage(msg psalm.Message) {
 	msg.IfFltVal("cutoff", func(f float64) { cfg.Cutoff = f })
 	msg.IfFltVal("resonance", func(f float64) { cfg.Resonance = f })
 	msg.IfFltVal("filterEnvAmount", func(f float64) { cfg.FilterEnvAmount = f })
+	msg.IfFltVal("posEnvAmount", func(f float64) { cfg.PosEnvAmount = max(-1, min(f, 1)) })
 	msg.IfFltVal("keyTrack", func(f float64) { cfg.KeyTrack = f })
 	msg.IfFltVal("level", func(f float64) { cfg.Level = f })
 	msg.IfFltVal("frequency", v.SetFrequency)
@@ -361,18 +375,21 @@ func (v *Voice) note(mode adsr.ReleaseMode, duration float64, amplitude float64,
 	ms := duration * 1000.0
 	v.ampEnv.TriggerFull(ms, amplitude, &v.cfg.AmpEnv, mode)
 	v.filterEnv.TriggerFull(ms, 1.0, &v.cfg.FilterEnv, mode)
+	v.posEnv.TriggerFull(ms, 1.0, &v.cfg.PosEnv, mode)
 }
 
 // NoteOff releases the note
 func (v *Voice) NoteOff() {
 	v.ampEnv.Release()
 	v.filterEnv.Release()
+	v.posEnv.Release()
 }
 
 // Clear silences the voice
 func (v *Voice) Clear() {
 	v.ampEnv.Clear()
 	v.filterEnv.Clear()
+	v.posEnv.Clear()
 	v.Output(0).Clear()
 }
 
@@ -685,6 +702,7 @@ func (v *Voice) Synthesize() {
 		}
 		amp := v.ampEnv.Generate()
 		fenv := v.filterEnv.Generate()
+		penv := v.posEnv.Generate() // (it always runs: an amount that comes in while a note sounds meets the envelope the note is in, not a new attack)
 
 		// the matrix: the sources of this sample, and what each destination is moved by
 		speed, speedB := 1.0, rateB
@@ -709,9 +727,12 @@ func (v *Voice) Synthesize() {
 				mv[modmatrix.Key] = max(-1, min(math.Log2(keyFreq/middleC)/5, 1))
 			}
 			// the place in the first sequence, glided
-			raw := [3]float64{min(1, v.a.pos/bd.stepLength(&stepsA[v.a.idx], v.a.speed)), 0, v.a.motion}
+			raw := [4]float64{min(1, v.a.pos/bd.stepLength(&stepsA[v.a.idx], v.a.speed)), 0, v.a.motion, 0}
 			if n := len(stepsA); n > 1 {
 				raw[1] = float64(v.a.idx) / float64(n-1)
+			}
+			if hasB {
+				raw[3] = v.b.motion
 			}
 			if !v.sourcesOn {
 				v.sources, v.sourcesOn = raw, true
@@ -719,7 +740,8 @@ func (v *Voice) Synthesize() {
 			for k := range raw {
 				v.sources[k] += (raw[k] - v.sources[k]) * glideCoef
 			}
-			mv[modmatrix.StepPos], mv[modmatrix.StepNum], mv[modmatrix.Motion] = v.sources[0], v.sources[1], v.sources[2]
+			mv[modmatrix.StepPos], mv[modmatrix.StepNum], mv[modmatrix.Motion], mv[modmatrix.MotionB] = v.sources[0], v.sources[1], v.sources[2], v.sources[3]
+			mv[modmatrix.PosEnv] = penv
 			mods.Eval(sr)
 			if rateModded {
 				speed = math.Exp2(mods.Mod(dRate))
@@ -742,7 +764,7 @@ func (v *Voice) Synthesize() {
 		if unisonModded {
 			unison(nu, max(0, cfg.Detune+mods.Mod(dDetune)), max(0, min(cfg.Spread+mods.Mod(dSpread), 1)), stereo, &ratios, &gainL, &gainR)
 		}
-		bd.posOff = cfg.Position + mods.Mod(dPosition) + 0.6*v.expr.Wheel()
+		bd.posOff = cfg.Position + mods.Mod(dPosition) + 0.6*v.expr.Wheel() + cfg.PosEnvAmount*penv
 
 		xl, xr := v.run(&v.a, stepsA, cfg.Mode, &bd, speed)
 		if hasB {

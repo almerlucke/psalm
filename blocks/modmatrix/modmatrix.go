@@ -44,6 +44,8 @@ const (
 	StepPos // 0 to 1: how far the step that sounds has gone
 	StepNum // 0 to 1: where that step is in the sequence (the first step 0, the last 1)
 	Motion  // 0 to 1: the value of the motion lane at the step
+	MotionB // 0 to 1: the value of the motion lane of the second sequence at its step
+	PosEnv  // 0 to 1: the envelope of the position (the third envelope)
 	NumSources
 )
 
@@ -55,7 +57,7 @@ const Exts = 4
 
 // SourceNames are the names of the sources, by number
 var SourceNames = []string{"none", "filter env", "amp env", "lfo 1", "lfo 2", "velocity", "key", "random", "wheel",
-	"ext 1", "ext 2", "ext 3", "ext 4", "step position", "step number", "motion"}
+	"ext 1", "ext 2", "ext 3", "ext 4", "step position", "step number", "motion", "motion b", "position env"}
 
 // Slots is how many sources and destinations a matrix joins
 const Slots = 12

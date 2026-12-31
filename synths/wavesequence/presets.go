@@ -3,7 +3,6 @@ package wavesequence
 import (
 	"github.com/almerlucke/genny/float/envelopes/adsr"
 	"github.com/almerlucke/psalm/blocks/modmatrix"
-	"github.com/almerlucke/psalm/synths/wavetable/gen"
 )
 
 // Presets are sequences of waves that only a wave sequencer plays: a figure in one key, words of vowels, a table that morphs in steps, two sequences
@@ -50,16 +49,18 @@ func smoothSteps(steps []Step) {
 	}
 }
 
-// newConfig is a voice of the named tables (see gen.Names), with no steps yet, one oscillator and the low pass filter wide open
+// newConfig is a voice of the tables the specs name (see ResolveTable: generated tables, see gen.Names, or wav files with a fallback), with no steps yet, one oscillator and the low pass filter wide open
 func newConfig(tables ...string) Config {
 	cfg := DefaultConfig()
-	cfg.Tables, cfg.TableNames, cfg.Steps = nil, tables, nil
+	cfg.Tables, cfg.TableNames, cfg.TableSpecs, cfg.Steps = nil, nil, nil, nil
 	for _, n := range tables {
-		t := gen.Named(n)
-		if t == nil {
-			panic("wavesequence: preset table " + n + " does not exist")
+		t, err := ResolveTable(n)
+		if err != nil {
+			panic("wavesequence: preset table: " + err.Error())
 		}
 		cfg.Tables = append(cfg.Tables, t)
+		cfg.TableNames = append(cfg.TableNames, TableLabel(n))
+		cfg.TableSpecs = append(cfg.TableSpecs, n)
 	}
 	cfg.Cutoff, cfg.Resonance, cfg.KeyTrack = 12000, 0.1, 0.5
 	cfg.Level = 0.5
