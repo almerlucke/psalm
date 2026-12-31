@@ -24,6 +24,3 @@ embedded in the package (`go:embed`), so a preset that names one plays the same 
 | VS Morph3 | 120 |
 | VS VMorph2 | 64 |
 | VS VMorph5 | 64 |
-
-Where these tables come from and under what terms they may be shared is not recorded in the assets repository: check that before this package is
-published or used outside this project.
